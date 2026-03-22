@@ -2,6 +2,7 @@
 // `buildSrc` is a Gradle-recognized directory and every plugin there will be easily available in the rest of the build.
 package buildsrc.convention
 
+import io.gitlab.arturbosch.detekt.Detekt
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
@@ -25,6 +26,10 @@ ktfmt {
 kotlin {
     // Use a specific Java version to make it easier to work in different environments.
     jvmToolchain(21)
+}
+
+tasks.named("check") {
+    dependsOn(tasks.withType<Detekt>())
 }
 
 tasks.withType<Test>().configureEach {

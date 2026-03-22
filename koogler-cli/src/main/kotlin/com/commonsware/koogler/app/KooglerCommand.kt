@@ -21,6 +21,7 @@ class KooglerCommand : SuspendingCliktCommand() {
  *
  * @param args command-line arguments passed to the CLI
  */
+@Suppress("RedundantSuspendModifier")
 suspend fun main(args: Array<String>) {
   KooglerCommand().main(args)
 }

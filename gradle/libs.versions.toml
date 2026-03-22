@@ -9,6 +9,7 @@ kotlinxSerializationJSON = "1.9.0"
 ktfmt = "0.26.0"
 shadow = "9.4.0"
 slf4j = "2.0.17"
+testBalloon = "0.8.4-K2.3.20"
 
 [libraries]
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
@@ -21,6 +22,8 @@ kotlinxDatetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.r
 kotlinxSerialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJSON" }
 ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "ktfmt" }
 slf4jNop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
+testBalloon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testBalloon" }
+testBalloon-kotest = { module = "de.infix.testBalloon:testBalloon-integration-kotest-assertions", version.ref = "testBalloon" }
 
 # Libraries can be bundled together for easier import
 [bundles]
@@ -29,3 +32,4 @@ kotlinxEcosystem = ["kotlinxDatetime", "kotlinxSerialization", "kotlinxCoroutine
 [plugins]
 kotlinPluginSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
+testBalloon = { id = "de.infix.testBalloon", version.ref = "testBalloon" }
