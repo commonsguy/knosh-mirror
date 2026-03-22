@@ -7,7 +7,7 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.prompt
 
 /** The root CLI command for the Koogler application. */
-public class KooglerCommand : SuspendingCliktCommand() {
+class KooglerCommand : SuspendingCliktCommand() {
   val prompt by option().prompt()
 
   /** Executes the command. */
@@ -21,6 +21,6 @@ public class KooglerCommand : SuspendingCliktCommand() {
  *
  * @param args command-line arguments passed to the CLI
  */
-public suspend fun main(args: Array<String>) {
+suspend fun main(args: Array<String>) {
   KooglerCommand().main(args)
 }
