@@ -11,4 +11,4 @@ dependencies {
   runtimeOnly(libs.slf4jNop)
 }
 
-application { mainClass = "com.commonsware.koogler.app.AppKt" }
+application { mainClass = "com.commonsware.koogler.app.KooglerCommandKt" }
