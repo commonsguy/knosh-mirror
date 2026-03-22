@@ -1,6 +1,7 @@
 plugins {
   id("buildsrc.convention.kotlin-jvm")
   application
+  alias(libs.plugins.shadow)
 }
 
 dependencies {
