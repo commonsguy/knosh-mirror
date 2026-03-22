@@ -1,5 +1,6 @@
 [versions]
 clikt = "5.1.0"
+detekt = "1.23.8"
 koog = "0.7.2"
 kotlin = "2.3.10"
 kotlinxCoroutines = "1.10.2"
@@ -9,6 +10,8 @@ ktfmt = "0.26.0"
 
 [libraries]
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
+detektGradlePlugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
+detektRulesLibraries = { module = "io.gitlab.arturbosch.detekt:detekt-rules-libraries", version.ref = "detekt" }
 koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinxCoroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
