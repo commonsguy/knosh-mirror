@@ -6,8 +6,7 @@ plugins {
 
 dependencies {
   implementation(libs.clikt)
-  implementation(libs.koog.agents)
-  implementation(project(":utils"))
+  implementation(project(":lib:koogler-api"))
   runtimeOnly(libs.slf4jNop)
 }
 

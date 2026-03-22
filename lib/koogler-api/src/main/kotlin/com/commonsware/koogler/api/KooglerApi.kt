@@ -1,0 +1,29 @@
+package com.commonsware.koogler.api
+
+import ai.koog.agents.core.agent.AIAgent
+import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
+import ai.koog.prompt.llm.LLMCapability
+import ai.koog.prompt.llm.LLMProvider
+import ai.koog.prompt.llm.LLModel
+
+/**
+ * Runs a prompt through the Koogler agent and returns the result.
+ *
+ * @param prompt the prompt to send to the agent
+ * @return the agent's response, or null if the agent produced no output
+ */
+public suspend fun runPrompt(prompt: String): String? {
+  val agent =
+    AIAgent(
+      promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
+      llmModel =
+        LLModel(
+          provider = LLMProvider.Ollama,
+          id = "nemotron-3-nano:latest",
+          capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
+          contextLength = 131_072,
+        ),
+    )
+
+  return agent.run(prompt)
+}
