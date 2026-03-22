@@ -5,8 +5,15 @@ package buildsrc.convention
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
+    // Apply the ktfmt plugin to enforce consistent Kotlin formatting.
+    id("com.ncorti.ktfmt.gradle")
     // Apply the Kotlin JVM plugin to add support for Kotlin in JVM projects.
     kotlin("jvm")
+}
+
+ktfmt {
+    googleStyle()
+    maxWidth.set(120)
 }
 
 kotlin {
