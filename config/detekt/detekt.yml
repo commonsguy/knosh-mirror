@@ -190,6 +190,7 @@ coroutines:
     active: true
   InjectDispatcher:
     active: true
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**']
     dispatcherNames:
       - 'IO'
       - 'Default'

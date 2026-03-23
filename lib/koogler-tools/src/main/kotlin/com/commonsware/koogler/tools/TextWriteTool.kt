@@ -1,0 +1,51 @@
+package com.commonsware.koogler.tools
+
+import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.serialization.typeToken
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+
+private val DESCRIPTION =
+  """
+  Writes a text file to the local filesystem.
+
+  Usage:
+  - This tool will overwrite the existing file if there is one at the provided path.
+  - If this is an existing file, you MUST use the Read tool first to read the file's contents. This tool will fail if you did not read the file first.
+  - ALWAYS prefer editing existing files in the codebase. NEVER write new files unless explicitly required.
+  - Only use emojis if the user explicitly requests it. Avoid writing emojis to files unless asked.
+  """
+    .trimIndent()
+
+internal class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
+  Tool<TextWriteTool.Args, String>(
+    argsType = typeToken<Args>(),
+    resultType = typeToken<String>(),
+    name = "text-write",
+    description = DESCRIPTION,
+  ) {
+  @Serializable
+  data class Args(
+    @property:LLMDescription("The content to write to the file") val content: String,
+    @property:LLMDescription("The absolute path to the file to write (must be absolute, not relative)")
+    val filePath: String,
+  )
+
+  override suspend fun execute(args: Args): String {
+    withContext(dispatcher) {
+      val path =
+        Path.of(args.filePath).let { if (it.isAbsolute) it else Path.of(System.getProperty("user.dir")).resolve(it) }
+
+      path.parent?.let { Files.createDirectories(it) }
+
+      Files.writeString(path, args.content, StandardCharsets.UTF_8)
+    }
+
+    return "Wrote file successfully."
+  }
+}

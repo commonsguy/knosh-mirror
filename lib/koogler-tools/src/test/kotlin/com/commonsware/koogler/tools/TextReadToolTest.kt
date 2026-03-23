@@ -8,9 +8,10 @@ import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
+import kotlinx.coroutines.Dispatchers
 
 val ReadToolTest by testSuite {
-  val tool = ReadTool()
+  val tool = ReadTool(Dispatchers.IO)
 
   fun args(filePath: String, offset: Int = 1, limit: Int = 2000) =
     ReadTool.Args(filePath = filePath, offset = offset, limit = limit)

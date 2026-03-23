@@ -11,6 +11,8 @@ import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 private const val DEFAULT_READ_LIMIT = 2000
@@ -61,7 +63,7 @@ private val BINARY_EXTENSIONS =
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Read a file or directory from the local filesystem. If the path does not exist, an error is returned.
+  Read a text file or directory listing from the local filesystem. If the path does not exist, an error is returned.
 
   Usage:
   - The filePath parameter should be an absolute path.
@@ -77,11 +79,11 @@ private val DESCRIPTION =
   """
     .trimIndent()
 
-internal class ReadTool :
+internal class ReadTool(private val dispatcher: CoroutineDispatcher) :
   Tool<ReadTool.Args, String>(
     argsType = typeToken<Args>(),
     resultType = typeToken<String>(),
-    name = "read",
+    name = "text-read",
     description = DESCRIPTION,
   ) {
   @Serializable
@@ -96,16 +98,18 @@ internal class ReadTool :
     require(args.offset >= 1) { "offset must be greater than or equal to 1" }
     require(args.limit >= 1) { "limit must be greater than or equal to 1" }
 
-    val path =
-      Path.of(args.filePath).let { if (it.isAbsolute) it else Path.of(System.getProperty("user.dir")).resolve(it) }
+    return withContext(dispatcher) {
+      val path =
+        Path.of(args.filePath).let { if (it.isAbsolute) it else Path.of(System.getProperty("user.dir")).resolve(it) }
 
-    checkExists(path)
+      checkExists(path)
 
-    return if (path.isDirectory()) {
-      readDirectory(path, args)
-    } else {
-      require(!isBinaryFile(path)) { "Cannot read binary file: $path" }
-      readTextFile(path, args)
+      if (path.isDirectory()) {
+        readDirectory(path, args)
+      } else {
+        require(!isBinaryFile(path)) { "Cannot read binary file: $path" }
+        readTextFile(path, args)
+      }
     }
   }
 
