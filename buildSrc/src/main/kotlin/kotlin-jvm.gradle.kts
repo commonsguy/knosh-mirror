@@ -12,6 +12,8 @@ plugins {
     id("io.gitlab.arturbosch.detekt")
     // Apply the Kotlin JVM plugin to add support for Kotlin in JVM projects.
     kotlin("jvm")
+    // Apply the Kover plugin for code coverage.
+    id("org.jetbrains.kotlinx.kover")
 }
 
 detekt {
