@@ -10,6 +10,8 @@ plugins {
     id("com.ncorti.ktfmt.gradle")
     // Apply the Detekt plugin for static analysis.
     id("io.gitlab.arturbosch.detekt")
+    // Apply the Dokka plugin for API documentation generation.
+    id("org.jetbrains.dokka")
     // Apply the Kotlin JVM plugin to add support for Kotlin in JVM projects.
     kotlin("jvm")
     // Apply the Kover plugin for code coverage.

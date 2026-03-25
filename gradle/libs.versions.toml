@@ -1,6 +1,7 @@
 [versions]
 clikt = "5.1.0"
 detekt = "1.23.8"
+dokka = "2.1.0"
 koog = "0.7.2"
 kotlin = "2.3.20"
 kotlinxSerializationCore = "1.10.0"
@@ -14,6 +15,7 @@ testBalloon = "0.8.4-K2.3.20"
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
 detektGradlePlugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 detektRulesLibraries = { module = "io.gitlab.arturbosch.detekt:detekt-rules-libraries", version.ref = "detekt" }
+dokkaGradlePlugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
@@ -24,6 +26,7 @@ testBalloon-core = { module = "de.infix.testBalloon:testBalloon-framework-core",
 testBalloon-kotest = { module = "de.infix.testBalloon:testBalloon-integration-kotest-assertions", version.ref = "testBalloon" }
 
 [plugins]
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 kotlinPluginSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
