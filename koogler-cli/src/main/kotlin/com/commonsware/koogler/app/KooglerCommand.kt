@@ -4,15 +4,17 @@ import com.commonsware.koogler.api.runPrompt
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
 import com.github.ajalt.clikt.parameters.options.option
-import com.github.ajalt.clikt.parameters.options.prompt
+import com.github.ajalt.clikt.parameters.types.defaultStdin
+import com.github.ajalt.clikt.parameters.types.inputStream
 
 /** The root CLI command for the Koogler application. */
-class KooglerCommand : SuspendingCliktCommand() {
-  val prompt by option().prompt()
+class KooglerCommand(private val executor: suspend (String) -> String? = ::runPrompt) : SuspendingCliktCommand() {
+  val prompt by option().inputStream().defaultStdin()
 
   /** Executes the command. */
   override suspend fun run() {
-    echo(runPrompt(prompt))
+    val text = prompt.bufferedReader().use { it.readText() }.trim()
+    echo(executor(text))
   }
 }
 

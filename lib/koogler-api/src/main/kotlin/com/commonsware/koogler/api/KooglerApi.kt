@@ -12,7 +12,7 @@ import ai.koog.prompt.llm.LLModel
  * @param prompt the prompt to send to the agent
  * @return the agent's response, or null if the agent produced no output
  */
-public suspend fun runPrompt(prompt: String): String? {
+public suspend fun runPrompt(prompt: String): String {
   val agent =
     AIAgent(
       promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
