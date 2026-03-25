@@ -10,11 +10,11 @@ import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlinx.coroutines.Dispatchers
 
-val ReadToolTest by testSuite {
-  val tool = ReadTool(Dispatchers.IO)
+val TextReadToolTest by testSuite {
+  val tool = TextReadTool(Dispatchers.IO)
 
   fun args(filePath: String, offset: Int = 1, limit: Int = 2000) =
-    ReadTool.Args(filePath = filePath, offset = offset, limit = limit)
+    TextReadTool.Args(filePath = filePath, offset = offset, limit = limit)
 
   // ── Validation ────────────────────────────────────────────────────────────
 

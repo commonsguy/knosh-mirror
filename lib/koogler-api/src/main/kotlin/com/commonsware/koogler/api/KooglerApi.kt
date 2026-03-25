@@ -1,10 +1,14 @@
 package com.commonsware.koogler.api
 
 import ai.koog.agents.core.agent.AIAgent
+import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
+import com.commonsware.koogler.tools.TextReadTool
+import com.commonsware.koogler.tools.TextWriteTool
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Runs a prompt through the Koogler agent and returns the result.
@@ -23,6 +27,11 @@ public suspend fun runPrompt(prompt: String): String {
           capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
           contextLength = 131_072,
         ),
+      toolRegistry =
+        ToolRegistry {
+          tool(TextReadTool(Dispatchers.IO))
+          tool(TextWriteTool(Dispatchers.IO))
+        },
     )
 
   return agent.run(prompt)

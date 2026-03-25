@@ -22,7 +22,7 @@ private val DESCRIPTION =
   """
     .trimIndent()
 
-internal class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
+public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
   Tool<TextWriteTool.Args, String>(
     argsType = typeToken<Args>(),
     resultType = typeToken<String>(),
@@ -30,7 +30,7 @@ internal class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
     description = DESCRIPTION,
   ) {
   @Serializable
-  data class Args(
+  public data class Args(
     @property:LLMDescription("The content to write to the file") val content: String,
     @property:LLMDescription("The absolute path to the file to write (must be absolute, not relative)")
     val filePath: String,

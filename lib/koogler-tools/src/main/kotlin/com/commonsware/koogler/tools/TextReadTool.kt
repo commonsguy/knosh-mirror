@@ -79,15 +79,15 @@ private val DESCRIPTION =
   """
     .trimIndent()
 
-internal class ReadTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<ReadTool.Args, String>(
+public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
+  Tool<TextReadTool.Args, String>(
     argsType = typeToken<Args>(),
     resultType = typeToken<String>(),
     name = "text-read",
     description = DESCRIPTION,
   ) {
   @Serializable
-  data class Args(
+  public data class Args(
     @property:LLMDescription("The absolute path to the file or directory to read") val filePath: String,
     @property:LLMDescription("The line number to start reading from (1-indexed)") val offset: Int,
     @property:LLMDescription("The maximum number of lines to read (defaults to 2000)")
