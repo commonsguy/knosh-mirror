@@ -23,7 +23,7 @@ class KooglerCommand(private val executor: suspend (String) -> String? = ::runPr
  *
  * @param args command-line arguments passed to the CLI
  */
-@Suppress("RedundantSuspendModifier")
+@Suppress("RedundantSuspendModifier") // needed until we move to Detekt 2.0.0 or higher
 suspend fun main(args: Array<String>) {
   KooglerCommand().main(args)
 }
