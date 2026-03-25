@@ -8,15 +8,17 @@ import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import com.commonsware.koogler.tools.TextReadTool
 import com.commonsware.koogler.tools.TextWriteTool
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /**
  * Runs a prompt through the Koogler agent and returns the result.
  *
  * @param prompt the prompt to send to the agent
+ * @param dispatcher the coroutine dispatcher to use for the work (default: IO)
  * @return the agent's response, or null if the agent produced no output
  */
-public suspend fun runPrompt(prompt: String): String {
+public suspend fun runPrompt(prompt: String, dispatcher: CoroutineDispatcher = Dispatchers.IO): String {
   val agent =
     AIAgent(
       promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
@@ -29,8 +31,8 @@ public suspend fun runPrompt(prompt: String): String {
         ),
       toolRegistry =
         ToolRegistry {
-          tool(TextReadTool(Dispatchers.IO))
-          tool(TextWriteTool(Dispatchers.IO))
+          tool(TextReadTool(dispatcher))
+          tool(TextWriteTool(dispatcher))
         },
     )
 
