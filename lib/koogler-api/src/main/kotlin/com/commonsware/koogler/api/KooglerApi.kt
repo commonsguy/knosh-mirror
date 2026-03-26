@@ -6,6 +6,7 @@ import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
+import com.commonsware.koogler.tools.GlobTool
 import com.commonsware.koogler.tools.TextReadTool
 import com.commonsware.koogler.tools.TextWriteTool
 import com.commonsware.koogler.tools.WebFetchTool
@@ -26,6 +27,7 @@ public class KooglerApi(private val dispatcher: CoroutineDispatcher = Dispatcher
 
   // Built once; tools are stateless with respect to individual prompts.
   private val toolRegistry: ToolRegistry = ToolRegistry {
+    tool(GlobTool(dispatcher))
     tool(TextReadTool(dispatcher))
     tool(TextWriteTool(dispatcher))
     tool(WebFetchTool(httpClient))
