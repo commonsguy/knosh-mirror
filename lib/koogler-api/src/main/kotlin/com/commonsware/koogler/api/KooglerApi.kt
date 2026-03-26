@@ -8,34 +8,53 @@ import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import com.commonsware.koogler.tools.TextReadTool
 import com.commonsware.koogler.tools.TextWriteTool
+import com.commonsware.koogler.tools.WebFetchTool
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import java.io.Closeable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /**
- * Runs a prompt through the Koogler agent and returns the result.
+ * Main entry point for running AI agent prompts via Koog.
  *
- * @param prompt the prompt to send to the agent
- * @param dispatcher the coroutine dispatcher to use for the work (default: IO)
- * @return the agent's response, or null if the agent produced no output
+ * @param dispatcher the coroutine dispatcher used for tool I/O operations
  */
-public suspend fun runPrompt(prompt: String, dispatcher: CoroutineDispatcher = Dispatchers.IO): String {
-  val agent =
-    AIAgent(
-      promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
-      llmModel =
-        LLModel(
-          provider = LLMProvider.Ollama,
-          id = "nemotron-3-nano:latest",
-          capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
-          contextLength = 131_072,
-        ),
-      toolRegistry = buildToolRegistry(dispatcher),
-    )
+public class KooglerApi(private val dispatcher: CoroutineDispatcher = Dispatchers.IO) : Closeable {
+  private val httpClient = HttpClient(CIO) { install(HttpTimeout) }
 
-  return agent.run(prompt)
-}
+  // Built once; tools are stateless with respect to individual prompts.
+  private val toolRegistry: ToolRegistry = ToolRegistry {
+    tool(TextReadTool(dispatcher))
+    tool(TextWriteTool(dispatcher))
+    tool(WebFetchTool(httpClient))
+  }
 
-private fun buildToolRegistry(dispatcher: CoroutineDispatcher): ToolRegistry = ToolRegistry {
-  tool(TextReadTool(dispatcher))
-  tool(TextWriteTool(dispatcher))
+  /**
+   * Runs the given [prompt] through an AI agent and returns the result.
+   *
+   * @param prompt the prompt text to send to the agent
+   * @return the agent's response as a string
+   */
+  public suspend fun runPrompt(prompt: String): String {
+    val agent =
+      AIAgent(
+        promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
+        llmModel =
+          LLModel(
+            provider = LLMProvider.Ollama,
+            id = "nemotron-3-nano:latest",
+            capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
+            contextLength = 131_072,
+          ),
+        toolRegistry = toolRegistry,
+      )
+
+    return agent.run(prompt)
+  }
+
+  override fun close() {
+    httpClient.close()
+  }
 }

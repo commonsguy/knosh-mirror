@@ -7,6 +7,8 @@ plugins {
 
 dependencies {
   implementation(project(":lib:koogler-tools"))
+  implementation(libs.ktor.client.core)
+  implementation(libs.ktor.client.cio)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
 }

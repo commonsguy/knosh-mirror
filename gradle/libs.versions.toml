@@ -1,5 +1,9 @@
 [versions]
 clikt = "5.1.0"
+khtmltomarkdown = "1.0.1"
+koogler = "0.1.0"
+ksoup = "0.2.6"
+ktor = "3.4.1"
 detekt = "1.23.8"
 dokka = "2.1.0"
 koog = "0.7.2"
@@ -12,7 +16,12 @@ slf4j = "2.0.17"
 testBalloon = "0.8.4-K2.3.20"
 
 [libraries]
-clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
+clikt            = { module = "com.github.ajalt.clikt:clikt",                                          version.ref = "clikt" }
+khtmltomarkdown  = { module = "io.github.mltheuser:khtmltomarkdown",                                   version.ref = "khtmltomarkdown" }
+ksoup            = { module = "com.fleeksoft.ksoup:ksoup",                                             version.ref = "ksoup" }
+ktor-client-cio  = { module = "io.ktor:ktor-client-cio",                                               version.ref = "ktor" }
+ktor-client-core = { module = "io.ktor:ktor-client-core",                                              version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock",                                              version.ref = "ktor" }
 detektGradlePlugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 detektRulesLibraries = { module = "io.gitlab.arturbosch.detekt:detekt-rules-libraries", version.ref = "detekt" }
 dokkaGradlePlugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
