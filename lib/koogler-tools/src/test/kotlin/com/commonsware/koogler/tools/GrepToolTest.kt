@@ -13,171 +13,177 @@ import kotlinx.coroutines.Dispatchers
 val GrepToolTest by testSuite {
   val tool = GrepTool(Dispatchers.IO)
 
-  fun makeTempTree(vararg entries: Pair<String, String>): Path {
-    val root = Files.createTempDirectory("koogler-grep-test")
-
-    for ((rel, content) in entries) {
-      val file = root.resolve(rel)
-
-      Files.createDirectories(file.parent)
-      Files.writeString(file, content)
-    }
-
-    return root
-  }
-
   fun args(pattern: String, path: String? = null, include: String? = null) =
     GrepTool.Args(pattern = pattern, path = path, include = include)
 
-  // ── Basic matching ────────────────────────────────────────────────────────
+  testFixture { TempDirRegistry() } closeWith
+    { testsSucceeded ->
+      if (testsSucceeded) deleteAll()
+    } asParameterForEach
+    {
+      fun makeTempTree(registry: TempDirRegistry, vararg entries: Pair<String, String>): Path {
+        val root = registry.create("koogler-grep-test")
 
-  test("single matching line returns file path, line number, and line text") {
-    val root = makeTempTree("file.txt" to "hello world\nno match here\n")
+        for ((rel, content) in entries) {
+          val file = root.resolve(rel)
 
-    val result = tool.execute(args("hello", root.toString()))
+          Files.createDirectories(file.parent)
+          Files.writeString(file, content)
+        }
 
-    result shouldContain root.resolve("file.txt").toString()
-    result shouldContain "Line 1"
-    result shouldContain "hello world"
-  }
+        return root
+      }
 
-  test("multiple matches in one file are all returned") {
-    val root = makeTempTree("file.txt" to "match one\nskip\nmatch two\nmatch three\n")
+      // ── Basic matching ────────────────────────────────────────────────────────
 
-    val result = tool.execute(args("match", root.toString()))
+      test("single matching line returns file path, line number, and line text") { registry ->
+        val root = makeTempTree(registry, "file.txt" to "hello world\nno match here\n")
 
-    result shouldContain "Line 1"
-    result shouldContain "match one"
-    result shouldContain "Line 3"
-    result shouldContain "match two"
-    result shouldContain "Line 4"
-    result shouldContain "match three"
-  }
+        val result = tool.execute(args("hello", root.toString()))
 
-  test("matches across multiple files are all returned") {
-    val root = makeTempTree("a.txt" to "alpha match\n", "b.txt" to "beta match\n")
+        result shouldContain root.resolve("file.txt").toString()
+        result shouldContain "Line 1"
+        result shouldContain "hello world"
+      }
 
-    val result = tool.execute(args("match", root.toString()))
+      test("multiple matches in one file are all returned") { registry ->
+        val root = makeTempTree(registry, "file.txt" to "match one\nskip\nmatch two\nmatch three\n")
 
-    result shouldContain root.resolve("a.txt").toString()
-    result shouldContain "alpha match"
-    result shouldContain root.resolve("b.txt").toString()
-    result shouldContain "beta match"
-  }
+        val result = tool.execute(args("match", root.toString()))
 
-  // ── No matches ───────────────────────────────────────────────────────────
+        result shouldContain "Line 1"
+        result shouldContain "match one"
+        result shouldContain "Line 3"
+        result shouldContain "match two"
+        result shouldContain "Line 4"
+        result shouldContain "match three"
+      }
 
-  test("no matches returns 'No matches found'") {
-    val root = makeTempTree("file.txt" to "no hit here\n")
+      test("matches across multiple files are all returned") { registry ->
+        val root = makeTempTree(registry, "a.txt" to "alpha match\n", "b.txt" to "beta match\n")
 
-    val result = tool.execute(args("xyz_not_present", root.toString()))
+        val result = tool.execute(args("match", root.toString()))
 
-    result shouldBe "No matches found"
-  }
+        result shouldContain root.resolve("a.txt").toString()
+        result shouldContain "alpha match"
+        result shouldContain root.resolve("b.txt").toString()
+        result shouldContain "beta match"
+      }
 
-  // ── Sort order ────────────────────────────────────────────────────────────
+      // ── No matches ───────────────────────────────────────────────────────────
 
-  test("results are sorted with most recently modified file first") {
-    val root = makeTempTree("older.txt" to "target line\n", "newer.txt" to "target line\n")
-    val olderPath = root.resolve("older.txt")
-    val newerPath = root.resolve("newer.txt")
+      test("no matches returns 'No matches found'") { registry ->
+        val root = makeTempTree(registry, "file.txt" to "no hit here\n")
 
-    Files.setLastModifiedTime(olderPath, FileTime.fromMillis(1000L))
-    Files.setLastModifiedTime(newerPath, FileTime.fromMillis(2000L))
+        val result = tool.execute(args("xyz_not_present", root.toString()))
 
-    val result = tool.execute(args("target", root.toString()))
+        result shouldBe "No matches found"
+      }
 
-    (result.indexOf("newer.txt") < result.indexOf("older.txt")) shouldBe true
-  }
+      // ── Sort order ────────────────────────────────────────────────────────────
 
-  // ── Truncation ────────────────────────────────────────────────────────────
+      test("results are sorted with most recently modified file first") { registry ->
+        val root = makeTempTree(registry, "older.txt" to "target line\n", "newer.txt" to "target line\n")
+        val olderPath = root.resolve("older.txt")
+        val newerPath = root.resolve("newer.txt")
 
-  test("results are truncated at 100 with note appended") {
-    val content = (1..101).joinToString("\n") { "matching line $it" } + "\n"
-    val root = makeTempTree("file.txt" to content)
+        Files.setLastModifiedTime(olderPath, FileTime.fromMillis(1000L))
+        Files.setLastModifiedTime(newerPath, FileTime.fromMillis(2000L))
 
-    val result = tool.execute(args("matching line", root.toString()))
+        val result = tool.execute(args("target", root.toString()))
 
-    result.lines().count { it.trimStart().startsWith("Line ") } shouldBe 100
-    result shouldContain "Results truncated"
-  }
+        (result.indexOf("newer.txt") < result.indexOf("older.txt")) shouldBe true
+      }
 
-  // ── include glob filter ───────────────────────────────────────────────────
+      // ── Truncation ────────────────────────────────────────────────────────────
 
-  test("include glob restricts which files are searched") {
-    val root = makeTempTree("source.kt" to "target match\n", "notes.txt" to "target match\n")
+      test("results are truncated at 100 with note appended") { registry ->
+        val content = (1..101).joinToString("\n") { "matching line $it" } + "\n"
+        val root = makeTempTree(registry, "file.txt" to content)
 
-    val result = tool.execute(args("target", root.toString(), include = "*.kt"))
+        val result = tool.execute(args("matching line", root.toString()))
 
-    result shouldContain root.resolve("source.kt").toString()
-    result shouldNotContain root.resolve("notes.txt").toString()
-  }
+        result.lines().count { it.trimStart().startsWith("Line ") } shouldBe 100
+        result shouldContain "Results truncated"
+      }
 
-  test("null include searches all files") {
-    val root = makeTempTree("source.kt" to "target match\n", "notes.txt" to "target match\n")
+      // ── include glob filter ───────────────────────────────────────────────────
 
-    val result = tool.execute(args("target", root.toString()))
+      test("include glob restricts which files are searched") { registry ->
+        val root = makeTempTree(registry, "source.kt" to "target match\n", "notes.txt" to "target match\n")
 
-    result shouldContain root.resolve("source.kt").toString()
-    result shouldContain root.resolve("notes.txt").toString()
-  }
+        val result = tool.execute(args("target", root.toString(), include = "*.kt"))
 
-  // ── path argument ─────────────────────────────────────────────────────────
+        result shouldContain root.resolve("source.kt").toString()
+        result shouldNotContain root.resolve("notes.txt").toString()
+      }
 
-  test("explicit path argument scopes search to that subdirectory") {
-    val root = makeTempTree("src/sub/Foo.kt" to "target match\n", "other/sub/Bar.kt" to "target match\n")
+      test("null include searches all files") { registry ->
+        val root = makeTempTree(registry, "source.kt" to "target match\n", "notes.txt" to "target match\n")
 
-    val result = tool.execute(args("target", root.resolve("src").toString()))
+        val result = tool.execute(args("target", root.toString()))
 
-    result shouldContain root.resolve("src/sub/Foo.kt").toString()
-    result shouldNotContain root.resolve("other/sub/Bar.kt").toString()
-  }
+        result shouldContain root.resolve("source.kt").toString()
+        result shouldContain root.resolve("notes.txt").toString()
+      }
 
-  // ── Input validation ──────────────────────────────────────────────────────
+      // ── path argument ─────────────────────────────────────────────────────────
 
-  test("invalid regex pattern throws") {
-    val root = makeTempTree("file.txt" to "content\n")
+      test("explicit path argument scopes search to that subdirectory") { registry ->
+        val root = makeTempTree(registry, "src/sub/Foo.kt" to "target match\n", "other/sub/Bar.kt" to "target match\n")
 
-    shouldThrow<IllegalArgumentException> { tool.execute(args("[invalid", root.toString())) }
-  }
+        val result = tool.execute(args("target", root.resolve("src").toString()))
 
-  test("non-existent path throws") {
-    shouldThrow<IllegalArgumentException> { tool.execute(args("pattern", "/nonexistent/path/koogler-grep-xyz")) }
-  }
+        result shouldContain root.resolve("src/sub/Foo.kt").toString()
+        result shouldNotContain root.resolve("other/sub/Bar.kt").toString()
+      }
 
-  test("path pointing to a file instead of a directory throws") {
-    val root = makeTempTree("file.txt" to "content\n")
+      // ── Input validation ──────────────────────────────────────────────────────
 
-    shouldThrow<IllegalArgumentException> { tool.execute(args("pattern", root.resolve("file.txt").toString())) }
-  }
+      test("invalid regex pattern throws") { registry ->
+        val root = makeTempTree(registry, "file.txt" to "content\n")
 
-  // ── Binary / unreadable files ──────────────────────────────────────────────
+        shouldThrow<IllegalArgumentException> { tool.execute(args("[invalid", root.toString())) }
+      }
 
-  test("binary files are silently skipped") {
-    val root = Files.createTempDirectory("koogler-grep-test")
-    val binaryFile = root.resolve("data.bin")
-    val textFile = root.resolve("text.txt")
+      test("non-existent path throws") { _ ->
+        shouldThrow<IllegalArgumentException> { tool.execute(args("pattern", "/nonexistent/path/koogler-grep-xyz")) }
+      }
 
-    Files.write(binaryFile, byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00.toByte(), 0x01.toByte()))
-    Files.writeString(textFile, "target match\n")
+      test("path pointing to a file instead of a directory throws") { registry ->
+        val root = makeTempTree(registry, "file.txt" to "content\n")
 
-    val result = tool.execute(args("target", root.toString()))
+        shouldThrow<IllegalArgumentException> { tool.execute(args("pattern", root.resolve("file.txt").toString())) }
+      }
 
-    result shouldContain textFile.toString()
-    result shouldNotContain binaryFile.toString()
-  }
+      // ── Binary / unreadable files ──────────────────────────────────────────────
 
-  // ── Line truncation ───────────────────────────────────────────────────────
+      test("binary files are silently skipped") { registry ->
+        val root = registry.create("koogler-grep-test")
+        val binaryFile = root.resolve("data.bin")
+        val textFile = root.resolve("text.txt")
 
-  test("very long matching lines are truncated to 2000 chars with ellipsis appended") {
-    val longLine = "match " + "x".repeat(3000)
-    val root = makeTempTree("file.txt" to "$longLine\n")
+        Files.write(binaryFile, byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00.toByte(), 0x01.toByte()))
+        Files.writeString(textFile, "target match\n")
 
-    val result = tool.execute(args("match", root.toString()))
+        val result = tool.execute(args("target", root.toString()))
 
-    val lineText = result.lines().first { it.trimStart().startsWith("Line ") }.substringAfter(": ")
+        result shouldContain textFile.toString()
+        result shouldNotContain binaryFile.toString()
+      }
 
-    lineText.endsWith("...") shouldBe true
-    lineText.length shouldBe 2003
-  }
+      // ── Line truncation ───────────────────────────────────────────────────────
+
+      test("very long matching lines are truncated to 2000 chars with ellipsis appended") { registry ->
+        val longLine = "match " + "x".repeat(3000)
+        val root = makeTempTree(registry, "file.txt" to "$longLine\n")
+
+        val result = tool.execute(args("match", root.toString()))
+
+        val lineText = result.lines().first { it.trimStart().startsWith("Line ") }.substringAfter(": ")
+
+        lineText.endsWith("...") shouldBe true
+        lineText.length shouldBe 2003
+      }
+    }
 }

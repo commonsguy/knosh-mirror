@@ -5,7 +5,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import java.nio.file.Files
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlinx.coroutines.Dispatchers
@@ -16,208 +15,215 @@ val TextReadToolTest by testSuite {
   fun args(filePath: String, offset: Int = 1, limit: Int = 2000) =
     TextReadTool.Args(filePath = filePath, offset = offset, limit = limit)
 
-  // ── Validation ────────────────────────────────────────────────────────────
+  testFixture { TempDirRegistry() } closeWith
+    { testsSucceeded ->
+      if (testsSucceeded) deleteAll()
+    } asParameterForEach
+    {
 
-  test("offset less than 1 throws") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("file.txt").also { it.writeText("hello") }
-    shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), offset = 0)) }
-  }
+      // ── Validation ────────────────────────────────────────────────────────────
 
-  test("limit less than 1 throws") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("file.txt").also { it.writeText("hello") }
-    shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), limit = 0)) }
-  }
+      test("offset less than 1 throws") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("file.txt").also { it.writeText("hello") }
+        shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), offset = 0)) }
+      }
 
-  // ── Non-existent path ─────────────────────────────────────────────────────
+      test("limit less than 1 throws") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("file.txt").also { it.writeText("hello") }
+        shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), limit = 0)) }
+      }
 
-  test("missing file with no similar names throws plain error") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val missing = dir.resolve("zzznomatch.txt")
-    val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(missing.toString())) }
-    ex.message shouldContain "File not found"
-    ex.message shouldNotContain "Did you mean"
-  }
+      // ── Non-existent path ─────────────────────────────────────────────────────
 
-  test("missing file with similar names includes suggestions") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    dir.resolve("config.json").writeText("content")
-    // "config" is a substring of "config.json", so it matches the suggestion filter
-    val missing = dir.resolve("config")
-    val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(missing.toString())) }
-    ex.message shouldContain "Did you mean one of these?"
-    ex.message shouldContain "config.json"
-  }
+      test("missing file with no similar names throws plain error") { registry ->
+        val dir = registry.create("read-tool-test")
+        val missing = dir.resolve("zzznomatch.txt")
+        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(missing.toString())) }
+        ex.message shouldContain "File not found"
+        ex.message shouldNotContain "Did you mean"
+      }
 
-  // ── Directory listing ─────────────────────────────────────────────────────
+      test("missing file with similar names includes suggestions") { registry ->
+        val dir = registry.create("read-tool-test")
+        dir.resolve("config.json").writeText("content")
+        // "config" is a substring of "config.json", so it matches the suggestion filter
+        val missing = dir.resolve("config")
+        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(missing.toString())) }
+        ex.message shouldContain "Did you mean one of these?"
+        ex.message shouldContain "config.json"
+      }
 
-  test("reading a directory lists sorted entries with trailing slash for subdirs") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    dir.resolve("beta.txt").writeText("b")
-    dir.resolve("alpha.txt").writeText("a")
-    Files.createDirectory(dir.resolve("subdir"))
+      // ── Directory listing ─────────────────────────────────────────────────────
 
-    val result = tool.execute(args(dir.toString()))
+      test("reading a directory lists sorted entries with trailing slash for subdirs") { registry ->
+        val dir = registry.create("read-tool-test")
+        dir.resolve("beta.txt").writeText("b")
+        dir.resolve("alpha.txt").writeText("a")
+        dir.resolve("subdir").toFile().mkdir()
 
-    result shouldContain "<type>directory</type>"
-    result shouldContain "alpha.txt"
-    result shouldContain "beta.txt"
-    result shouldContain "subdir/"
-    // verify sorted: alpha before beta
-    val alphaBeforeBeta = result.indexOf("alpha.txt") < result.indexOf("beta.txt")
-    alphaBeforeBeta shouldBe true
-  }
+        val result = tool.execute(args(dir.toString()))
 
-  test("directory listing shows entry count when not truncated") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    dir.resolve("a.txt").writeText("a")
-    dir.resolve("b.txt").writeText("b")
+        result shouldContain "<type>directory</type>"
+        result shouldContain "alpha.txt"
+        result shouldContain "beta.txt"
+        result shouldContain "subdir/"
+        // verify sorted: alpha before beta
+        val alphaBeforeBeta = result.indexOf("alpha.txt") < result.indexOf("beta.txt")
+        alphaBeforeBeta shouldBe true
+      }
 
-    val result = tool.execute(args(dir.toString()))
+      test("directory listing shows entry count when not truncated") { registry ->
+        val dir = registry.create("read-tool-test")
+        dir.resolve("a.txt").writeText("a")
+        dir.resolve("b.txt").writeText("b")
 
-    result shouldContain "(2 entries)"
-  }
+        val result = tool.execute(args(dir.toString()))
 
-  test("directory listing applies offset and limit") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    dir.resolve("a.txt").writeText("a")
-    dir.resolve("b.txt").writeText("b")
-    dir.resolve("c.txt").writeText("c")
+        result shouldContain "(2 entries)"
+      }
 
-    val result = tool.execute(args(dir.toString(), offset = 2, limit = 1))
+      test("directory listing applies offset and limit") { registry ->
+        val dir = registry.create("read-tool-test")
+        dir.resolve("a.txt").writeText("a")
+        dir.resolve("b.txt").writeText("b")
+        dir.resolve("c.txt").writeText("c")
 
-    result shouldContain "b.txt"
-    result shouldNotContain "a.txt"
-    result shouldNotContain "c.txt"
-  }
+        val result = tool.execute(args(dir.toString(), offset = 2, limit = 1))
 
-  test("directory listing shows truncation message when limit exceeded") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    dir.resolve("a.txt").writeText("a")
-    dir.resolve("b.txt").writeText("b")
-    dir.resolve("c.txt").writeText("c")
+        result shouldContain "b.txt"
+        result shouldNotContain "a.txt"
+        result shouldNotContain "c.txt"
+      }
 
-    val result = tool.execute(args(dir.toString(), limit = 2))
+      test("directory listing shows truncation message when limit exceeded") { registry ->
+        val dir = registry.create("read-tool-test")
+        dir.resolve("a.txt").writeText("a")
+        dir.resolve("b.txt").writeText("b")
+        dir.resolve("c.txt").writeText("c")
 
-    result shouldContain "Showing 2 of 3 entries"
-    result shouldContain "offset"
-  }
+        val result = tool.execute(args(dir.toString(), limit = 2))
 
-  // ── Binary file detection ─────────────────────────────────────────────────
+        result shouldContain "Showing 2 of 3 entries"
+        result shouldContain "offset"
+      }
 
-  test("binary file by extension throws") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("archive.zip").also { it.writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04)) }
-    val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString())) }
-    ex.message shouldContain "Cannot read binary file"
-  }
+      // ── Binary file detection ─────────────────────────────────────────────────
 
-  test("binary file by null byte throws") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val bytes = ByteArray(100) { if (it == 10) 0x00 else 0x41 }
-    val file = dir.resolve("data.bin2").also { it.writeBytes(bytes) }
-    val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString())) }
-    ex.message shouldContain "Cannot read binary file"
-  }
+      test("binary file by extension throws") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("archive.zip").also { it.writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04)) }
+        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString())) }
+        ex.message shouldContain "Cannot read binary file"
+      }
 
-  // ── Text file reading ─────────────────────────────────────────────────────
+      test("binary file by null byte throws") { registry ->
+        val dir = registry.create("read-tool-test")
+        val bytes = ByteArray(100) { if (it == 10) 0x00 else 0x41 }
+        val file = dir.resolve("data.bin2").also { it.writeBytes(bytes) }
+        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString())) }
+        ex.message shouldContain "Cannot read binary file"
+      }
 
-  test("reading a file returns structured output with line numbers") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("hello.txt").also { it.writeText("line one\nline two\nline three") }
+      // ── Text file reading ─────────────────────────────────────────────────────
 
-    val result = tool.execute(args(file.toString()))
+      test("reading a file returns structured output with line numbers") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("hello.txt").also { it.writeText("line one\nline two\nline three") }
 
-    result shouldContain "<path>${file}</path>"
-    result shouldContain "<type>file</type>"
-    result shouldContain "<content>"
-    result shouldContain "1: line one"
-    result shouldContain "2: line two"
-    result shouldContain "3: line three"
-    result shouldContain "</content>"
-  }
+        val result = tool.execute(args(file.toString()))
 
-  test("offset skips earlier lines and starts numbering correctly") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree\nfour") }
+        result shouldContain "<path>${file}</path>"
+        result shouldContain "<type>file</type>"
+        result shouldContain "<content>"
+        result shouldContain "1: line one"
+        result shouldContain "2: line two"
+        result shouldContain "3: line three"
+        result shouldContain "</content>"
+      }
 
-    val result = tool.execute(args(file.toString(), offset = 3))
+      test("offset skips earlier lines and starts numbering correctly") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree\nfour") }
 
-    result shouldContain "3: three"
-    result shouldContain "4: four"
-    result shouldNotContain "1: one"
-    result shouldNotContain "2: two"
-  }
+        val result = tool.execute(args(file.toString(), offset = 3))
 
-  test("limit caps number of lines returned") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree\nfour") }
+        result shouldContain "3: three"
+        result shouldContain "4: four"
+        result shouldNotContain "1: one"
+        result shouldNotContain "2: two"
+      }
 
-    val result = tool.execute(args(file.toString(), limit = 2))
+      test("limit caps number of lines returned") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree\nfour") }
 
-    result shouldContain "1: one"
-    result shouldContain "2: two"
-    result shouldNotContain "3: three"
-  }
+        val result = tool.execute(args(file.toString(), limit = 2))
 
-  test("end-of-file message shown when all lines read") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("small.txt").also { it.writeText("only\ntwo") }
+        result shouldContain "1: one"
+        result shouldContain "2: two"
+        result shouldNotContain "3: three"
+      }
 
-    val result = tool.execute(args(file.toString()))
+      test("end-of-file message shown when all lines read") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("small.txt").also { it.writeText("only\ntwo") }
 
-    result shouldContain "End of file - total 2 lines"
-  }
+        val result = tool.execute(args(file.toString()))
 
-  test("has-more-lines message shown with offset hint when limit reached") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree") }
+        result shouldContain "End of file - total 2 lines"
+      }
 
-    val result = tool.execute(args(file.toString(), limit = 2))
+      test("has-more-lines message shown with offset hint when limit reached") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree") }
 
-    result shouldContain "Showing lines 1-2"
-    result shouldContain "offset=3"
-  }
+        val result = tool.execute(args(file.toString(), limit = 2))
 
-  test("line longer than 2000 chars is truncated with suffix") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val longLine = "x".repeat(2100)
-    val file = dir.resolve("long.txt").also { it.writeText(longLine) }
+        result shouldContain "Showing lines 1-2"
+        result shouldContain "offset=3"
+      }
 
-    val result = tool.execute(args(file.toString()))
+      test("line longer than 2000 chars is truncated with suffix") { registry ->
+        val dir = registry.create("read-tool-test")
+        val longLine = "x".repeat(2100)
+        val file = dir.resolve("long.txt").also { it.writeText(longLine) }
 
-    result shouldContain "... (line truncated to 2000 chars)"
-    result shouldNotContain "x".repeat(2100)
-  }
+        val result = tool.execute(args(file.toString()))
 
-  test("byte cap produces truncated-by-bytes message") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    // Write enough lines to exceed 50 KB: 100 chars per line × 600 lines = ~60 KB
-    val line = "a".repeat(99) // 99 chars + newline = 100 bytes per line
-    val content = (1..600).joinToString("\n") { line }
-    val file = dir.resolve("big.txt").also { it.writeText(content) }
+        result shouldContain "... (line truncated to 2000 chars)"
+        result shouldNotContain "x".repeat(2100)
+      }
 
-    val result = tool.execute(args(file.toString()))
+      test("byte cap produces truncated-by-bytes message") { registry ->
+        val dir = registry.create("read-tool-test")
+        // Write enough lines to exceed 50 KB: 100 chars per line × 600 lines = ~60 KB
+        val line = "a".repeat(99) // 99 chars + newline = 100 bytes per line
+        val content = (1..600).joinToString("\n") { line }
+        val file = dir.resolve("big.txt").also { it.writeText(content) }
 
-    result shouldContain "Output capped at 50 KB"
-    result shouldContain "offset="
-  }
+        val result = tool.execute(args(file.toString()))
 
-  test("empty file returns end-of-file message with 0 lines") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("empty.txt").also { it.writeText("") }
+        result shouldContain "Output capped at 50 KB"
+        result shouldContain "offset="
+      }
 
-    val result = tool.execute(args(file.toString()))
+      test("empty file returns end-of-file message with 0 lines") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("empty.txt").also { it.writeText("") }
 
-    result shouldContain "End of file - total 0 lines"
-  }
+        val result = tool.execute(args(file.toString()))
 
-  test("offset out of range throws") {
-    val dir = Files.createTempDirectory("read-tool-test")
-    val file = dir.resolve("short.txt").also { it.writeText("one\ntwo") }
+        result shouldContain "End of file - total 0 lines"
+      }
 
-    val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), offset = 10)) }
-    ex.message shouldContain "Offset 10 is out of range"
-  }
+      test("offset out of range throws") { registry ->
+        val dir = registry.create("read-tool-test")
+        val file = dir.resolve("short.txt").also { it.writeText("one\ntwo") }
+
+        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), offset = 10)) }
+        ex.message shouldContain "Offset 10 is out of range"
+      }
+    }
 }
