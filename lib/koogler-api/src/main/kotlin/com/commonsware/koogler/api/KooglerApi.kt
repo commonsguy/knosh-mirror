@@ -29,12 +29,13 @@ public suspend fun runPrompt(prompt: String, dispatcher: CoroutineDispatcher = D
           capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
           contextLength = 131_072,
         ),
-      toolRegistry =
-        ToolRegistry {
-          tool(TextReadTool(dispatcher))
-          tool(TextWriteTool(dispatcher))
-        },
+      toolRegistry = buildToolRegistry(dispatcher),
     )
 
   return agent.run(prompt)
+}
+
+private fun buildToolRegistry(dispatcher: CoroutineDispatcher): ToolRegistry = ToolRegistry {
+  tool(TextReadTool(dispatcher))
+  tool(TextWriteTool(dispatcher))
 }
