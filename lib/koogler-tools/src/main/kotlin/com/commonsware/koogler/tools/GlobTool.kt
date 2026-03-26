@@ -3,12 +3,9 @@ package com.commonsware.koogler.tools
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
-import java.nio.file.FileSystems
 import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
-import kotlin.io.path.isRegularFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -75,22 +72,12 @@ public class GlobTool(private val dispatcher: CoroutineDispatcher) :
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val cwd = Path.of(System.getProperty("user.dir"))
-      val root = args.path?.let { Path.of(it) }?.let { if (it.isAbsolute) it else cwd.resolve(it) } ?: cwd
+      val root = resolveSearchRoot(args.path)
 
       require(root.exists()) { "Path does not exist: $root" }
       require(root.isDirectory()) { "Path is not a directory: $root" }
-
-      val matcher = FileSystems.getDefault().getPathMatcher("glob:${args.pattern}")
       val cap = RESULT_LIMIT + 1
-      val candidates =
-        Files.walk(root).use { stream ->
-          stream
-            .filter { it != root && it.isRegularFile() }
-            .filter { matcher.matches(root.relativize(it)) }
-            .limit(cap.toLong())
-            .toList()
-        }
+      val candidates = walkMatchingFiles(root, args.pattern).use { stream -> stream.limit(cap.toLong()).toList() }
       val truncated = candidates.size > RESULT_LIMIT
       val files = if (truncated) candidates.take(RESULT_LIMIT) else candidates
       val sorted = files.sortedByDescending { Files.getLastModifiedTime(it) }
