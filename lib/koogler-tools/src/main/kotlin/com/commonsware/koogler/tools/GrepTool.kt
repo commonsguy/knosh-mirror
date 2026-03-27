@@ -2,6 +2,8 @@ package com.commonsware.koogler.tools
 
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.fail
+import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolveSearchRoot
 import com.commonsware.koogler.tools.util.walkMatchingFiles
@@ -86,10 +88,15 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
     withContext(dispatcher) {
       val root = resolveSearchRoot(args.path)
 
-      require(root.exists()) { "Path does not exist: $root" }
-      require(root.isDirectory()) { "Path is not a directory: $root" }
+      validate(root.exists()) { "Path does not exist: $root" }
+      validate(root.isDirectory()) { "Path is not a directory: $root" }
 
-      val regex = Regex(args.pattern)
+      val regex =
+        try {
+          Regex(args.pattern)
+        } catch (e: IllegalArgumentException) {
+          fail("Invalid regex pattern '${args.pattern}': ${e.message}")
+        }
       val cap = MATCH_LIMIT + 1
       val collected =
         walkMatchingFiles(root, args.include).use { stream ->

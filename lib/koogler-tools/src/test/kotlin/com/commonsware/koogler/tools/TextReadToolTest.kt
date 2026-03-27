@@ -1,5 +1,6 @@
 package com.commonsware.koogler.tools
 
+import ai.koog.agents.core.tools.ToolException
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -26,13 +27,13 @@ val TextReadToolTest by testSuite {
       test("offset less than 1 throws") { registry ->
         val dir = registry.create("read-tool-test")
         val file = dir.resolve("file.txt").also { it.writeText("hello") }
-        shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), offset = 0)) }
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), offset = 0)) }
       }
 
       test("limit less than 1 throws") { registry ->
         val dir = registry.create("read-tool-test")
         val file = dir.resolve("file.txt").also { it.writeText("hello") }
-        shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), limit = 0)) }
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), limit = 0)) }
       }
 
       // ── Non-existent path ─────────────────────────────────────────────────────
@@ -40,7 +41,7 @@ val TextReadToolTest by testSuite {
       test("missing file with no similar names throws plain error") { registry ->
         val dir = registry.create("read-tool-test")
         val missing = dir.resolve("zzznomatch.txt")
-        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(missing.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
         ex.message shouldContain "File not found"
         ex.message shouldNotContain "Did you mean"
       }
@@ -50,7 +51,7 @@ val TextReadToolTest by testSuite {
         dir.resolve("config.json").writeText("content")
         // "config" is a substring of "config.json", so it matches the suggestion filter
         val missing = dir.resolve("config")
-        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(missing.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
         ex.message shouldContain "Did you mean one of these?"
         ex.message shouldContain "config.json"
       }
@@ -114,7 +115,7 @@ val TextReadToolTest by testSuite {
       test("binary file by extension throws") { registry ->
         val dir = registry.create("read-tool-test")
         val file = dir.resolve("archive.zip").also { it.writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04)) }
-        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
         ex.message shouldContain "Cannot read binary file"
       }
 
@@ -122,7 +123,7 @@ val TextReadToolTest by testSuite {
         val dir = registry.create("read-tool-test")
         val bytes = ByteArray(100) { if (it == 10) 0x00 else 0x41 }
         val file = dir.resolve("data.bin2").also { it.writeBytes(bytes) }
-        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
         ex.message shouldContain "Cannot read binary file"
       }
 
@@ -222,7 +223,7 @@ val TextReadToolTest by testSuite {
         val dir = registry.create("read-tool-test")
         val file = dir.resolve("short.txt").also { it.writeText("one\ntwo") }
 
-        val ex = shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), offset = 10)) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), offset = 10)) }
         ex.message shouldContain "Offset 10 is out of range"
       }
     }

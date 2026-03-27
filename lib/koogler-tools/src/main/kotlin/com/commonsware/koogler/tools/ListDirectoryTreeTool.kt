@@ -2,6 +2,7 @@ package com.commonsware.koogler.tools
 
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolvePath
 import java.io.IOException
@@ -68,15 +69,15 @@ public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) 
    *
    * @param args the directory path and depth
    * @return an indented plain-text tree
-   * @throws IllegalArgumentException if the path does not exist, is not a directory, or depth is negative
+   * @throws ToolException.ValidationFailure if the path does not exist, is not a directory, or depth is negative
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
       val root = resolvePath(args.path)
 
-      require(root.toFile().exists()) { "Path does not exist: $root" }
-      require(root.isDirectory()) { "Path is not a directory: $root" }
-      require(args.depth >= 0) { "Depth must be non-negative: ${args.depth}" }
+      validate(root.toFile().exists()) { "Path does not exist: $root" }
+      validate(root.isDirectory()) { "Path is not a directory: $root" }
+      validate(args.depth >= 0) { "Depth must be non-negative: ${args.depth}" }
 
       buildString {
           append("${root.name}/\n")

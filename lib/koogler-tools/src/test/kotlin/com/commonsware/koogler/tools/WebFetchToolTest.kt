@@ -1,5 +1,6 @@
 package com.commonsware.koogler.tools
 
+import ai.koog.agents.core.tools.ToolException
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -110,13 +111,13 @@ val WebFetchToolTest by testSuite {
   test("URL without http or https prefix throws") {
     val tool = makeTool("<p>ignored</p>")
 
-    shouldThrow<IllegalArgumentException> { tool.execute(args(url = "ftp://example.com")) }
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(args(url = "ftp://example.com")) }
   }
 
   test("invalid format string throws") {
     val tool = makeTool("<p>ignored</p>")
 
-    shouldThrow<IllegalArgumentException> { tool.execute(args(format = "xml")) }
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(args(format = "xml")) }
   }
 
   // ── Response size guards ──────────────────────────────────────────────────

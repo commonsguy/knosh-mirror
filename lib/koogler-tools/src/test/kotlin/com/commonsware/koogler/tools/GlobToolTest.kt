@@ -1,5 +1,6 @@
 package com.commonsware.koogler.tools
 
+import ai.koog.agents.core.tools.ToolException
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -131,13 +132,17 @@ val GlobToolTest by testSuite {
       // ── Input validation ──────────────────────────────────────────────────────────
 
       test("non-existent path throws") { _ ->
-        shouldThrow<IllegalArgumentException> { tool.execute(args("**/*.kt", "/nonexistent/path/koogler-xyz-123")) }
+        shouldThrow<ToolException.ValidationFailure> {
+          tool.execute(args("**/*.kt", "/nonexistent/path/koogler-xyz-123"))
+        }
       }
 
       test("path pointing to a file instead of a directory throws") { registry ->
         val root = makeTempTree(registry, "Foo.kt")
 
-        shouldThrow<IllegalArgumentException> { tool.execute(args("**/*.kt", root.resolve("Foo.kt").toString())) }
+        shouldThrow<ToolException.ValidationFailure> {
+          tool.execute(args("**/*.kt", root.resolve("Foo.kt").toString()))
+        }
       }
 
       // ── Directories excluded ──────────────────────────────────────────────────────

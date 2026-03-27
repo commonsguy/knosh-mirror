@@ -1,5 +1,6 @@
 package com.commonsware.koogler.tools
 
+import ai.koog.agents.core.tools.ToolException
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -143,17 +144,21 @@ val GrepToolTest by testSuite {
       test("invalid regex pattern throws") { registry ->
         val root = makeTempTree(registry, "file.txt" to "content\n")
 
-        shouldThrow<IllegalArgumentException> { tool.execute(args("[invalid", root.toString())) }
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args("[invalid", root.toString())) }
       }
 
       test("non-existent path throws") { _ ->
-        shouldThrow<IllegalArgumentException> { tool.execute(args("pattern", "/nonexistent/path/koogler-grep-xyz")) }
+        shouldThrow<ToolException.ValidationFailure> {
+          tool.execute(args("pattern", "/nonexistent/path/koogler-grep-xyz"))
+        }
       }
 
       test("path pointing to a file instead of a directory throws") { registry ->
         val root = makeTempTree(registry, "file.txt" to "content\n")
 
-        shouldThrow<IllegalArgumentException> { tool.execute(args("pattern", root.resolve("file.txt").toString())) }
+        shouldThrow<ToolException.ValidationFailure> {
+          tool.execute(args("pattern", root.resolve("file.txt").toString()))
+        }
       }
 
       // ── Binary / unreadable files ──────────────────────────────────────────────

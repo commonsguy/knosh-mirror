@@ -2,6 +2,7 @@ package com.commonsware.koogler.tools
 
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.fleeksoft.ksoup.Ksoup
 import com.mltheuser.khtmlmarkdown.KHtmlToMarkdown
@@ -83,10 +84,10 @@ public class WebFetchTool(private val client: HttpClient) :
    * @return the fetched content, or an error message string if the request failed
    */
   override suspend fun execute(args: Args): String {
-    require(args.url.startsWith("http://") || args.url.startsWith("https://")) {
+    validate(args.url.startsWith("http://") || args.url.startsWith("https://")) {
       "url must start with http:// or https://"
     }
-    require(args.format in VALID_FORMATS) { "format must be one of: markdown, html, text" }
+    validate(args.format in VALID_FORMATS) { "format must be one of: markdown, html, text" }
 
     val timeoutSeconds =
       if (args.timeout == 0) DEFAULT_TIMEOUT_SECONDS else args.timeout.coerceIn(1, MAX_TIMEOUT_SECONDS)

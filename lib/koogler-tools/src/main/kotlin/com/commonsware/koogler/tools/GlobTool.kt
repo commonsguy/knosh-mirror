@@ -2,6 +2,7 @@ package com.commonsware.koogler.tools
 
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolveSearchRoot
 import com.commonsware.koogler.tools.util.walkMatchingFiles
@@ -76,8 +77,8 @@ public class GlobTool(private val dispatcher: CoroutineDispatcher) :
     withContext(dispatcher) {
       val root = resolveSearchRoot(args.path)
 
-      require(root.exists()) { "Path does not exist: $root" }
-      require(root.isDirectory()) { "Path is not a directory: $root" }
+      validate(root.exists()) { "Path does not exist: $root" }
+      validate(root.isDirectory()) { "Path is not a directory: $root" }
       val cap = RESULT_LIMIT + 1
       val candidates = walkMatchingFiles(root, args.pattern).use { stream -> stream.limit(cap.toLong()).toList() }
       val truncated = candidates.size > RESULT_LIMIT

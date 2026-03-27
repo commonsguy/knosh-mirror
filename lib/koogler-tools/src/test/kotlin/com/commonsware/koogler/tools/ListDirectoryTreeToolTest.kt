@@ -1,5 +1,6 @@
 package com.commonsware.koogler.tools
 
+import ai.koog.agents.core.tools.ToolException
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -146,7 +147,7 @@ val ListDirectoryTreeToolTest by testSuite {
       test("non-existent path throws with 'does not exist' message") { registry ->
         val missing = registry.create("tree-tool-test").resolve("missing")
 
-        shouldThrow<IllegalArgumentException> { tool.execute(args(missing.toString(), 0)) }.message shouldContain
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString(), 0)) }.message shouldContain
           "does not exist"
       }
 
@@ -154,14 +155,14 @@ val ListDirectoryTreeToolTest by testSuite {
         val file = registry.create("tree-tool-test").resolve("file.txt")
         Files.writeString(file, "content")
 
-        shouldThrow<IllegalArgumentException> { tool.execute(args(file.toString(), 0)) }.message shouldContain
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), 0)) }.message shouldContain
           "not a directory"
       }
 
       test("negative depth throws with 'non-negative' message") { registry ->
         val root = registry.create("tree-tool-test")
 
-        shouldThrow<IllegalArgumentException> { tool.execute(args(root.toString(), -1)) }.message shouldContain
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args(root.toString(), -1)) }.message shouldContain
           "non-negative"
       }
 

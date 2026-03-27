@@ -2,6 +2,7 @@ package com.commonsware.koogler.tools
 
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import java.io.BufferedReader
 import java.nio.charset.StandardCharsets
@@ -95,8 +96,8 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
   )
 
   override suspend fun execute(args: Args): String {
-    require(args.offset >= 1) { "offset must be greater than or equal to 1" }
-    require(args.limit >= 1) { "limit must be greater than or equal to 1" }
+    validate(args.offset >= 1) { "offset must be greater than or equal to 1" }
+    validate(args.limit >= 1) { "limit must be greater than or equal to 1" }
 
     return withContext(dispatcher) {
       val path =
@@ -107,14 +108,14 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
       if (path.isDirectory()) {
         readDirectory(path, args)
       } else {
-        require(!isBinaryFile(path)) { "Cannot read binary file: $path" }
+        validate(!isBinaryFile(path)) { "Cannot read binary file: $path" }
         readTextFile(path, args)
       }
     }
   }
 
   private fun checkExists(path: Path) {
-    require(path.exists()) {
+    validate(path.exists()) {
       val suggestions = findSuggestions(path)
 
       if (suggestions.isNotEmpty()) {
@@ -244,7 +245,7 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
   private fun readTextFile(path: Path, args: Args): String {
     val result = Files.newBufferedReader(path, StandardCharsets.UTF_8).use { collectLines(it, args) }
 
-    require(result.lineNumber >= args.offset || args.offset == 1) {
+    validate(result.lineNumber >= args.offset || args.offset == 1) {
       "Offset ${args.offset} is out of range for this file (${result.lineNumber} lines)"
     }
 
