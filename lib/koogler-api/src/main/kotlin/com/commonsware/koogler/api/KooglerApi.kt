@@ -8,6 +8,7 @@ import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import com.commonsware.koogler.tools.GlobTool
 import com.commonsware.koogler.tools.GrepTool
+import com.commonsware.koogler.tools.MoveContentTool
 import com.commonsware.koogler.tools.TextEditTool
 import com.commonsware.koogler.tools.TextReadTool
 import com.commonsware.koogler.tools.TextWriteTool
@@ -31,6 +32,7 @@ public class KooglerApi(private val dispatcher: CoroutineDispatcher = Dispatcher
   private val toolRegistry: ToolRegistry = ToolRegistry {
     tool(GlobTool(dispatcher))
     tool(GrepTool(dispatcher))
+    tool(MoveContentTool(dispatcher))
     tool(TextEditTool(dispatcher))
     tool(TextReadTool(dispatcher))
     tool(TextWriteTool(dispatcher))
