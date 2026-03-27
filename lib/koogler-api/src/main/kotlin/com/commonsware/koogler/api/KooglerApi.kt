@@ -8,6 +8,7 @@ import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import com.commonsware.koogler.tools.CreateDirectoryTool
 import com.commonsware.koogler.tools.DeleteFileTool
+import com.commonsware.koogler.tools.GetWorkingDirectoryTool
 import com.commonsware.koogler.tools.GlobTool
 import com.commonsware.koogler.tools.GrepTool
 import com.commonsware.koogler.tools.MoveContentTool
@@ -34,6 +35,7 @@ public class KooglerApi(private val dispatcher: CoroutineDispatcher = Dispatcher
   private val toolRegistry: ToolRegistry = ToolRegistry {
     tool(CreateDirectoryTool(dispatcher))
     tool(DeleteFileTool(dispatcher))
+    tool(GetWorkingDirectoryTool())
     tool(GlobTool(dispatcher))
     tool(GrepTool(dispatcher))
     tool(MoveContentTool(dispatcher))
