@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import java.io.IOException
@@ -33,12 +33,7 @@ private val DESCRIPTION =
  * @param dispatcher the coroutine dispatcher used for file I/O
  */
 public class MoveContentTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<MoveContentTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "move-content",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<MoveContentTool.Args>(argsType = typeToken<Args>(), name = "move-content", description = DESCRIPTION) {
 
   /**
    * Arguments for [MoveContentTool].

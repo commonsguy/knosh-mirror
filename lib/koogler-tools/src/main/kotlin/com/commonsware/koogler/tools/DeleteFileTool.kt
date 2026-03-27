@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolvePath
@@ -37,12 +37,7 @@ private val DESCRIPTION =
  * @param dispatcher the coroutine dispatcher used for file I/O
  */
 public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<DeleteFileTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "delete-file",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<DeleteFileTool.Args>(argsType = typeToken<Args>(), name = "delete-file", description = DESCRIPTION) {
 
   /**
    * Arguments for [DeleteFileTool].

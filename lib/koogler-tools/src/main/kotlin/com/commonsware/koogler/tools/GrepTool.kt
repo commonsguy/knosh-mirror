@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.fail
 import ai.koog.agents.core.tools.validate
@@ -44,12 +44,7 @@ private val DESCRIPTION =
  * @param dispatcher the coroutine dispatcher used for file I/O
  */
 public class GrepTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<GrepTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "grep",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = DESCRIPTION) {
 
   /**
    * Arguments for [GrepTool].

@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
@@ -81,12 +81,7 @@ private val DESCRIPTION =
     .trimIndent()
 
 public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<TextReadTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "text-read",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION) {
   @Serializable
   public data class Args(
     @property:LLMDescription("The absolute path to the file or directory to read") val filePath: String,

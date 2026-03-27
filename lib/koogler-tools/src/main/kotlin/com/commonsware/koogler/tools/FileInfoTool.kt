@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolvePath
@@ -36,12 +36,7 @@ private val DESCRIPTION =
  * @param dispatcher the coroutine dispatcher used for file I/O
  */
 public class FileInfoTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<FileInfoTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "file-info",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<FileInfoTool.Args>(argsType = typeToken<Args>(), name = "file-info", description = DESCRIPTION) {
 
   /**
    * Arguments for [FileInfoTool].

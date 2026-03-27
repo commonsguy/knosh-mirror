@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import kotlinx.serialization.Serializable
@@ -19,9 +19,8 @@ private val DESCRIPTION =
 
 /** Tool that returns the current working directory as an absolute filesystem path string. Takes no meaningful input. */
 public class GetWorkingDirectoryTool :
-  Tool<GetWorkingDirectoryTool.Args, String>(
+  SimpleTool<GetWorkingDirectoryTool.Args>(
     argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
     name = "get-working-directory",
     description = DESCRIPTION,
   ) {

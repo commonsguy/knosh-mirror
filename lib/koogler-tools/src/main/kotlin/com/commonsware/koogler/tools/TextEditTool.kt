@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import java.nio.charset.StandardCharsets
@@ -62,12 +62,7 @@ private fun replaceFirst(content: String, search: String, replacement: String): 
  * @param dispatcher the coroutine dispatcher used for file I/O
  */
 public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<TextEditTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "text-edit",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<TextEditTool.Args>(argsType = typeToken<Args>(), name = "text-edit", description = DESCRIPTION) {
 
   /**
    * Arguments for [TextEditTool].

@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
@@ -37,9 +37,8 @@ private val DESCRIPTION =
  * @param dispatcher the coroutine dispatcher used for file I/O
  */
 public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<ListDirectoryTreeTool.Args, String>(
+  SimpleTool<ListDirectoryTreeTool.Args>(
     argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
     name = "list-directory-tree",
     description = DESCRIPTION,
   ) {

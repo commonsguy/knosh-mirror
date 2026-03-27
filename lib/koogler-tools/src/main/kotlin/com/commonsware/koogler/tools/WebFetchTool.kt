@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
@@ -51,12 +51,7 @@ private val DESCRIPTION =
  * @param client the HTTP client used to perform fetches
  */
 public class WebFetchTool(private val client: HttpClient) :
-  Tool<WebFetchTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "web-fetch",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<WebFetchTool.Args>(argsType = typeToken<Args>(), name = "web-fetch", description = DESCRIPTION) {
   private val fallbackUserAgent = "koogler-$KOOGLER_VERSION"
 
   /**

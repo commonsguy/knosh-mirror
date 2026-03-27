@@ -1,6 +1,6 @@
 package com.commonsware.koogler.tools
 
-import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import java.nio.charset.StandardCharsets
@@ -23,12 +23,7 @@ private val DESCRIPTION =
     .trimIndent()
 
 public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
-  Tool<TextWriteTool.Args, String>(
-    argsType = typeToken<Args>(),
-    resultType = typeToken<String>(),
-    name = "text-write",
-    description = DESCRIPTION,
-  ) {
+  SimpleTool<TextWriteTool.Args>(argsType = typeToken<Args>(), name = "text-write", description = DESCRIPTION) {
   @Serializable
   public data class Args(
     @property:LLMDescription("The content to write to the file") val content: String,
