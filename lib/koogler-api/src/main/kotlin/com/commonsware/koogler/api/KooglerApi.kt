@@ -6,6 +6,7 @@ import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
+import com.commonsware.koogler.tools.CreateDirectoryTool
 import com.commonsware.koogler.tools.DeleteFileTool
 import com.commonsware.koogler.tools.GlobTool
 import com.commonsware.koogler.tools.GrepTool
@@ -31,6 +32,7 @@ public class KooglerApi(private val dispatcher: CoroutineDispatcher = Dispatcher
 
   // Built once; tools are stateless with respect to individual prompts.
   private val toolRegistry: ToolRegistry = ToolRegistry {
+    tool(CreateDirectoryTool(dispatcher))
     tool(DeleteFileTool(dispatcher))
     tool(GlobTool(dispatcher))
     tool(GrepTool(dispatcher))

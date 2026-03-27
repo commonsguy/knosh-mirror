@@ -6,6 +6,12 @@ import java.nio.file.Path
 import java.util.stream.Stream
 import kotlin.io.path.isRegularFile
 
+internal fun resolvePath(pathString: String): Path {
+  val path = Path.of(pathString)
+
+  return if (path.isAbsolute) path else Path.of(System.getProperty("user.dir")).resolve(path)
+}
+
 internal fun resolveSearchRoot(path: String?): Path {
   val cwd = Path.of(System.getProperty("user.dir"))
 

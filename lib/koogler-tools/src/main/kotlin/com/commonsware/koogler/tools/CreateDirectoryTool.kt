@@ -1,0 +1,102 @@
+package com.commonsware.koogler.tools
+
+import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.serialization.typeToken
+import com.commonsware.koogler.tools.util.resolvePath
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+
+// Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
+private val DESCRIPTION =
+  """
+  Creates one or more directories at the given filesystem paths.
+
+  Usage:
+  - Parent directories are created automatically as needed (equivalent to `mkdir -p`).
+  - Paths should be absolute. Relative paths are resolved against the current
+    working directory.
+  - If a directory already exists at a given path, that path is treated as a
+    success (idempotent).
+  - If a directory cannot be created (e.g. due to permissions), the failure is
+    noted and the tool continues with the remaining paths. All failures are
+    reported.
+  """
+    .trimIndent()
+
+/**
+ * Tool that creates one or more directories, including all required parent directories. Each path is attempted
+ * independently; failures are reported but do not stop the remaining creations.
+ *
+ * @param dispatcher the coroutine dispatcher used for file I/O
+ */
+public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher) :
+  Tool<CreateDirectoryTool.Args, String>(
+    argsType = typeToken<Args>(),
+    resultType = typeToken<String>(),
+    name = "create-directory",
+    description = DESCRIPTION,
+  ) {
+
+  /**
+   * Arguments for [CreateDirectoryTool].
+   *
+   * @property paths the list of filesystem paths at which to create directories
+   */
+  @Serializable
+  public data class Args(
+    @property:LLMDescription(
+      "The list of filesystem paths at which to create directories. " +
+        "Paths should be absolute. Relative paths are resolved against the current working directory. " +
+        "Parent directories are created automatically."
+    )
+    val paths: List<String>
+  )
+
+  /**
+   * Creates directories at [Args.paths], including all required parent directories. Returns a success message, an
+   * empty-list error, or a partial-failure message naming any directories that could not be created.
+   *
+   * @param args the list of directory paths to create
+   * @return a message describing the outcome of the operation
+   */
+  override suspend fun execute(args: Args): String =
+    withContext(dispatcher) {
+      if (args.paths.isEmpty()) {
+        return@withContext "No paths provided."
+      }
+
+      val resolvedPaths = args.paths.map { resolvePath(it) }
+      val failures = linkedMapOf<Path, String>()
+
+      for (path in resolvedPaths) {
+        try {
+          Files.createDirectories(path)
+        } catch (e: IOException) {
+          failures[path] = e.message ?: "unknown error"
+        } catch (e: SecurityException) {
+          failures[path] = e.message ?: "permission denied"
+        }
+      }
+
+      val created = resolvedPaths.size - failures.size
+
+      if (failures.isEmpty()) {
+        "Created $created director${if (created == 1) "y" else "ies"} successfully."
+      } else {
+        buildString {
+            append("Created $created director${if (created == 1) "y" else "ies"} successfully. ")
+            appendLine("Failed to create ${failures.size} director${if (failures.size == 1) "y" else "ies"}:")
+
+            for ((path, reason) in failures) {
+              appendLine("  - $path: $reason")
+            }
+          }
+          .trimEnd()
+      }
+    }
+}

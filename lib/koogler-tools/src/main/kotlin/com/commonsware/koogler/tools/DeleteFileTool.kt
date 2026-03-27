@@ -3,6 +3,7 @@ package com.commonsware.koogler.tools
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.koogler.tools.util.resolvePath
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -71,7 +72,7 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
         return@withContext "No paths provided."
       }
 
-      val resolvedPaths = args.paths.map { resolve(it) }
+      val resolvedPaths = args.paths.map { resolvePath(it) }
       val doesNotExist = resolvedPaths.filter { !it.exists() }
       val isDirectory = resolvedPaths.filter { it.exists() && it.isDirectory() }
 
@@ -118,10 +119,4 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
           .trimEnd()
       }
     }
-
-  private fun resolve(pathString: String): Path {
-    val path = Path.of(pathString)
-
-    return if (path.isAbsolute) path else Path.of(System.getProperty("user.dir")).resolve(path)
-  }
 }
