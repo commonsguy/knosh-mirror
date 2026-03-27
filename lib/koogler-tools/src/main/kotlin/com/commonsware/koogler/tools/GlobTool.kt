@@ -3,6 +3,8 @@ package com.commonsware.koogler.tools
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.koogler.tools.util.resolveSearchRoot
+import com.commonsware.koogler.tools.util.walkMatchingFiles
 import java.nio.file.Files
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory

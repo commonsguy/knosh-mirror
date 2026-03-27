@@ -1,4 +1,4 @@
-package com.commonsware.koogler.tools
+package com.commonsware.koogler.tools.util
 
 import java.nio.file.FileSystems
 import java.nio.file.Files
