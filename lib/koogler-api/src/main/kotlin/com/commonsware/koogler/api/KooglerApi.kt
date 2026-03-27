@@ -12,6 +12,7 @@ import com.commonsware.koogler.tools.FileInfoTool
 import com.commonsware.koogler.tools.GetWorkingDirectoryTool
 import com.commonsware.koogler.tools.GlobTool
 import com.commonsware.koogler.tools.GrepTool
+import com.commonsware.koogler.tools.ListDirectoryTreeTool
 import com.commonsware.koogler.tools.MoveContentTool
 import com.commonsware.koogler.tools.TextEditTool
 import com.commonsware.koogler.tools.TextReadTool
@@ -37,6 +38,7 @@ public class KooglerApi(private val dispatcher: CoroutineDispatcher = Dispatcher
     tool(CreateDirectoryTool(dispatcher))
     tool(DeleteFileTool(dispatcher))
     tool(FileInfoTool(dispatcher))
+    tool(ListDirectoryTreeTool(dispatcher))
     tool(GetWorkingDirectoryTool())
     tool(GlobTool(dispatcher))
     tool(GrepTool(dispatcher))

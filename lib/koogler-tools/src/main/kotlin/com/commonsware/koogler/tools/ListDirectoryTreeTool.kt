@@ -1,0 +1,110 @@
+package com.commonsware.koogler.tools
+
+import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.serialization.typeToken
+import com.commonsware.koogler.tools.util.resolvePath
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.isDirectory
+import kotlin.io.path.name
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+
+// Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
+private val DESCRIPTION =
+  """
+  Lists the directory tree for a given path up to the specified depth.
+
+  Usage:
+  - path should be absolute. Relative paths are resolved against the current
+    working directory.
+  - depth controls how many levels below the root are expanded:
+    0 = immediate children only, 1 = children and their children, etc.
+  - Directories are shown with a trailing '/'.
+  - Entries within each directory are sorted alphabetically.
+  - Throws if the path does not exist or is not a directory.
+  """
+    .trimIndent()
+
+/**
+ * Tool that lists the directory tree for a given path up to the specified depth. Throws for non-existent paths,
+ * non-directory paths, and negative depth values.
+ *
+ * @param dispatcher the coroutine dispatcher used for file I/O
+ */
+public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) :
+  Tool<ListDirectoryTreeTool.Args, String>(
+    argsType = typeToken<Args>(),
+    resultType = typeToken<String>(),
+    name = "list-directory-tree",
+    description = DESCRIPTION,
+  ) {
+
+  /**
+   * Arguments for [ListDirectoryTreeTool].
+   *
+   * @property path the directory path to list
+   * @property depth how many levels below the root to expand; must be non-negative
+   */
+  @Serializable
+  public data class Args(
+    @property:LLMDescription(
+      "The path of the directory to list. " +
+        "Should be absolute. Relative paths are resolved against the current working directory."
+    )
+    val path: String,
+    @property:LLMDescription(
+      "How many levels below the root to expand. " +
+        "0 = immediate children only, 1 = children and their children, etc. Must be non-negative."
+    )
+    val depth: Int,
+  )
+
+  /**
+   * Returns the directory tree rooted at [Args.path] up to [Args.depth] levels deep.
+   *
+   * @param args the directory path and depth
+   * @return an indented plain-text tree
+   * @throws IllegalArgumentException if the path does not exist, is not a directory, or depth is negative
+   */
+  override suspend fun execute(args: Args): String =
+    withContext(dispatcher) {
+      val root = resolvePath(args.path)
+
+      require(root.toFile().exists()) { "Path does not exist: $root" }
+      require(root.isDirectory()) { "Path is not a directory: $root" }
+      require(args.depth >= 0) { "Depth must be non-negative: ${args.depth}" }
+
+      buildString {
+          append("${root.name}/\n")
+          renderChildren(root, indentLevel = 1, remainingDepth = args.depth)
+        }
+        .trimEnd()
+    }
+
+  private fun StringBuilder.renderChildren(dir: Path, indentLevel: Int, remainingDepth: Int) {
+    val indent = "  ".repeat(indentLevel)
+    val children =
+      try {
+        Files.list(dir).use { stream -> stream.sorted(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).toList() }
+      } catch (e: IOException) {
+        append("${indent}[error listing directory: ${e.message ?: "unknown error"}]\n")
+        emptyList()
+      }
+
+    for (child in children) {
+      if (child.isDirectory()) {
+        append("$indent${child.name}/\n")
+
+        if (remainingDepth > 0) {
+          renderChildren(child, indentLevel + 1, remainingDepth - 1)
+        }
+      } else {
+        append("$indent${child.name}\n")
+      }
+    }
+  }
+}
