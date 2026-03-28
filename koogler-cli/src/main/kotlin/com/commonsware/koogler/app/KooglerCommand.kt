@@ -5,6 +5,7 @@ import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.types.defaultStdin
 import com.github.ajalt.clikt.parameters.types.inputStream
 
@@ -15,15 +16,13 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
 
   /** The command for having agents execute prompts */
   class Agent(
-    private val executor: suspend (String) -> String? = { prompt ->
-      val api = KooglerApi()
-      try {
-        api.runPrompt(prompt)
-      } finally {
-        api.close()
-      }
+    private val executor: suspend (String, String) -> String? = { prompt, agentId ->
+      KooglerApi().use { api -> api.runPrompt(prompt, agentId) }
     }
   ) : SuspendingCliktCommand() {
+    /** The ID of the agent to use. */
+    val id by option().required()
+
     /** The prompt text, read from the `--prompt` option or stdin. */
     val prompt by option().inputStream().defaultStdin()
 
@@ -31,7 +30,7 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
     override suspend fun run() {
       val text = prompt.bufferedReader().use { it.readText() }.trim()
 
-      echo(executor(text))
+      echo(executor(text, id))
     }
   }
 }

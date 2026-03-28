@@ -7,10 +7,10 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 
-private fun testAgent(captured: (String) -> Unit): KooglerCommand.Agent {
+private fun testAgent(captured: (String, String) -> Unit): KooglerCommand.Agent {
   return KooglerCommand.Agent(
-    executor = { prompt ->
-      captured(prompt)
+    executor = { prompt, agentId ->
+      captured(prompt, agentId)
       "ok"
     }
   )
@@ -47,12 +47,32 @@ val KooglerCommandTest by testSuite {
     result.output shouldContain "--prompt"
   }
 
+  test("agent --help lists the id option") {
+    val result = KooglerCommand.Agent().test("--help")
+
+    result.output shouldContain "--id"
+  }
+
+  test("missing --id exits with non-zero status") {
+    val result = KooglerCommand.Agent().test("")
+
+    result.statusCode shouldBe 1
+  }
+
+  test("--id value is passed to executor") {
+    var receivedId = ""
+    val result = testAgent { _, agentId -> receivedId = agentId }.test("--id my-agent")
+
+    result.statusCode shouldBe 0
+    receivedId shouldBe "my-agent"
+  }
+
   test("default stdin reads from piped stdin") {
     val original = System.`in`
     try {
       System.setIn("hello from stdin".byteInputStream())
       var received = ""
-      val result = testAgent { received = it }.test("")
+      val result = testAgent { prompt, _ -> received = prompt }.test("--id test-agent")
 
       result.statusCode shouldBe 0
       received shouldBe "hello from stdin"
@@ -66,7 +86,7 @@ val KooglerCommandTest by testSuite {
     tmp.toFile().writeText("prompt from file")
     var received = ""
 
-    val result = testAgent { received = it }.test("--prompt ${tmp.toAbsolutePath()}")
+    val result = testAgent { prompt, _ -> received = prompt }.test("--id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
     received shouldBe "prompt from file"
@@ -77,7 +97,7 @@ val KooglerCommandTest by testSuite {
     try {
       System.setIn("explicit stdin".byteInputStream())
       var received = ""
-      val result = testAgent { received = it }.test("--prompt -")
+      val result = testAgent { prompt, _ -> received = prompt }.test("--id test-agent --prompt -")
 
       result.statusCode shouldBe 0
       received shouldBe "explicit stdin"
@@ -91,7 +111,7 @@ val KooglerCommandTest by testSuite {
     try {
       System.setIn("  trimmed  \n".byteInputStream())
       var received = ""
-      testAgent { received = it }.test("")
+      testAgent { prompt, _ -> received = prompt }.test("--id test-agent")
 
       received shouldBe "trimmed"
     } finally {

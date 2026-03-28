@@ -52,9 +52,11 @@ public class AIAgentFactory(private val dispatcher: CoroutineDispatcher = Dispat
   /**
    * Builds an [AIAgent] ready to run a single prompt.
    *
+   * @param agentId the identifier of the agent configuration to use
    * @return a configured [AIAgent] instance
    */
-  public fun buildAgent(): AIAgent<String, String> =
+  @Suppress("UnusedParameter") // agentId will be used in a future change
+  public fun buildAgent(agentId: String): AIAgent<String, String> =
     AIAgent(
       promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
       llmModel =

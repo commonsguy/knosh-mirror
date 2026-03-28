@@ -17,9 +17,10 @@ public class KooglerApi(dispatcher: CoroutineDispatcher = Dispatchers.IO) : Clos
    * Runs the given [prompt] through an AI agent and returns the result.
    *
    * @param prompt the prompt text to send to the agent
+   * @param agentId the identifier of the agent configuration to use
    * @return the agent's response as a string
    */
-  public suspend fun runPrompt(prompt: String): String = factory.buildAgent().run(prompt)
+  public suspend fun runPrompt(prompt: String, agentId: String): String = factory.buildAgent(agentId).run(prompt)
 
   override fun close() {
     factory.close()
