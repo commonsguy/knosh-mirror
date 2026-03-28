@@ -54,22 +54,29 @@ public class AIAgentFactory(private val dispatcher: CoroutineDispatcher = Dispat
    *
    * @param agentId the identifier of the agent configuration to use
    * @return a configured [AIAgent] instance
+   * @throws AgentConfigException if the agent configuration is invalid or uses an unsupported model provider
    */
   public fun buildAgent(agentId: String): AIAgent<String, String> {
     val knownToolNames = toolRegistry.tools.map { it.name }.toSet()
-    @Suppress("UnusedPrivateProperty") // agentConfig will drive AIAgent construction in a future change
     val agentConfig = loadAgentConfig(agentId, knownToolNames)
+
+    if (agentConfig.modelProvider != "ollama") {
+      throw AgentConfigException(
+        "Agent '$agentId' uses unsupported model provider '${agentConfig.modelProvider}': only 'ollama' is supported"
+      )
+    }
 
     return AIAgent(
       promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
       llmModel =
         LLModel(
           provider = LLMProvider.Ollama,
-          id = "nemotron-3-nano:latest",
+          id = agentConfig.modelName,
           capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
-          contextLength = 131_072,
+          contextLength = agentConfig.contextLength,
         ),
       toolRegistry = toolRegistry,
+      temperature = agentConfig.temperature,
     )
   }
 

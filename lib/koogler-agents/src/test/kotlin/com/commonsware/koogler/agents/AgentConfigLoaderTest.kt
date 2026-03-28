@@ -81,6 +81,22 @@ val AgentConfigLoaderTest by testSuite {
     ex.message shouldContain "model"
   }
 
+  test("model without slash throws AgentConfigException mentioning model") {
+    writeAgent(
+      "no-slash",
+      """
+      ---
+      model: nemotron-3-nano
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("no-slash", allToolNames, agentsDir) }
+
+    ex.message shouldContain "model"
+  }
+
   test("disable true throws AgentConfigException mentioning disabled") {
     writeAgent(
       "disabled",
@@ -111,7 +127,8 @@ val AgentConfigLoaderTest by testSuite {
 
     val config = loadAgentConfig("minimal", allToolNames, agentsDir)
 
-    config.model shouldBe "ollama/nemotron-3-nano"
+    config.modelProvider shouldBe "ollama"
+    config.modelName shouldBe "nemotron-3-nano"
     config.temperature.shouldBeNull()
     config.steps.shouldBeNull()
     config.disable shouldBe false
@@ -135,10 +152,61 @@ val AgentConfigLoaderTest by testSuite {
 
     val config = loadAgentConfig("full", allToolNames, agentsDir)
 
-    config.model shouldBe "ollama/nemotron-3-nano"
+    config.modelProvider shouldBe "ollama"
+    config.modelName shouldBe "nemotron-3-nano"
     config.temperature shouldBe 0.7
     config.steps shouldBe 20
     config.disable shouldBe false
+  }
+
+  test("contextLength is parsed from YAML when present") {
+    writeAgent(
+      "with-context-length",
+      """
+      ---
+      model: ollama/test
+      contextLength: 65536
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("with-context-length", allToolNames, agentsDir)
+
+    config.contextLength shouldBe 65536L
+  }
+
+  test("contextLength defaults to 131072 when absent") {
+    writeAgent(
+      "no-context-length",
+      """
+      ---
+      model: ollama/test
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("no-context-length", allToolNames, agentsDir)
+
+    config.contextLength shouldBe 131_072L
+  }
+
+  test("non-integer contextLength throws AgentConfigException mentioning contextLength") {
+    writeAgent(
+      "bad-context-length",
+      """
+      ---
+      model: ollama/test
+      contextLength: not-a-number
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("bad-context-length", allToolNames, agentsDir) }
+
+    ex.message shouldContain "contextLength"
   }
 
   test("system prompt is extracted from Markdown body") {
@@ -325,6 +393,7 @@ val AgentConfigLoaderTest by testSuite {
 
     val config = loadAgentConfig("extra-props", allToolNames, agentsDir)
 
-    config.model shouldBe "ollama/test"
+    config.modelProvider shouldBe "ollama"
+    config.modelName shouldBe "test"
   }
 }

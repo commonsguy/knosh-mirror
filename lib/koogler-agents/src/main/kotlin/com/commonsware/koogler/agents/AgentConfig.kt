@@ -11,7 +11,9 @@ public data class ToolPermission(val pattern: String, val isAllowed: Boolean)
 /**
  * Parsed configuration for an OpenCode agent loaded from a Markdown file.
  *
- * @property model the model identifier string (e.g. `"ollama/nemotron-3-nano:latest"`)
+ * @property modelProvider the model provider identifier (e.g. `"ollama"`)
+ * @property modelName the model name within the provider (e.g. `"nemotron-3-nano:latest"`)
+ * @property contextLength the maximum context length in tokens; defaults to `131_072L`
  * @property temperature optional sampling temperature override
  * @property steps optional maximum number of agent steps
  * @property disable whether the agent is disabled
@@ -20,7 +22,9 @@ public data class ToolPermission(val pattern: String, val isAllowed: Boolean)
  * @property systemPrompt the system prompt extracted from the Markdown body after the frontmatter
  */
 public data class AgentConfig(
-  val model: String,
+  val modelProvider: String,
+  val modelName: String,
+  val contextLength: Long,
   val temperature: Double?,
   val steps: Int?,
   val disable: Boolean,

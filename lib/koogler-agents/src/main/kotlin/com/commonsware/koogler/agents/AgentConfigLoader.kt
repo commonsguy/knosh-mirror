@@ -13,6 +13,8 @@ private const val FRONTMATTER_SEARCH_START = 3 // skip past opening "---"
 private const val FRONTMATTER_CONTENT_START = 4 // skip "---\n"
 private const val FRONTMATTER_END_LENGTH = 4 // length of "\n---"
 
+private const val DEFAULT_CONTEXT_LENGTH = 131_072L
+
 private fun defaultAgentsDir(): Path = Path.of(System.getProperty("user.home"), ".config", "opencode", "agents")
 
 /**
@@ -67,22 +69,44 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
     throw AgentConfigException("Agent '$agentId' is disabled")
   }
 
-  val model =
-    (yamlMap["model"] as? YamlLiteral)?.content
-      ?: throw AgentConfigException("Agent '$agentId' is missing required 'model' property")
-
+  val (modelProvider, modelName) = parseModel(agentId, yamlMap)
+  val contextLength = parseContextLength(agentId, yamlMap)
   val temperature = (yamlMap["temperature"] as? YamlLiteral)?.content?.toDoubleOrNull()
   val steps = (yamlMap["steps"] as? YamlLiteral)?.content?.toIntOrNull()
   val permissions = parsePermissions(agentId, knownToolNames, yamlMap)
 
   return AgentConfig(
-    model = model,
+    modelProvider = modelProvider,
+    modelName = modelName,
+    contextLength = contextLength,
     temperature = temperature,
     steps = steps,
     disable = disable,
     permissions = permissions,
     systemPrompt = body,
   )
+}
+
+private fun parseModel(agentId: String, yamlMap: YamlMap): Pair<String, String> {
+  val rawModel =
+    (yamlMap["model"] as? YamlLiteral)?.content
+      ?: throw AgentConfigException("Agent '$agentId' is missing required 'model' property")
+
+  val slashIndex = rawModel.indexOf('/')
+  if (slashIndex == -1) {
+    throw AgentConfigException(
+      "Agent '$agentId' has invalid 'model' value '$rawModel': expected 'provider/name' format"
+    )
+  }
+
+  return Pair(rawModel.substring(0, slashIndex), rawModel.substring(slashIndex + 1))
+}
+
+private fun parseContextLength(agentId: String, yamlMap: YamlMap): Long {
+  val raw = (yamlMap["contextLength"] as? YamlLiteral)?.content ?: return DEFAULT_CONTEXT_LENGTH
+
+  return raw.toLongOrNull()
+    ?: throw AgentConfigException("Agent '$agentId' has invalid 'contextLength' value '$raw': expected an integer")
 }
 
 /** Returns the frontmatter YAML and body pair, or null if no frontmatter is present. */
