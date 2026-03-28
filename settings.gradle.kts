@@ -22,5 +22,6 @@ plugins {
 include(":koogler-cli")
 include(":lib:koogler-api")
 include(":lib:koogler-tools")
+include(":lib:koogler-agents")
 
 rootProject.name = "koogler"
