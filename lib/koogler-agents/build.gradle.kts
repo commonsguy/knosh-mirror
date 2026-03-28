@@ -10,6 +10,7 @@ dependencies {
   api(libs.koog.agents)
   implementation(libs.ktor.client.core)
   implementation(libs.ktor.client.cio)
+  implementation(libs.yamlkt)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
 }

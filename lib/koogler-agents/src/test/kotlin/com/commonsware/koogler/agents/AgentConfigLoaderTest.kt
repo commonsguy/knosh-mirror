@@ -1,0 +1,330 @@
+package com.commonsware.koogler.agents
+
+import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.maps.shouldContainKey
+import io.kotest.matchers.maps.shouldNotContainKey
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import java.nio.file.Files
+
+val AgentConfigLoaderTest by testSuite {
+  val agentsDir = Files.createTempDirectory("koogler-agent-test")
+
+  fun writeAgent(id: String, content: String) {
+    agentsDir.resolve("$id.md").toFile().writeText(content)
+  }
+
+  // Tool names used in permission tests — passed explicitly to loadAgentConfig so the
+  // ToolRegistry remains the runtime source of truth while tests stay self-contained.
+  val allToolNames =
+    setOf(
+      "create-directory",
+      "delete-file",
+      "file-info",
+      "get-working-directory",
+      "glob",
+      "grep",
+      "list-directory-tree",
+      "move-content",
+      "text-edit",
+      "text-read",
+      "text-write",
+      "web-fetch",
+    )
+
+  test("file not found throws AgentConfigException with path in message") {
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("missing", allToolNames, agentsDir) }
+
+    ex.message shouldContain "missing"
+    ex.message shouldContain "not found"
+  }
+
+  test("malformed frontmatter YAML throws AgentConfigException mentioning malformed frontmatter") {
+    writeAgent(
+      "bad-yaml",
+      """
+      ---
+      model: ollama/nemotron-3-nano:latest
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("bad-yaml", allToolNames, agentsDir) }
+
+    ex.message shouldContain "malformed frontmatter"
+  }
+
+  test("file with no frontmatter throws AgentConfigException mentioning frontmatter") {
+    writeAgent("no-frontmatter", "Just a plain Markdown file with no YAML.")
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("no-frontmatter", allToolNames, agentsDir) }
+
+    ex.message shouldContain "frontmatter"
+  }
+
+  test("missing model property throws AgentConfigException mentioning model") {
+    writeAgent(
+      "no-model",
+      """
+      ---
+      temperature: 0.5
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("no-model", allToolNames, agentsDir) }
+
+    ex.message shouldContain "model"
+  }
+
+  test("disable true throws AgentConfigException mentioning disabled") {
+    writeAgent(
+      "disabled",
+      """
+      ---
+      model: ollama/test
+      disable: true
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("disabled", allToolNames, agentsDir) }
+
+    ex.message shouldContain "disabled"
+  }
+
+  test("minimal config with only model loads successfully") {
+    writeAgent(
+      "minimal",
+      """
+      ---
+      model: ollama/nemotron-3-nano
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("minimal", allToolNames, agentsDir)
+
+    config.model shouldBe "ollama/nemotron-3-nano"
+    config.temperature.shouldBeNull()
+    config.steps.shouldBeNull()
+    config.disable shouldBe false
+    config.permissions shouldBe emptyMap()
+    config.systemPrompt shouldBe ""
+  }
+
+  test("all scalar properties are parsed correctly") {
+    writeAgent(
+      "full",
+      """
+      ---
+      model: ollama/nemotron-3-nano
+      temperature: 0.7
+      steps: 20
+      disable: false
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("full", allToolNames, agentsDir)
+
+    config.model shouldBe "ollama/nemotron-3-nano"
+    config.temperature shouldBe 0.7
+    config.steps shouldBe 20
+    config.disable shouldBe false
+  }
+
+  test("system prompt is extracted from Markdown body") {
+    writeAgent(
+      "with-prompt",
+      """
+      ---
+      model: ollama/test
+      ---
+      You are a helpful assistant.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("with-prompt", allToolNames, agentsDir)
+
+    config.systemPrompt shouldBe "You are a helpful assistant."
+  }
+
+  test("simple permissions become single-entry lists with wildcard pattern") {
+    writeAgent(
+      "simple-perms",
+      """
+      ---
+      model: ollama/test
+      permission:
+        text-edit: deny
+        web-fetch: allow
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("simple-perms", allToolNames, agentsDir)
+
+    config.permissions shouldContainKey "text-edit"
+    config.permissions["text-edit"] shouldBe listOf(ToolPermission("*", isAllowed = false))
+    config.permissions["web-fetch"] shouldBe listOf(ToolPermission("*", isAllowed = true))
+  }
+
+  test("complex permissions preserve pattern order") {
+    writeAgent(
+      "complex-perms",
+      """
+      ---
+      model: ollama/test
+      permission:
+        glob:
+          "src/**": allow
+          "build/**": deny
+          "*": deny
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("complex-perms", allToolNames, agentsDir)
+
+    config.permissions["glob"] shouldBe
+      listOf(
+        ToolPermission("src/**", isAllowed = true),
+        ToolPermission("build/**", isAllowed = false),
+        ToolPermission("*", isAllowed = false),
+      )
+  }
+
+  test("mixed simple and complex permissions both parse") {
+    writeAgent(
+      "mixed-perms",
+      """
+      ---
+      model: ollama/test
+      permission:
+        text-edit: deny
+        glob:
+          "src/**": allow
+          "*": deny
+        web-fetch: deny
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("mixed-perms", allToolNames, agentsDir)
+
+    config.permissions["text-edit"] shouldBe listOf(ToolPermission("*", isAllowed = false))
+    config.permissions["glob"] shouldBe
+      listOf(ToolPermission("src/**", isAllowed = true), ToolPermission("*", isAllowed = false))
+    config.permissions["web-fetch"] shouldBe listOf(ToolPermission("*", isAllowed = false))
+  }
+
+  test("unknown tool names are filtered out of permission map") {
+    writeAgent(
+      "unknown-tool",
+      """
+      ---
+      model: ollama/test
+      permission:
+        bash: deny
+        text-edit: deny
+      ---
+      """
+        .trimIndent(),
+    )
+
+    // Only text-edit is in the known set passed to the loader; bash is absent.
+    val config = loadAgentConfig("unknown-tool", setOf("text-edit"), agentsDir)
+
+    config.permissions shouldNotContainKey "bash"
+    config.permissions shouldContainKey "text-edit"
+  }
+
+  test("ask permission throws AgentConfigException mentioning ask and not supported") {
+    writeAgent(
+      "ask-perm",
+      """
+      ---
+      model: ollama/test
+      permission:
+        text-edit: ask
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("ask-perm", allToolNames, agentsDir) }
+
+    ex.message shouldContain "ask"
+    ex.message shouldContain "not supported"
+  }
+
+  test("invalid permission value throws AgentConfigException with value and tool name") {
+    writeAgent(
+      "bad-perm",
+      """
+      ---
+      model: ollama/test
+      permission:
+        text-edit: foobar
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("bad-perm", allToolNames, agentsDir) }
+
+    ex.message shouldContain "foobar"
+    ex.message shouldContain "text-edit"
+  }
+
+  test("invalid permission value in complex entry throws AgentConfigException") {
+    writeAgent(
+      "bad-perm-complex",
+      """
+      ---
+      model: ollama/test
+      permission:
+        glob:
+          "src/**": allow
+          "*": foobar
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("bad-perm-complex", allToolNames, agentsDir) }
+
+    ex.message shouldContain "foobar"
+    ex.message shouldContain "glob"
+  }
+
+  test("unknown frontmatter properties are ignored") {
+    writeAgent(
+      "extra-props",
+      """
+      ---
+      model: ollama/test
+      description: This agent does stuff
+      someUnknownKey: 42
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("extra-props", allToolNames, agentsDir)
+
+    config.model shouldBe "ollama/test"
+  }
+}

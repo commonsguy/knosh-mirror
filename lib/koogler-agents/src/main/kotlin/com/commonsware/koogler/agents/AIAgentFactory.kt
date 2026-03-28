@@ -55,9 +55,12 @@ public class AIAgentFactory(private val dispatcher: CoroutineDispatcher = Dispat
    * @param agentId the identifier of the agent configuration to use
    * @return a configured [AIAgent] instance
    */
-  @Suppress("UnusedParameter") // agentId will be used in a future change
-  public fun buildAgent(agentId: String): AIAgent<String, String> =
-    AIAgent(
+  public fun buildAgent(agentId: String): AIAgent<String, String> {
+    val knownToolNames = toolRegistry.tools.map { it.name }.toSet()
+    @Suppress("UnusedPrivateProperty") // agentConfig will drive AIAgent construction in a future change
+    val agentConfig = loadAgentConfig(agentId, knownToolNames)
+
+    return AIAgent(
       promptExecutor = simpleOllamaAIExecutor("http://192.168.11.203:11434"),
       llmModel =
         LLModel(
@@ -68,6 +71,7 @@ public class AIAgentFactory(private val dispatcher: CoroutineDispatcher = Dispat
         ),
       toolRegistry = toolRegistry,
     )
+  }
 
   override fun close() {
     httpClient.close()

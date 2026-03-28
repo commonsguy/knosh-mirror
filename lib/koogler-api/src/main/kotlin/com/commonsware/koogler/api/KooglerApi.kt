@@ -1,6 +1,7 @@
 package com.commonsware.koogler.api
 
 import com.commonsware.koogler.agents.AIAgentFactory
+import com.commonsware.koogler.agents.AgentConfigException
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,12 @@ public class KooglerApi(dispatcher: CoroutineDispatcher = Dispatchers.IO) : Clos
    * @param agentId the identifier of the agent configuration to use
    * @return the agent's response as a string
    */
-  public suspend fun runPrompt(prompt: String, agentId: String): String = factory.buildAgent(agentId).run(prompt)
+  public suspend fun runPrompt(prompt: String, agentId: String): String =
+    try {
+      factory.buildAgent(agentId).run(prompt)
+    } catch (e: AgentConfigException) {
+      e.message ?: "Unknown agent configuration error"
+    }
 
   override fun close() {
     factory.close()

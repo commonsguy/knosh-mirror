@@ -14,6 +14,7 @@ ktfmt = "0.26.0"
 shadow = "9.4.0"
 slf4j = "2.0.17"
 testBalloon = "0.8.4-K2.3.20"
+yamlkt = "0.13.0"
 
 [libraries]
 clikt            = { module = "com.github.ajalt.clikt:clikt",                                          version.ref = "clikt" }
@@ -33,6 +34,7 @@ ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "
 slf4jNop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 testBalloon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testBalloon" }
 testBalloon-kotest = { module = "de.infix.testBalloon:testBalloon-integration-kotest-assertions", version.ref = "testBalloon" }
+yamlkt             = { module = "net.mamoe.yamlkt:yamlkt-jvm",                                       version.ref = "yamlkt" }
 
 [plugins]
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }

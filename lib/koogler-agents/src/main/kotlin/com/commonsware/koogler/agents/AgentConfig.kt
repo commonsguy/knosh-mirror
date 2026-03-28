@@ -1,0 +1,37 @@
+package com.commonsware.koogler.agents
+
+/**
+ * A permission rule for a specific pattern within a tool.
+ *
+ * @property pattern the glob pattern to match against (e.g. `"*"`, `"git diff"`)
+ * @property isAllowed `true` to allow the action; `false` to deny it
+ */
+public data class ToolPermission(val pattern: String, val isAllowed: Boolean)
+
+/**
+ * Parsed configuration for an OpenCode agent loaded from a Markdown file.
+ *
+ * @property model the model identifier string (e.g. `"ollama/nemotron-3-nano:latest"`)
+ * @property temperature optional sampling temperature override
+ * @property steps optional maximum number of agent steps
+ * @property disable whether the agent is disabled
+ * @property permissions per-tool permission rules, keyed by tool name; each list is ordered by evaluation priority;
+ *   only tools offered by this application are present
+ * @property systemPrompt the system prompt extracted from the Markdown body after the frontmatter
+ */
+public data class AgentConfig(
+  val model: String,
+  val temperature: Double?,
+  val steps: Int?,
+  val disable: Boolean,
+  val permissions: Map<String, List<ToolPermission>>,
+  val systemPrompt: String,
+)
+
+/**
+ * Thrown when an agent configuration file cannot be loaded or is invalid.
+ *
+ * @param message description of the configuration error
+ * @param cause the underlying exception that caused this error, if any
+ */
+public class AgentConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)
