@@ -378,6 +378,82 @@ val AgentConfigLoaderTest by testSuite {
     ex.message shouldContain "glob"
   }
 
+  test("external_directory entries are collected into externalDirectories map") {
+    writeAgent(
+      "ext-dirs",
+      """
+      ---
+      model: ollama/test
+      permission:
+        external_directory:
+          "~/projects/personal/*": allow
+          "~/tmp/*": deny
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("ext-dirs", allToolNames, agentsDir)
+
+    config.externalDirectories["~/projects/personal/*"] shouldBe true
+    config.externalDirectories["~/tmp/*"] shouldBe false
+  }
+
+  test("external_directory does not appear in tool permissions map") {
+    writeAgent(
+      "ext-dirs-not-in-perms",
+      """
+      ---
+      model: ollama/test
+      permission:
+        external_directory:
+          "~/projects/*": allow
+        text-edit: deny
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("ext-dirs-not-in-perms", allToolNames, agentsDir)
+
+    config.permissions shouldNotContainKey "external_directory"
+    config.permissions shouldContainKey "text-edit"
+  }
+
+  test("scalar external_directory value throws AgentConfigException") {
+    writeAgent(
+      "ext-dir-scalar",
+      """
+      ---
+      model: ollama/test
+      permission:
+        external_directory: allow
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("ext-dir-scalar", allToolNames, agentsDir) }
+
+    ex.message shouldContain "external_directory"
+  }
+
+  test("no external_directory in YAML results in empty externalDirectories map") {
+    writeAgent(
+      "no-ext-dirs",
+      """
+      ---
+      model: ollama/test
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("no-ext-dirs", allToolNames, agentsDir)
+
+    config.externalDirectories shouldBe emptyMap()
+  }
+
   test("unknown frontmatter properties are ignored") {
     writeAgent(
       "extra-props",

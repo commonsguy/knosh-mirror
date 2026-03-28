@@ -19,6 +19,8 @@ public data class ToolPermission(val pattern: String, val isAllowed: Boolean)
  * @property disable whether the agent is disabled
  * @property permissions per-tool permission rules, keyed by tool name; each list is ordered by evaluation priority;
  *   only tools offered by this application are present
+ * @property externalDirectories allowed/denied directory patterns outside the project root, keyed by path pattern;
+ *   `true` = allow, `false` = deny
  * @property systemPrompt the system prompt extracted from the Markdown body after the frontmatter
  */
 public data class AgentConfig(
@@ -29,6 +31,7 @@ public data class AgentConfig(
   val steps: Int?,
   val disable: Boolean,
   val permissions: Map<String, List<ToolPermission>>,
+  val externalDirectories: Map<String, Boolean>,
   val systemPrompt: String,
 )
 

@@ -73,7 +73,7 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
   val contextLength = parseContextLength(agentId, yamlMap)
   val temperature = (yamlMap["temperature"] as? YamlLiteral)?.content?.toDoubleOrNull()
   val steps = (yamlMap["steps"] as? YamlLiteral)?.content?.toIntOrNull()
-  val permissions = parsePermissions(agentId, knownToolNames, yamlMap)
+  val permissionsResult = parsePermissions(agentId, knownToolNames, yamlMap)
 
   return AgentConfig(
     modelProvider = modelProvider,
@@ -82,7 +82,8 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
     temperature = temperature,
     steps = steps,
     disable = disable,
-    permissions = permissions,
+    permissions = permissionsResult.permissions,
+    externalDirectories = permissionsResult.externalDirectories,
     systemPrompt = body,
   )
 }
@@ -93,6 +94,7 @@ private fun parseModel(agentId: String, yamlMap: YamlMap): Pair<String, String> 
       ?: throw AgentConfigException("Agent '$agentId' is missing required 'model' property")
 
   val slashIndex = rawModel.indexOf('/')
+
   if (slashIndex == -1) {
     throw AgentConfigException(
       "Agent '$agentId' has invalid 'model' value '$rawModel': expected 'provider/name' format"
@@ -123,30 +125,54 @@ private fun extractFrontmatter(content: String): Pair<String, String>? {
     }
 }
 
-private fun parsePermissions(
-  agentId: String,
-  knownToolNames: Set<String>,
-  yamlMap: YamlMap,
-): Map<String, List<ToolPermission>> {
-  val permissionElement = yamlMap["permission"] as? YamlMap ?: return emptyMap()
-  val result = mutableMapOf<String, List<ToolPermission>>()
+private data class PermissionsResult(
+  val permissions: Map<String, List<ToolPermission>>,
+  val externalDirectories: Map<String, Boolean>,
+)
+
+private fun parsePermissions(agentId: String, knownToolNames: Set<String>, yamlMap: YamlMap): PermissionsResult {
+  val permissionElement = yamlMap["permission"] as? YamlMap ?: return PermissionsResult(emptyMap(), emptyMap())
+  val permissions = mutableMapOf<String, List<ToolPermission>>()
+  val externalDirectories = mutableMapOf<String, Boolean>()
 
   for ((keyElement, valueElement) in permissionElement.content) {
-    val toolName = (keyElement as? YamlLiteral)?.content?.takeIf { it in knownToolNames } ?: continue
+    val key = (keyElement as? YamlLiteral)?.content ?: continue
 
-    when (valueElement) {
-      is YamlLiteral -> {
-        val isAllowed = parseIsAllowed(agentId, toolName, null, valueElement.content)
-        result[toolName] = listOf(ToolPermission("*", isAllowed = isAllowed))
+    when (key) {
+      "external_directory" -> {
+        if (valueElement !is YamlMap) {
+          throw AgentConfigException(
+            "Agent '$agentId' has invalid 'external_directory' permission: expected a map of patterns"
+          )
+        }
+
+        for ((patternElement, permElement) in valueElement.content) {
+          val pattern = (patternElement as? YamlLiteral)?.content ?: continue
+          val isAllowed =
+            parseIsAllowed(agentId, "external_directory", pattern, (permElement as? YamlLiteral)?.content.orEmpty())
+
+          externalDirectories[pattern] = isAllowed
+        }
       }
-      is YamlMap -> {
-        result[toolName] = parsePatternPermissions(agentId, toolName, valueElement)
-      }
-      else -> Unit
+
+      in knownToolNames ->
+        when (valueElement) {
+          is YamlLiteral -> {
+            val isAllowed = parseIsAllowed(agentId, key, null, valueElement.content)
+
+            permissions[key] = listOf(ToolPermission("*", isAllowed = isAllowed))
+          }
+
+          is YamlMap -> {
+            permissions[key] = parsePatternPermissions(agentId, key, valueElement)
+          }
+
+          else -> Unit
+        }
     }
   }
 
-  return result
+  return PermissionsResult(permissions, externalDirectories)
 }
 
 private fun parsePatternPermissions(agentId: String, toolName: String, valueElement: YamlMap): List<ToolPermission> {
@@ -155,6 +181,7 @@ private fun parsePatternPermissions(agentId: String, toolName: String, valueElem
   for ((patternElement, permElement) in valueElement.content) {
     val pattern = (patternElement as? YamlLiteral)?.content ?: continue
     val isAllowed = parseIsAllowed(agentId, toolName, pattern, (permElement as? YamlLiteral)?.content.orEmpty())
+
     patterns += ToolPermission(pattern, isAllowed = isAllowed)
   }
 
