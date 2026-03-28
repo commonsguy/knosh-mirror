@@ -151,7 +151,7 @@ private fun parsePermissions(agentId: String, knownToolNames: Set<String>, yamlM
           val isAllowed =
             parseIsAllowed(agentId, "external_directory", pattern, (permElement as? YamlLiteral)?.content.orEmpty())
 
-          externalDirectories[pattern] = isAllowed
+          externalDirectories[expandHome(pattern)] = isAllowed
         }
       }
 

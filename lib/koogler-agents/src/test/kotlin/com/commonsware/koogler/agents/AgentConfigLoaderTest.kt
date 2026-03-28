@@ -394,9 +394,10 @@ val AgentConfigLoaderTest by testSuite {
     )
 
     val config = loadAgentConfig("ext-dirs", allToolNames, agentsDir)
+    val home = System.getProperty("user.home")
 
-    config.externalDirectories["~/projects/personal/*"] shouldBe true
-    config.externalDirectories["~/tmp/*"] shouldBe false
+    config.externalDirectories["$home/projects/personal/*"] shouldBe true
+    config.externalDirectories["$home/tmp/*"] shouldBe false
   }
 
   test("external_directory does not appear in tool permissions map") {
@@ -415,9 +416,11 @@ val AgentConfigLoaderTest by testSuite {
     )
 
     val config = loadAgentConfig("ext-dirs-not-in-perms", allToolNames, agentsDir)
+    val home = System.getProperty("user.home")
 
     config.permissions shouldNotContainKey "external_directory"
     config.permissions shouldContainKey "text-edit"
+    config.externalDirectories["$home/projects/*"] shouldBe true
   }
 
   test("scalar external_directory value throws AgentConfigException") {
