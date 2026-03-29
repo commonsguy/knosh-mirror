@@ -48,7 +48,7 @@ private fun checkDirectoryRules(expandedPath: String, externalDirectories: Map<S
   return hasAllow
 }
 
-private fun globToRegex(pattern: String): Regex {
+internal fun globToRegex(pattern: String): Regex {
   val sb = StringBuilder()
 
   for (ch in pattern) {

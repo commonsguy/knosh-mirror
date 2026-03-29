@@ -126,4 +126,114 @@ val PermissionToolDecoratorTest by testSuite {
 
     result shouldBe "stub result"
   }
+
+  // ── tool permission: no-path tool ─────────────────────────────────────────
+
+  test("no-path tool blocked by deny-all rule fails") {
+    val stub = StubTool()
+    val config =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        steps = null,
+        disable = false,
+        permissions = mapOf("stub-tool" to listOf(ToolPermission("*", isAllowed = false))),
+        externalDirectories = emptyMap(),
+        systemPrompt = "",
+      )
+    val tool = PermissionToolDecorator(stub, config)
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(StubTool.Args("hello")) }.message shouldContain
+      "stub-tool"
+  }
+
+  test("no-path tool allowed by allow-all rule delegates") {
+    val stub = StubTool()
+    val config =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        steps = null,
+        disable = false,
+        permissions = mapOf("stub-tool" to listOf(ToolPermission("*", isAllowed = true))),
+        externalDirectories = emptyMap(),
+        systemPrompt = "",
+      )
+    val tool = PermissionToolDecorator(stub, config)
+
+    val result = tool.execute(StubTool.Args("hello"))
+
+    result shouldBe "stub result"
+  }
+
+  // ── tool permission: path-bearing tool ────────────────────────────────────
+
+  test("path-bearing tool blocked by tool permission fails") {
+    val stub = PathStubTool()
+    val config =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        steps = null,
+        disable = false,
+        permissions =
+          mapOf(
+            "path-stub-tool" to
+              listOf(ToolPermission("*", isAllowed = true), ToolPermission("/denied/**", isAllowed = false))
+          ),
+        externalDirectories = mapOf("/**" to true),
+        systemPrompt = "",
+      )
+    val tool = PermissionToolDecorator(stub, config)
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
+      .message shouldContain "/denied/file.kt"
+  }
+
+  test("path-bearing tool allowed by tool permission delegates") {
+    val stub = PathStubTool()
+    val config =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        steps = null,
+        disable = false,
+        permissions = mapOf("path-stub-tool" to listOf(ToolPermission("*", isAllowed = true))),
+        externalDirectories = mapOf("/any/**" to true),
+        systemPrompt = "",
+      )
+    val tool = PermissionToolDecorator(stub, config)
+
+    val result = tool.execute(PathStubTool.Args("/any/file.kt"))
+
+    result shouldBe "ok"
+  }
+
+  test("external directory check runs before tool permission check") {
+    val stub = PathStubTool()
+    val config =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        steps = null,
+        disable = false,
+        permissions = mapOf("path-stub-tool" to listOf(ToolPermission("*", isAllowed = false))),
+        externalDirectories = mapOf("/allowed/**" to true),
+        systemPrompt = "",
+      )
+    val tool = PermissionToolDecorator(stub, config)
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
+      .message shouldContain "Path not permitted"
+  }
 }
