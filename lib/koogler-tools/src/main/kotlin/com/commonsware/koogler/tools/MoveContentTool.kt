@@ -49,7 +49,9 @@ public class MoveContentTool(private val dispatcher: CoroutineDispatcher) :
         "If the destination parent directory does not exist, the tool will attempt to create it."
     )
     val destinationPath: String,
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOf(sourcePath, destinationPath)
+  }
 
   /**
    * Moves or renames the file or directory at [Args.sourcePath] to [Args.destinationPath]. Creates the destination

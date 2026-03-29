@@ -68,7 +68,9 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
         "use *.ext to match files directly in the search root. If omitted, all files are searched."
     )
     val include: String? = null,
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
+  }
 
   private data class Match(val path: Path, val lineNumber: Int, val lineText: String, val fileMtime: Long)
 

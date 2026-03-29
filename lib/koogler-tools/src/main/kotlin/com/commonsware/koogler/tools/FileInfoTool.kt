@@ -50,7 +50,9 @@ public class FileInfoTool(private val dispatcher: CoroutineDispatcher) :
         "Paths should be absolute. Relative paths are resolved against the current working directory."
     )
     val paths: List<String>
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = paths
+  }
 
   /**
    * Returns metadata for each path in [Args.paths]. Non-existent paths are reported as `exists: false` without aborting

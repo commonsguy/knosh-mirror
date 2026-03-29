@@ -54,7 +54,9 @@ public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher) :
         "Parent directories are created automatically."
     )
     val paths: List<String>
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = paths
+  }
 
   /**
    * Creates directories at [Args.paths], including all required parent directories. Returns a success message, an

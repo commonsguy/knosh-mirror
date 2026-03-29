@@ -61,7 +61,9 @@ public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) 
         "0 = immediate children only, 1 = children and their children, etc. Must be non-negative."
     )
     val depth: Int,
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOf(path)
+  }
 
   /**
    * Returns the directory tree rooted at [Args.path] up to [Args.depth] levels deep.

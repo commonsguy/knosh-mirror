@@ -52,7 +52,9 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
         "If any path does not exist or points to a directory, the entire request is rejected."
     )
     val paths: List<String>
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = paths
+  }
 
   /**
    * Validates then deletes the files at [Args.paths]. Returns a success message, a validation error listing all invalid

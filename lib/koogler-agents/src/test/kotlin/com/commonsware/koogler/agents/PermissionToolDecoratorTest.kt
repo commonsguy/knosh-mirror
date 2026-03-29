@@ -1,10 +1,14 @@
 package com.commonsware.koogler.agents
 
 import ai.koog.agents.core.tools.SimpleTool
+import ai.koog.agents.core.tools.ToolException
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.koogler.tools.HasFilesystemPaths
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import kotlinx.serialization.Serializable
 
 // StubTool extends SimpleTool (which is Tool<Args, String>) so it can be
@@ -21,6 +25,33 @@ private class StubTool :
     return returnValue
   }
 }
+
+private class PathStubTool :
+  SimpleTool<PathStubTool.Args>(
+    argsType = typeToken<Args>(),
+    name = "path-stub-tool",
+    description = "path stub description",
+  ) {
+  @Serializable
+  data class Args(@property:LLMDescription("path") val path: String) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOf(path)
+  }
+
+  override suspend fun execute(args: Args): String = "ok"
+}
+
+private fun configWithAllowedPrefix(prefix: String) =
+  AgentConfig(
+    modelProvider = "ollama",
+    modelName = "test",
+    contextLength = 131_072L,
+    temperature = null,
+    steps = null,
+    disable = false,
+    permissions = emptyMap(),
+    externalDirectories = mapOf("$prefix/**" to true),
+    systemPrompt = "",
+  )
 
 internal fun minimalConfig() =
   AgentConfig(
@@ -68,5 +99,31 @@ val PermissionToolDecoratorTest by testSuite {
     val tool = PermissionToolDecorator(stub, minimalConfig())
 
     tool.descriptor shouldBe stub.descriptor
+  }
+
+  test("execute calls fail() when path is denied") {
+    val stub = PathStubTool()
+    val tool = PermissionToolDecorator(stub, configWithAllowedPrefix("/allowed"))
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
+      .message shouldContain "/denied/file.kt"
+  }
+
+  test("execute delegates when path is allowed") {
+    val stub = PathStubTool()
+    val tool = PermissionToolDecorator(stub, configWithAllowedPrefix("/allowed"))
+
+    val result = tool.execute(PathStubTool.Args("/allowed/file.kt"))
+
+    result shouldBe "ok"
+  }
+
+  test("execute delegates when args does not implement HasFilesystemPaths") {
+    val stub = StubTool()
+    val tool = PermissionToolDecorator(stub, minimalConfig())
+
+    val result = tool.execute(StubTool.Args("hello"))
+
+    result shouldBe "stub result"
   }
 }

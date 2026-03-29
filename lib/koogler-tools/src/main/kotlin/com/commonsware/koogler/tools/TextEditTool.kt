@@ -86,7 +86,9 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
         "When false, the edit fails if oldString appears more than once."
     )
     val replaceAll: Boolean = false,
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOf(filePath)
+  }
 
   /**
    * Performs exact-string replacement in the file at [Args.filePath]. When [Args.oldString] is empty, the file is

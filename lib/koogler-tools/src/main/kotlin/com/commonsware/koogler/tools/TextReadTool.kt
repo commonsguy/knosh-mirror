@@ -88,7 +88,9 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     @property:LLMDescription("The line number to start reading from (1-indexed)") val offset: Int,
     @property:LLMDescription("The maximum number of lines to read (defaults to 2000)")
     val limit: Int = DEFAULT_READ_LIMIT,
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOf(filePath)
+  }
 
   override suspend fun execute(args: Args): String {
     validate(args.offset >= 1) { "offset must be greater than or equal to 1" }

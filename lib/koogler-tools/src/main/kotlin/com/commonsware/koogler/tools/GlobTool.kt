@@ -59,7 +59,9 @@ public class GlobTool(private val dispatcher: CoroutineDispatcher) :
         "Must be a valid directory path if provided."
     )
     val path: String? = null,
-  )
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
+  }
 
   /**
    * Finds files under the search root that match [Args.pattern], sorted by modification time descending (most recent
