@@ -1,7 +1,6 @@
 package com.commonsware.koogler.agents
 
-// Length of "$HOME" prefix — used to strip it and replace with the real home directory.
-private const val HOME_VAR_LENGTH = 5
+private const val HOME_PREFIX = $$"$HOME"
 
 private val userHome: String = System.getProperty("user.home")
 
@@ -9,8 +8,8 @@ internal fun expandHome(path: String): String =
   when {
     path == "~" -> userHome
     path.startsWith("~/") -> userHome + path.substring(1)
-    path == $$"$HOME" -> userHome
-    path.startsWith($$"$HOME/") -> userHome + path.substring(HOME_VAR_LENGTH)
+    path == HOME_PREFIX -> userHome
+    path.startsWith("$HOME_PREFIX/") -> userHome + path.substring(HOME_PREFIX.length)
     else -> path
   }
 
@@ -27,7 +26,8 @@ internal fun expandHome(path: String): String =
  * @param externalDirectories the pre-expanded permission map from [AgentConfig.externalDirectories]
  */
 public fun isPathAllowed(receivedPath: String, externalDirectories: Map<String, Boolean>): Boolean {
-  val looksAbsolute = receivedPath.startsWith("/") || receivedPath.startsWith("~") || receivedPath.startsWith("\$HOME")
+  val looksAbsolute =
+    receivedPath.startsWith("/") || receivedPath.startsWith("~") || receivedPath.startsWith(HOME_PREFIX)
 
   if (!looksAbsolute) return true
 
