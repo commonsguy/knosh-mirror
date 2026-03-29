@@ -1,7 +1,12 @@
 package com.commonsware.koogler.agents
 
 import ai.koog.agents.core.agent.AIAgent
-import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
+import ai.koog.agents.core.tools.fail
+import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
+import ai.koog.prompt.executor.clients.mistralai.MistralAILLMClient
+import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
+import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
+import ai.koog.prompt.executor.ollama.client.OllamaClient
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
@@ -12,6 +17,37 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+
+private val providers =
+  mapOf(
+    "anthropic" to LLMProvider.Anthropic,
+    "mistral" to LLMProvider.MistralAI,
+    "openai" to LLMProvider.OpenAI,
+    "ollama" to LLMProvider.Ollama,
+  )
+
+/**
+ * Resolves an API key from a config-file value or an environment variable.
+ *
+ * @param configValue the API key from the config file, or `null` if not set
+ * @param envVarName the name of the environment variable to check as a fallback
+ * @param providerName the human-readable provider name, used in error messages
+ * @param envLookup a function that reads environment variables; defaults to [System.getenv]
+ * @return the resolved API key
+ * @throws AgentConfigException if neither the config value nor the environment variable is set
+ */
+internal fun requireApiKey(
+  configValue: String?,
+  envVarName: String,
+  providerName: String,
+  envLookup: (String) -> String? = System::getenv,
+): String =
+  configValue
+    ?: envLookup(envVarName)
+    ?: throw AgentConfigException(
+      "No API key found for provider '$providerName': set '$envVarName' env var or " +
+        "'anthropicApiKey'/'mistralApiKey'/'openAiApiKey' in ~/.config/koogler/koogler.json"
+    )
 
 /**
  * Creates [AIAgent] instances configured with the full Koogler tool set.
@@ -33,25 +69,30 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
    *
    * @param agentId the identifier of the agent configuration to use
    * @return a configured [AIAgent] instance
-   * @throws AgentConfigException if the agent configuration is invalid or uses an unsupported model provider
+   * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
+   *   required API key
    * @throws KooglerConfigException if the global config file exists but cannot be read or parsed
    */
   public suspend fun buildAgent(agentId: String): AIAgent<String, String> {
     val kooglerConfig = kooglerConfigDeferred.await()
     val agentsDir = Path.of(expandHome(kooglerConfig.agentsDir))
     val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir)
-
-    if (agentConfig.modelProvider != "ollama") {
-      throw AgentConfigException(
-        "Agent '$agentId' uses unsupported model provider '${agentConfig.modelProvider}': only 'ollama' is supported"
+    val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
+    val promptExecutor =
+      MultiLLMPromptExecutor(
+        LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL),
+        LLMProvider.Anthropic to
+          AnthropicLLMClient(requireApiKey(kooglerConfig.anthropicApiKey, "ANTHROPIC_API_KEY", "anthropic")),
+        LLMProvider.MistralAI to
+          MistralAILLMClient(requireApiKey(kooglerConfig.mistralApiKey, "MISTRAL_API_KEY", "mistral")),
+        LLMProvider.OpenAI to OpenAILLMClient(requireApiKey(kooglerConfig.openAiApiKey, "OPENAI_API_KEY", "openai")),
       )
-    }
 
     return AIAgent(
-      promptExecutor = simpleOllamaAIExecutor(kooglerConfig.ollamaURL),
+      promptExecutor = promptExecutor,
       llmModel =
         LLModel(
-          provider = LLMProvider.Ollama,
+          provider = llmProvider,
           id = agentConfig.modelName,
           capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
           contextLength = agentConfig.contextLength,

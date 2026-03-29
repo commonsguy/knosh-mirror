@@ -13,8 +13,11 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 internal data class KooglerConfig(
-  val ollamaURL: String = "http://localhost:11434",
   val agentsDir: String = "~/.config/koogler/agents",
+  val anthropicApiKey: String? = null,
+  val mistralApiKey: String? = null,
+  val ollamaURL: String = "http://localhost:11434",
+  val openAiApiKey: String? = null,
 )
 
 private val json = Json { ignoreUnknownKeys = true }

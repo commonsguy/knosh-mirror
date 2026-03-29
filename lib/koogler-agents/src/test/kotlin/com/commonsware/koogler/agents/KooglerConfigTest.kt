@@ -80,4 +80,43 @@ val KooglerConfigTest by testSuite {
 
     shouldThrow<KooglerConfigException> { loadKooglerConfig(file) }.message shouldContain file.toString()
   }
+
+  test("API key fields default to null") {
+    val file = Files.createTempFile("koogler-config-test", ".json").also { it.writeText("{}") }
+
+    val config = loadKooglerConfig(file)
+
+    config.anthropicApiKey shouldBe null
+    config.mistralApiKey shouldBe null
+    config.openAiApiKey shouldBe null
+  }
+
+  test("anthropicApiKey is read from file") {
+    val file =
+      Files.createTempFile("koogler-config-test", ".json").also {
+        it.writeText("""{"anthropicApiKey": "sk-ant-test"}""")
+      }
+
+    val config = loadKooglerConfig(file)
+
+    config.anthropicApiKey shouldBe "sk-ant-test"
+  }
+
+  test("mistralApiKey is read from file") {
+    val file =
+      Files.createTempFile("koogler-config-test", ".json").also { it.writeText("""{"mistralApiKey": "mk-test"}""") }
+
+    val config = loadKooglerConfig(file)
+
+    config.mistralApiKey shouldBe "mk-test"
+  }
+
+  test("openAiApiKey is read from file") {
+    val file =
+      Files.createTempFile("koogler-config-test", ".json").also { it.writeText("""{"openAiApiKey": "sk-test"}""") }
+
+    val config = loadKooglerConfig(file)
+
+    config.openAiApiKey shouldBe "sk-test"
+  }
 }
