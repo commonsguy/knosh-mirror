@@ -2,7 +2,6 @@ package com.commonsware.koogler.agents
 
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.Dispatchers
 
 val KooglerToolSetTest by testSuite {
@@ -34,31 +33,10 @@ val KooglerToolSetTest by testSuite {
     registry.tools.map { it.name }.toSet() shouldBe toolSet.knownToolNames
   }
 
-  test("path-receiving tools are wrapped in PermissionToolDecorator") {
-    val unwrapped = setOf("get-working-directory", "web-fetch")
+  test("all tools are wrapped in PermissionToolDecorator") {
     val registry = toolSet.build(minimalConfig())
 
-    val pathTools = registry.tools.filter { it.name !in unwrapped }
-
-    pathTools.all { it is PermissionToolDecorator<*, *> } shouldBe true
-  }
-
-  test("GetWorkingDirectoryTool is not wrapped") {
-    val registry = toolSet.build(minimalConfig())
-
-    val tool = registry.tools.find { it.name == "get-working-directory" }
-
-    tool shouldNotBe null
-    (tool is PermissionToolDecorator<*, *>) shouldBe false
-  }
-
-  test("WebFetchTool is not wrapped") {
-    val registry = toolSet.build(minimalConfig())
-
-    val tool = registry.tools.find { it.name == "web-fetch" }
-
-    tool shouldNotBe null
-    (tool is PermissionToolDecorator<*, *>) shouldBe false
+    registry.tools.all { it is PermissionToolDecorator<*, *> } shouldBe true
   }
 
   test("wrapped tools carry the agentConfig from build()") {
