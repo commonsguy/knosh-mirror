@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+  api(libs.kotlinxCoroutinesCore)
   implementation(project(":lib:koogler-agents"))
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)

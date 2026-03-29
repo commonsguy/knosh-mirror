@@ -4,15 +4,17 @@ import com.commonsware.koogler.agents.AIAgentFactory
 import com.commonsware.koogler.agents.AgentConfigException
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
 /**
  * Main entry point for running AI agent prompts via Koog.
  *
+ * @param scope the coroutine scope used for the config-loading task; must outlive this instance
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
  */
-public class KooglerApi(dispatcher: CoroutineDispatcher = Dispatchers.IO) : Closeable {
-  private val factory = AIAgentFactory(dispatcher)
+public class KooglerApi(scope: CoroutineScope, dispatcher: CoroutineDispatcher = Dispatchers.IO) : Closeable {
+  private val factory = AIAgentFactory(scope, dispatcher)
 
   /**
    * Runs the given [prompt] through an AI agent and returns the result.

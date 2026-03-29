@@ -8,6 +8,7 @@ detekt = "1.23.8"
 dokka = "2.1.0"
 koog = "0.7.2"
 kotlin = "2.3.20"
+kotlinxCoroutines = "1.10.2"
 kotlinxSerializationCore = "1.10.0"
 kover = "0.9.7"
 ktfmt = "0.26.0"
@@ -28,7 +29,9 @@ detektRulesLibraries = { module = "io.gitlab.arturbosch.detekt:detekt-rules-libr
 dokkaGradlePlugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
-kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
+kotlinxCoroutinesCore    = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",        version.ref = "kotlinxCoroutines" }
+kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core",      version.ref = "kotlinxSerializationCore" }
+kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationCore" }
 koverGradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "ktfmt" }
 slf4jNop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }

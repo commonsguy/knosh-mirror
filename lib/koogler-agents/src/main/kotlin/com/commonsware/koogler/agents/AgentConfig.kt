@@ -42,3 +42,11 @@ public data class AgentConfig(
  * @param cause the underlying exception that caused this error, if any
  */
 public class AgentConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Thrown when the Koogler global configuration file cannot be read or parsed.
+ *
+ * @param message description of the problem
+ * @param cause the underlying exception, if any
+ */
+public class KooglerConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)

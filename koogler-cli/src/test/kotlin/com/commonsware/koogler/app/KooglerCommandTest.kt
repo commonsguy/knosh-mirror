@@ -6,10 +6,11 @@ import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
 
 private fun testAgent(captured: (String, String) -> Unit): KooglerCommand.Agent {
   return KooglerCommand.Agent(
-    executor = { prompt, agentId ->
+    executor = { prompt, agentId, _: CoroutineScope ->
       captured(prompt, agentId)
       "ok"
     }

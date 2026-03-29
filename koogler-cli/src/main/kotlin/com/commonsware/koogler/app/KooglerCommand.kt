@@ -8,6 +8,9 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.types.defaultStdin
 import com.github.ajalt.clikt.parameters.types.inputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /** The root CLI command for the Koogler application. */
 class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
@@ -16,8 +19,8 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
 
   /** The command for having agents execute prompts */
   class Agent(
-    private val executor: suspend (String, String) -> String? = { prompt, agentId ->
-      KooglerApi().use { api -> api.runPrompt(prompt, agentId) }
+    private val executor: suspend (String, String, CoroutineScope) -> String? = { prompt, agentId, scope ->
+      KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId) }
     }
   ) : SuspendingCliktCommand() {
     /** The ID of the agent to use. */
@@ -28,9 +31,14 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
 
     /** Executes the command. */
     override suspend fun run() {
-      val text = prompt.bufferedReader().use { it.readText() }.trim()
+      val scope = CoroutineScope(SupervisorJob())
 
-      echo(executor(text, id))
+      try {
+        val text = prompt.bufferedReader().use { it.readText() }.trim()
+        echo(executor(text, id, scope))
+      } finally {
+        scope.cancel()
+      }
     }
   }
 }
