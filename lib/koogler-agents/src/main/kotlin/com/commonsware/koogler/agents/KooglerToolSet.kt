@@ -20,7 +20,7 @@ import io.ktor.client.plugins.HttpTimeout
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineDispatcher
 
-// Safe: PermissionBasedTool<Any, Any>.execute() delegates directly to the wrapped tool's
+// Safe: PermissionToolDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
 // execute(), which was typed at construction time. The erasure is invisible at runtime.
 @Suppress("UNCHECKED_CAST")
 private fun wrap(tool: Tool<*, *>, agentConfig: AgentConfig): PermissionToolDecorator<*, *> =
@@ -30,8 +30,8 @@ private fun wrap(tool: Tool<*, *>, agentConfig: AgentConfig): PermissionToolDeco
  * Holds the Koogler tool instances and builds a [ToolRegistry] for a given [AgentConfig].
  *
  * Tool instances are created once and shared across [build] calls. Each [build] call wraps path-receiving tools in
- * [PermissionToolDecorator] with the supplied [AgentConfig]. [GetWorkingDirectoryTool] and [WebFetchTool] are registered
- * unwrapped.
+ * [PermissionToolDecorator] with the supplied [AgentConfig]. [GetWorkingDirectoryTool] and [WebFetchTool] are
+ * registered unwrapped.
  *
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
  */

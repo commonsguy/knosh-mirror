@@ -8,7 +8,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.serialization.Serializable
 
 // StubTool extends SimpleTool (which is Tool<Args, String>) so it can be
-// passed to PermissionBasedTool<Args, String> without an explicit type argument.
+// passed to PermissionToolDecorator<Args, String> without an explicit type argument.
 private class StubTool :
   SimpleTool<StubTool.Args>(argsType = typeToken<Args>(), name = "stub-tool", description = "stub description") {
   @Serializable data class Args(@property:LLMDescription("unused") val value: String)
@@ -35,7 +35,7 @@ internal fun minimalConfig() =
     systemPrompt = "",
   )
 
-val PermissionBasedToolTest by testSuite {
+val PermissionToolDecoratorTest by testSuite {
   test("execute delegates to wrapped tool") {
     val stub = StubTool()
     val tool = PermissionToolDecorator(stub, minimalConfig())

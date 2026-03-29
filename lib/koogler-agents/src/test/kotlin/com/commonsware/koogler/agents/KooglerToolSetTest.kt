@@ -34,7 +34,7 @@ val KooglerToolSetTest by testSuite {
     registry.tools.map { it.name }.toSet() shouldBe toolSet.knownToolNames
   }
 
-  test("path-receiving tools are wrapped in PermissionBasedTool") {
+  test("path-receiving tools are wrapped in PermissionToolDecorator") {
     val unwrapped = setOf("get-working-directory", "web-fetch")
     val registry = toolSet.build(minimalConfig())
 
