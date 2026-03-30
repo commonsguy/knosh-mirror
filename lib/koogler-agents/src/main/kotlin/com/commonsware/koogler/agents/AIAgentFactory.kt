@@ -99,7 +99,14 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
         ),
       toolRegistry = toolSet.build(agentConfig),
       temperature = agentConfig.temperature,
-      systemPrompt = agentConfig.systemPrompt,
+      systemPrompt =
+        assembleSystemPrompt(
+          listOf(agentConfig.systemPrompt) +
+            loadAgentsMarkdown(
+              configDir = Path.of(System.getProperty("user.home"), ".config", "koogler"),
+              workingDir = Path.of(System.getProperty("user.dir")),
+            )
+        ),
     )
   }
 

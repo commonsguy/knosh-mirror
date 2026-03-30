@@ -112,7 +112,7 @@ private fun parseContextLength(agentId: String, yamlMap: YamlMap): Long {
 }
 
 /** Returns the frontmatter YAML and body pair, or null if no frontmatter is present. */
-private fun extractFrontmatter(content: String): Pair<String, String>? {
+internal fun extractFrontmatter(content: String): Pair<String, String>? {
   if (!content.startsWith("---")) return null
 
   return content
