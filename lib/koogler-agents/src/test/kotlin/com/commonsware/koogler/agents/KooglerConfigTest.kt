@@ -8,10 +8,12 @@ import java.nio.file.Files
 import kotlin.io.path.writeText
 
 val KooglerConfigTest by testSuite {
+  val noLocalConfig = Files.createTempDirectory("koogler-no-local").resolve(".koogler.json")
+
   test("missing file returns all defaults") {
     val file = Files.createTempDirectory("koogler-config-test").resolve("nonexistent.json")
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.ollamaURL shouldBe "http://localhost:11434"
     config.agentsDir shouldBe "~/.config/koogler/agents"
@@ -20,7 +22,7 @@ val KooglerConfigTest by testSuite {
   test("empty object returns all defaults") {
     val file = Files.createTempFile("koogler-config-test", ".json").also { it.writeText("{}") }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.ollamaURL shouldBe "http://localhost:11434"
     config.agentsDir shouldBe "~/.config/koogler/agents"
@@ -32,7 +34,7 @@ val KooglerConfigTest by testSuite {
         it.writeText("""{"ollamaURL": "http://192.168.1.100:11434"}""")
       }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.ollamaURL shouldBe "http://192.168.1.100:11434"
   }
@@ -41,7 +43,7 @@ val KooglerConfigTest by testSuite {
     val file =
       Files.createTempFile("koogler-config-test", ".json").also { it.writeText("""{"agentsDir": "/custom/agents"}""") }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.agentsDir shouldBe "/custom/agents"
   }
@@ -52,7 +54,7 @@ val KooglerConfigTest by testSuite {
         it.writeText("""{"ollamaURL": "http://10.0.0.1:11434", "agentsDir": "/my/agents"}""")
       }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.ollamaURL shouldBe "http://10.0.0.1:11434"
     config.agentsDir shouldBe "/my/agents"
@@ -64,7 +66,7 @@ val KooglerConfigTest by testSuite {
         it.writeText("""{"ollamaURL": "http://10.0.0.1:11434", "unknownKey": "value"}""")
       }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.ollamaURL shouldBe "http://10.0.0.1:11434"
   }
@@ -72,19 +74,20 @@ val KooglerConfigTest by testSuite {
   test("invalid JSON throws KooglerConfigException") {
     val file = Files.createTempFile("koogler-config-test", ".json").also { it.writeText("not json {{{") }
 
-    shouldThrow<KooglerConfigException> { loadKooglerConfig(file) }
+    shouldThrow<KooglerConfigException> { loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig) }
   }
 
   test("KooglerConfigException message identifies the file") {
     val file = Files.createTempFile("koogler-config-test", ".json").also { it.writeText("not json {{{") }
 
-    shouldThrow<KooglerConfigException> { loadKooglerConfig(file) }.message shouldContain file.toString()
+    shouldThrow<KooglerConfigException> { loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig) }
+      .message shouldContain file.toString()
   }
 
   test("API key fields default to null") {
     val file = Files.createTempFile("koogler-config-test", ".json").also { it.writeText("{}") }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.anthropicApiKey shouldBe null
     config.mistralApiKey shouldBe null
@@ -97,7 +100,7 @@ val KooglerConfigTest by testSuite {
         it.writeText("""{"anthropicApiKey": "sk-ant-test"}""")
       }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.anthropicApiKey shouldBe "sk-ant-test"
   }
@@ -106,7 +109,7 @@ val KooglerConfigTest by testSuite {
     val file =
       Files.createTempFile("koogler-config-test", ".json").also { it.writeText("""{"mistralApiKey": "mk-test"}""") }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.mistralApiKey shouldBe "mk-test"
   }
@@ -115,8 +118,71 @@ val KooglerConfigTest by testSuite {
     val file =
       Files.createTempFile("koogler-config-test", ".json").also { it.writeText("""{"openAiApiKey": "sk-test"}""") }
 
-    val config = loadKooglerConfig(file)
+    val config = loadKooglerConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
 
     config.openAiApiKey shouldBe "sk-test"
+  }
+
+  test("local value overrides global value") {
+    val globalFile =
+      Files.createTempFile("koogler-config-global", ".json").also {
+        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
+      }
+    val localFile =
+      Files.createTempFile("koogler-config-local", ".json").also {
+        it.writeText("""{"ollamaURL": "http://10.0.0.1:11434"}""")
+      }
+
+    val config = loadKooglerConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+
+    config.ollamaURL shouldBe "http://10.0.0.1:11434"
+  }
+
+  test("global value preserved when key absent from local") {
+    val globalFile =
+      Files.createTempFile("koogler-config-global", ".json").also {
+        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
+      }
+    val localFile = Files.createTempFile("koogler-config-local", ".json").also { it.writeText("{}") }
+
+    val config = loadKooglerConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+
+    config.ollamaURL shouldBe "http://192.168.1.1:11434"
+  }
+
+  test("local key absent from global uses local value") {
+    val globalFile = Files.createTempFile("koogler-config-global", ".json").also { it.writeText("{}") }
+    val localFile =
+      Files.createTempFile("koogler-config-local", ".json").also {
+        it.writeText("""{"ollamaURL": "http://10.0.0.1:11434"}""")
+      }
+
+    val config = loadKooglerConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+
+    config.ollamaURL shouldBe "http://10.0.0.1:11434"
+  }
+
+  test("malformed local file falls back to global") {
+    val globalFile =
+      Files.createTempFile("koogler-config-global", ".json").also {
+        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
+      }
+    val localFile = Files.createTempFile("koogler-config-local", ".json").also { it.writeText("not json {{{") }
+
+    val config = loadKooglerConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+
+    config.ollamaURL shouldBe "http://192.168.1.1:11434"
+  }
+
+  test("missing local file uses global only") {
+    val globalFile =
+      Files.createTempFile("koogler-config-global", ".json").also {
+        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
+      }
+    val noLocal = Files.createTempDirectory("koogler-config-test").resolve(".koogler.json")
+
+    val config = loadKooglerConfig(globalConfigFile = globalFile, localConfigFile = noLocal)
+
+    config.ollamaURL shouldBe "http://192.168.1.1:11434"
   }
 }
