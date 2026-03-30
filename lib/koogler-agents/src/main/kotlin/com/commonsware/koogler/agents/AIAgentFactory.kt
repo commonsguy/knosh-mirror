@@ -99,6 +99,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
         ),
       toolRegistry = toolSet.build(agentConfig),
       temperature = agentConfig.temperature,
+      systemPrompt = agentConfig.systemPrompt,
     )
   }
 

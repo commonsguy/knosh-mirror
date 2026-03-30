@@ -1,7 +1,13 @@
 package com.commonsware.koogler.agents
 
+import ai.koog.agents.core.agent.AIAgent
+import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
+import ai.koog.prompt.llm.LLMProvider
+import ai.koog.prompt.llm.LLModel
+import ai.koog.prompt.message.Message
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 
@@ -41,5 +47,34 @@ val AIAgentFactoryTest by testSuite {
     val result = requireApiKey("sk-config", "MY_KEY", "test-provider") { "sk-env" }
 
     result shouldBe "sk-config"
+  }
+
+  // ── system prompt ─────────────────────────────────────────────────────────
+
+  test("system prompt appears in agent messages") {
+    val agent =
+      AIAgent(
+        promptExecutor = simpleOllamaAIExecutor("http://localhost:11434"),
+        llmModel =
+          LLModel(provider = LLMProvider.Ollama, id = "test-model", capabilities = listOf(), contextLength = 131_072L),
+        systemPrompt = "You are a helpful assistant.",
+      )
+
+    val systemMessages = agent.agentConfig.prompt.messages.filterIsInstance<Message.System>()
+
+    systemMessages shouldHaveSize 1
+    systemMessages.first().content shouldBe "You are a helpful assistant."
+  }
+
+  test("agent messages contains exactly one system message when system prompt is set") {
+    val agent =
+      AIAgent(
+        promptExecutor = simpleOllamaAIExecutor("http://localhost:11434"),
+        llmModel =
+          LLModel(provider = LLMProvider.Ollama, id = "test-model", capabilities = listOf(), contextLength = 131_072L),
+        systemPrompt = "Be concise.",
+      )
+
+    agent.agentConfig.prompt.messages.filterIsInstance<Message.System>() shouldHaveSize 1
   }
 }
