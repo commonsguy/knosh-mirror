@@ -25,7 +25,7 @@ internal fun expandHome(path: String): String =
  * @param receivedPath the path received by the tool call
  * @param externalDirectories the pre-expanded permission map from [AgentConfig.externalDirectories]
  */
-public fun isPathAllowed(receivedPath: String, externalDirectories: Map<String, Boolean>): Boolean {
+internal fun isPathAllowed(receivedPath: String, externalDirectories: Map<String, Boolean>): Boolean {
   val looksAbsolute =
     receivedPath.startsWith("/") || receivedPath.startsWith("~") || receivedPath.startsWith(HOME_PREFIX)
 

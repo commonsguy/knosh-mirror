@@ -29,7 +29,7 @@ import kotlinx.coroutines.CoroutineDispatcher
  *
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
  */
-public class KooglerToolSet(dispatcher: CoroutineDispatcher) : Closeable {
+internal class KooglerToolSet(dispatcher: CoroutineDispatcher) : Closeable {
   private val httpClient = HttpClient(CIO) { install(HttpTimeout) }
 
   private val tools: List<Tool<*, *>> =
@@ -49,7 +49,7 @@ public class KooglerToolSet(dispatcher: CoroutineDispatcher) : Closeable {
     )
 
   /** The set of tool names registered by this tool set. */
-  public val knownToolNames: Set<String> = tools.map { it.name }.toSet()
+  internal val knownToolNames: Set<String> = tools.map { it.name }.toSet()
 
   /**
    * Builds a [ToolRegistry] with all tools wrapped in [PermissionToolDecorator] carrying [agentConfig].
@@ -57,7 +57,7 @@ public class KooglerToolSet(dispatcher: CoroutineDispatcher) : Closeable {
    * @param agentConfig the agent configuration for the current prompt
    * @return a [ToolRegistry] ready for use in an [ai.koog.agents.core.agent.AIAgent]
    */
-  public fun build(agentConfig: AgentConfig): ToolRegistry = ToolRegistry {
+  internal fun build(agentConfig: AgentConfig): ToolRegistry = ToolRegistry {
     // Safe: PermissionToolDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
     // execute(), which was typed at construction time. The erasure is invisible at runtime.
     @Suppress("UNCHECKED_CAST")

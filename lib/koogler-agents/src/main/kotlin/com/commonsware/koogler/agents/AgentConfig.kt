@@ -6,7 +6,7 @@ package com.commonsware.koogler.agents
  * @property pattern the glob pattern to match against (e.g. `"*"`, `"git diff"`)
  * @property isAllowed `true` to allow the action; `false` to deny it
  */
-public data class ToolPermission(val pattern: String, val isAllowed: Boolean)
+internal data class ToolPermission(val pattern: String, val isAllowed: Boolean)
 
 /**
  * Parsed configuration for an OpenCode agent loaded from a Markdown file.
@@ -23,7 +23,7 @@ public data class ToolPermission(val pattern: String, val isAllowed: Boolean)
  *   `true` = allow, `false` = deny
  * @property systemPrompt the system prompt extracted from the Markdown body after the frontmatter
  */
-public data class AgentConfig(
+internal data class AgentConfig(
   val modelProvider: String,
   val modelName: String,
   val contextLength: Long,
@@ -49,4 +49,4 @@ public class AgentConfigException(message: String, cause: Throwable? = null) : E
  * @param message description of the problem
  * @param cause the underlying exception, if any
  */
-public class KooglerConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)
+internal class KooglerConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)

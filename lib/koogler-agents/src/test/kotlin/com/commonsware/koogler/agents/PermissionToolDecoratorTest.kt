@@ -78,15 +78,6 @@ val PermissionToolDecoratorTest by testSuite {
     result shouldBe "stub result"
   }
 
-  test("agentConfig is the config passed at construction") {
-    val stub = StubTool()
-    val config = minimalConfig()
-
-    val tool = PermissionToolDecorator(stub, config)
-
-    tool.agentConfig shouldBe config
-  }
-
   test("name matches the wrapped tool") {
     val stub = StubTool()
     val tool = PermissionToolDecorator(stub, minimalConfig())

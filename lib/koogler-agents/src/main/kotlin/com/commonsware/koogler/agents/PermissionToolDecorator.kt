@@ -11,7 +11,7 @@ import com.commonsware.koogler.tools.HasFilesystemPaths
  * permission checks at execution time. This class lives in `koogler-agents` so that [AgentConfig] need not be
  * referenced by tools in `koogler-tools`.
  */
-public class PermissionToolDecorator<A, B>(private val wrapped: Tool<A, B>, public val agentConfig: AgentConfig) :
+internal class PermissionToolDecorator<A, B>(private val wrapped: Tool<A, B>, internal val agentConfig: AgentConfig) :
   Tool<A, B>(argsType = wrapped.argsType, resultType = wrapped.resultType, descriptor = wrapped.descriptor) {
   /**
    * Checks filesystem path permissions and tool permission rules, then delegates execution to the wrapped tool.
