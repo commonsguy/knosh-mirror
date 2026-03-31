@@ -17,3 +17,4 @@ out/
 /gradlew.bat
 /docs/iverson/
 /.ai-jail
+/.claude/agent-memory/

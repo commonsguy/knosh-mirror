@@ -70,14 +70,20 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
    *
    * @param agentId the identifier of the agent configuration to use
    * @param testPromptExecutor a [PromptExecutor] to override standard one for testing; defaults to `null`
+   * @param testAgentsDir a [Path] to override the config-derived agents directory; used in tests only; defaults to
+   *   `null`
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
    *   required API key
    * @throws KooglerConfigException if the global config file exists but cannot be read or parsed
    */
-  public suspend fun buildAgent(agentId: String, testPromptExecutor: PromptExecutor? = null): AIAgent<String, String> {
+  public suspend fun buildAgent(
+    agentId: String,
+    testPromptExecutor: PromptExecutor? = null,
+    testAgentsDir: Path? = null,
+  ): AIAgent<String, String> {
     val kooglerConfig = kooglerConfigDeferred.await()
-    val agentsDir = Path.of(expandHome(kooglerConfig.agentsDir))
+    val agentsDir = testAgentsDir ?: Path.of(expandHome(kooglerConfig.agentsDir))
     val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir)
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
     val promptExecutor =
