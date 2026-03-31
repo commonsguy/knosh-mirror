@@ -10,6 +10,7 @@ dependencies {
   implementation(project(":lib:koogler-agents"))
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
+  testImplementation(testFixtures(project(":lib:koogler-agents")))
 }
 
 kotlin { explicitApi = ExplicitApiMode.Strict }

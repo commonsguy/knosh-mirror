@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
 
 plugins {
+  `java-test-fixtures`
   id("buildsrc.convention.kotlin-jvm-library")
   alias(libs.plugins.kotlinPluginSerialization)
   alias(libs.plugins.testBalloon)
