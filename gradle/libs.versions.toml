@@ -18,26 +18,25 @@ testBalloon = "0.8.4-K2.3.20"
 yamlkt = "0.13.0"
 
 [libraries]
-clikt            = { module = "com.github.ajalt.clikt:clikt",                                          version.ref = "clikt" }
-khtmltomarkdown  = { module = "io.github.mltheuser:khtmltomarkdown",                                   version.ref = "khtmltomarkdown" }
-ksoup            = { module = "com.fleeksoft.ksoup:ksoup",                                             version.ref = "ksoup" }
-ktor-client-cio  = { module = "io.ktor:ktor-client-cio",                                               version.ref = "ktor" }
-ktor-client-core = { module = "io.ktor:ktor-client-core",                                              version.ref = "ktor" }
-ktor-client-mock = { module = "io.ktor:ktor-client-mock",                                              version.ref = "ktor" }
+clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
+khtmltomarkdown = { module = "io.github.mltheuser:khtmltomarkdown", version.ref = "khtmltomarkdown" }
+ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
+ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 detektGradlePlugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
-detektRulesLibraries = { module = "io.gitlab.arturbosch.detekt:detekt-rules-libraries", version.ref = "detekt" }
 dokkaGradlePlugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
-kotlinxCoroutinesCore    = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",        version.ref = "kotlinxCoroutines" }
-kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core",      version.ref = "kotlinxSerializationCore" }
+kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationCore" }
 koverGradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "ktfmt" }
 slf4jNop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 testBalloon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testBalloon" }
 testBalloon-kotest = { module = "de.infix.testBalloon:testBalloon-integration-kotest-assertions", version.ref = "testBalloon" }
-yamlkt             = { module = "net.mamoe.yamlkt:yamlkt-jvm",                                       version.ref = "yamlkt" }
+yamlkt = { module = "net.mamoe.yamlkt:yamlkt-jvm", version.ref = "yamlkt" }
 
 [plugins]
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
