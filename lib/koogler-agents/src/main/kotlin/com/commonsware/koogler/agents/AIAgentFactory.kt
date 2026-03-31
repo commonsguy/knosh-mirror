@@ -6,6 +6,7 @@ import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
 import ai.koog.prompt.executor.clients.mistralai.MistralAILLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
+import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.executor.ollama.client.OllamaClient
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
@@ -68,25 +69,27 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
    * Builds an [AIAgent] ready to run a single prompt.
    *
    * @param agentId the identifier of the agent configuration to use
+   * @param testPromptExecutor a [PromptExecutor] to override standard one for testing; defaults to `null`
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
    *   required API key
    * @throws KooglerConfigException if the global config file exists but cannot be read or parsed
    */
-  public suspend fun buildAgent(agentId: String): AIAgent<String, String> {
+  public suspend fun buildAgent(agentId: String, testPromptExecutor: PromptExecutor? = null): AIAgent<String, String> {
     val kooglerConfig = kooglerConfigDeferred.await()
     val agentsDir = Path.of(expandHome(kooglerConfig.agentsDir))
     val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir)
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
     val promptExecutor =
-      MultiLLMPromptExecutor(
-        LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL),
-        LLMProvider.Anthropic to
-          AnthropicLLMClient(requireApiKey(kooglerConfig.anthropicApiKey, "ANTHROPIC_API_KEY", "anthropic")),
-        LLMProvider.MistralAI to
-          MistralAILLMClient(requireApiKey(kooglerConfig.mistralApiKey, "MISTRAL_API_KEY", "mistral")),
-        LLMProvider.OpenAI to OpenAILLMClient(requireApiKey(kooglerConfig.openAiApiKey, "OPENAI_API_KEY", "openai")),
-      )
+      testPromptExecutor
+        ?: MultiLLMPromptExecutor(
+          LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL),
+          LLMProvider.Anthropic to
+            AnthropicLLMClient(requireApiKey(kooglerConfig.anthropicApiKey, "ANTHROPIC_API_KEY", "anthropic")),
+          LLMProvider.MistralAI to
+            MistralAILLMClient(requireApiKey(kooglerConfig.mistralApiKey, "MISTRAL_API_KEY", "mistral")),
+          LLMProvider.OpenAI to OpenAILLMClient(requireApiKey(kooglerConfig.openAiApiKey, "OPENAI_API_KEY", "openai")),
+        )
 
     return AIAgent(
       promptExecutor = promptExecutor,
