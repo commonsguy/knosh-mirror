@@ -14,3 +14,11 @@ dependencies {
 }
 
 application { mainClass = "com.commonsware.koogler.app.KooglerCommandKt" }
+
+koverGate {
+  minLineCoverage.set(72)
+  minBranchCoverage.set(50)
+  minInstructionCoverage.set(64)
+  minMethodCoverage.set(50)
+  minClassCoverage.set(50)
+}

@@ -11,6 +11,7 @@ kotlin = "2.3.20"
 kotlinxCoroutines = "1.10.2"
 kotlinxSerializationCore = "1.10.0"
 kover = "0.9.7"
+kovergate = "0.1.1"
 ktfmt = "0.26.0"
 shadow = "9.4.0"
 slf4j = "2.0.17"
@@ -34,6 +35,7 @@ kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-cor
 kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationCore" }
 koverGradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
+koverGateGradlePlugin = { module = "com.commonsware.kovergate:kovergate", version.ref = "kovergate" }
 ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "ktfmt" }
 slf4jNop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 testBalloon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testBalloon" }
@@ -41,8 +43,6 @@ testBalloon-kotest = { module = "de.infix.testBalloon:testBalloon-integration-ko
 yamlkt = { module = "net.mamoe.yamlkt:yamlkt-jvm", version.ref = "yamlkt" }
 
 [plugins]
-dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 kotlinPluginSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 testBalloon = { id = "de.infix.testBalloon", version.ref = "testBalloon" }
