@@ -1,12 +1,29 @@
 package com.commonsware.koogler.functional
 
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
 
 internal const val OLLAMA_URL = "http://localhost:11434"
 internal const val OLLAMA_MODEL_PROVIDER = "ollama"
-internal const val OLLAMA_MODEL_NAME = "qwen3.5"
+internal const val OLLAMA_MODEL_NAME = "llama3.2:3b"
 internal const val OLLAMA_TEMPERATURE = 1.0
 internal const val FUNCTIONAL_AGENT_ID = "functional-test-agent"
+
+/** Base directory for all functional-test working directories, placed under the module's build output. */
+internal val FUNCTIONAL_WORK_BASE: Path =
+  Path.of(System.getProperty("user.dir"), "build", "tmp", "functional-test-work")
+
+/**
+ * Creates a temporary working directory under [FUNCTIONAL_WORK_BASE] with the given [prefix].
+ *
+ * The base directory is created if it does not already exist. Callers are responsible for deleting the returned
+ * directory when the test completes.
+ */
+internal fun createWorkDir(prefix: String): Path {
+  Files.createDirectories(FUNCTIONAL_WORK_BASE)
+  return Files.createTempDirectory(FUNCTIONAL_WORK_BASE, prefix)
+}
 
 /**
  * Throws [AssertionError] immediately if Ollama is not reachable at [OLLAMA_URL].
@@ -39,8 +56,11 @@ internal fun requireOllamaReachable() {
 internal fun agentMarkdown(systemPrompt: String): String =
   """
   ---
-  model: $OLLAMA_MODEL_PROVIDER/$OLLAMA_MODEL_NAME
+  model: "$OLLAMA_MODEL_PROVIDER/$OLLAMA_MODEL_NAME"
   temperature: $OLLAMA_TEMPERATURE
+  permission:
+    external_directory:
+      "$FUNCTIONAL_WORK_BASE/*": allow
   ---
   $systemPrompt
   """
