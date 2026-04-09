@@ -90,10 +90,7 @@ val CreateDirectoryToolTest by testSuite {
 
       test("relative path is resolved against user.dir") { _ ->
         val relativeName = "relative-create-dir-tool-test-$$$"
-        val absolutePath =
-          java.nio.file.Path
-            .of(System.getProperty("user.dir"))
-            .resolve(relativeName)
+        val absolutePath = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(relativeName)
 
         try {
           val result = tool.execute(args(listOf(relativeName)))

@@ -13,11 +13,8 @@ import kotlinx.coroutines.Dispatchers
 val TextReadToolTest by testSuite {
   val tool = TextReadTool(Dispatchers.IO)
 
-  fun args(
-    filePath: String,
-    offset: Int = 1,
-    limit: Int = 2000,
-  ) = TextReadTool.Args(filePath = filePath, offset = offset, limit = limit)
+  fun args(filePath: String, offset: Int = 1, limit: Int = 2000) =
+    TextReadTool.Args(filePath = filePath, offset = offset, limit = limit)
 
   testFixture { TempDirRegistry() } closeWith
     { testsSucceeded ->
@@ -42,9 +39,7 @@ val TextReadToolTest by testSuite {
       // ── Non-existent path ─────────────────────────────────────────────────────
 
       test("missing file whose parent does not exist throws error without suggestions") { _ ->
-        val missing =
-          java.nio.file.Path
-            .of("/no-such-parent-koogler-xyz-123/file.txt")
+        val missing = java.nio.file.Path.of("/no-such-parent-koogler-xyz-123/file.txt")
 
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
 
@@ -149,10 +144,7 @@ val TextReadToolTest by testSuite {
 
       test("relative filePath is resolved against user.dir") { _ ->
         val relativeName = "relative-read-tool-test-$$.txt"
-        val absolutePath =
-          java.nio.file.Path
-            .of(System.getProperty("user.dir"))
-            .resolve(relativeName)
+        val absolutePath = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(relativeName)
 
         absolutePath.writeText("hello world")
 
