@@ -37,7 +37,7 @@ kotlin { explicitApi = ExplicitApiMode.Strict }
 
 koverGate {
   minLineCoverage.set(98)
-  minBranchCoverage.set(65)
+  minBranchCoverage.set(67)
   minInstructionCoverage.set(90)
   minMethodCoverage.set(100)
   minClassCoverage.set(100)

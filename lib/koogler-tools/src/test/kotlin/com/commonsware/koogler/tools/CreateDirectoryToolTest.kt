@@ -90,7 +90,10 @@ val CreateDirectoryToolTest by testSuite {
 
       test("relative path is resolved against user.dir") { _ ->
         val relativeName = "relative-create-dir-tool-test-$$$"
-        val absolutePath = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(relativeName)
+        val absolutePath =
+          java.nio.file.Path
+            .of(System.getProperty("user.dir"))
+            .resolve(relativeName)
 
         try {
           val result = tool.execute(args(listOf(relativeName)))
@@ -131,6 +134,23 @@ val CreateDirectoryToolTest by testSuite {
         lockedParent.toFile().setWritable(true)
 
         result shouldContain failTarget.toString()
+      }
+
+      test("two failed paths reports plural directories in failure message") { registry ->
+        val locked1 = registry.create("create-dir-tool-test")
+        val locked2 = registry.create("create-dir-tool-test")
+        val fail1 = locked1.resolve("child")
+        val fail2 = locked2.resolve("child")
+
+        locked1.toFile().setWritable(false)
+        locked2.toFile().setWritable(false)
+
+        val result = tool.execute(args(listOf(fail1.toString(), fail2.toString())))
+
+        locked1.toFile().setWritable(true)
+        locked2.toFile().setWritable(true)
+
+        result shouldContain "Failed to create 2 directories"
       }
 
       test("all-failure result reports zero created") { registry ->

@@ -39,8 +39,11 @@ val WebFetchToolTest by testSuite {
     return WebFetchTool(client)
   }
 
-  fun args(url: String = "https://example.com", format: String = "markdown", timeout: Int = 30) =
-    WebFetchTool.Args(url = url, format = format, timeout = timeout)
+  fun args(
+    url: String = "https://example.com",
+    format: String = "markdown",
+    timeout: Int = 30,
+  ) = WebFetchTool.Args(url = url, format = format, timeout = timeout)
 
   // ── Format: markdown ────────────────────────────────────────────────────
 
@@ -114,6 +117,21 @@ val WebFetchToolTest by testSuite {
     shouldThrow<ToolException.ValidationFailure> { tool.execute(args(url = "ftp://example.com")) }
   }
 
+  test("http:// URL is accepted and returns content") {
+    val tool = makeTool("<p>hello</p>")
+
+    val result = tool.execute(args(url = "http://example.com"))
+
+    result shouldContain "hello"
+    result shouldNotContain "Error:"
+  }
+
+  test("invalid format string throws") {
+    val tool = makeTool("<p>ignored</p>")
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(args(format = "xml")) }
+  }
+
   test("invalid format string throws") {
     val tool = makeTool("<p>ignored</p>")
 
@@ -137,7 +155,7 @@ val WebFetchToolTest by testSuite {
                 HttpHeaders.ContentLength to listOf("$largeSizeBytes"),
               ),
           )
-        }
+        },
       )
 
     val result = tool.execute(args())
@@ -156,7 +174,7 @@ val WebFetchToolTest by testSuite {
             status = HttpStatusCode.OK,
             headers = headersOf(HttpHeaders.ContentType, "text/plain"),
           )
-        }
+        },
       )
 
     val result = tool.execute(args())
@@ -193,7 +211,7 @@ val WebFetchToolTest by testSuite {
               headers = headersOf(HttpHeaders.ContentType, "text/html"),
             )
           }
-        }
+        },
       )
 
     val result = tool.execute(args())

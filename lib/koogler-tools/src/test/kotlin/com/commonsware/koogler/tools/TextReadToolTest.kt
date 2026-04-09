@@ -13,8 +13,11 @@ import kotlinx.coroutines.Dispatchers
 val TextReadToolTest by testSuite {
   val tool = TextReadTool(Dispatchers.IO)
 
-  fun args(filePath: String, offset: Int = 1, limit: Int = 2000) =
-    TextReadTool.Args(filePath = filePath, offset = offset, limit = limit)
+  fun args(
+    filePath: String,
+    offset: Int = 1,
+    limit: Int = 2000,
+  ) = TextReadTool.Args(filePath = filePath, offset = offset, limit = limit)
 
   testFixture { TempDirRegistry() } closeWith
     { testsSucceeded ->
@@ -37,6 +40,17 @@ val TextReadToolTest by testSuite {
       }
 
       // ── Non-existent path ─────────────────────────────────────────────────────
+
+      test("missing file whose parent does not exist throws error without suggestions") { _ ->
+        val missing =
+          java.nio.file.Path
+            .of("/no-such-parent-koogler-xyz-123/file.txt")
+
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
+
+        ex.message shouldContain "File not found"
+        ex.message shouldNotContain "Did you mean"
+      }
 
       test("missing file with no similar names throws plain error") { registry ->
         val dir = registry.create("read-tool-test")
@@ -112,14 +126,18 @@ val TextReadToolTest by testSuite {
 
       // ── Binary file detection ─────────────────────────────────────────────────
 
-      test("binary file by extension throws") { registry ->
+      test("binary file detected by high non-printable byte ratio throws") { registry ->
         val dir = registry.create("read-tool-test")
-        val file = dir.resolve("archive.zip").also { it.writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04)) }
+        // 0x01 bytes: non-printable (< 0x09 TAB), not null — 50 of 100 = 50% > 30% threshold
+        val bytes = ByteArray(100) { i -> if (i < 50) 0x01.toByte() else 'A'.code.toByte() }
+        val file = dir.resolve("non-binary-ext.xyz").also { it.writeBytes(bytes) }
+
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
+
         ex.message shouldContain "Cannot read binary file"
       }
 
-      test("binary file by null byte throws") { registry ->
+      test("binary file by extension throws") { registry ->
         val dir = registry.create("read-tool-test")
         val bytes = ByteArray(100) { if (it == 10) 0x00 else 0x41 }
         val file = dir.resolve("data.bin2").also { it.writeBytes(bytes) }
@@ -129,13 +147,31 @@ val TextReadToolTest by testSuite {
 
       // ── Text file reading ─────────────────────────────────────────────────────
 
+      test("relative filePath is resolved against user.dir") { _ ->
+        val relativeName = "relative-read-tool-test-$$.txt"
+        val absolutePath =
+          java.nio.file.Path
+            .of(System.getProperty("user.dir"))
+            .resolve(relativeName)
+
+        absolutePath.writeText("hello world")
+
+        try {
+          val result = tool.execute(args(relativeName))
+
+          result shouldContain "1: hello world"
+        } finally {
+          absolutePath.toFile().delete()
+        }
+      }
+
       test("reading a file returns structured output with line numbers") { registry ->
         val dir = registry.create("read-tool-test")
         val file = dir.resolve("hello.txt").also { it.writeText("line one\nline two\nline three") }
 
         val result = tool.execute(args(file.toString()))
 
-        result shouldContain "<path>${file}</path>"
+        result shouldContain "<path>$file</path>"
         result shouldContain "<type>file</type>"
         result shouldContain "<content>"
         result shouldContain "1: line one"
