@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Performs exact string replacement in a text file.
+  You MUST use this tool to make changes to existing text files. You do not have access to a shell, Bash, or any command-line tools — do not attempt to edit files by any other means.
 
   Usage:
   - The tool replaces the first (or all) occurrence(s) of oldString with newString.
@@ -75,14 +75,15 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
    */
   @Serializable
   public data class Args(
-    @property:LLMDescription("The absolute path to the file to modify") val filePath: String,
+    @property:LLMDescription("REQUIRED. The absolute path to the file to modify.") val filePath: String,
     @property:LLMDescription(
-      "The text to replace. Pass an empty string to create a new file or overwrite an existing one."
+      "REQUIRED. The text to replace. Must match exactly. Pass an empty string to create a new file or overwrite an existing one."
     )
     val oldString: String,
-    @property:LLMDescription("The text to replace it with (must be different from oldString)") val newString: String,
+    @property:LLMDescription("REQUIRED. The text to replace it with (must be different from oldString).")
+    val newString: String,
     @property:LLMDescription(
-      "Replace all occurrences of oldString (default false). " +
+      "OPTIONAL. Replace all occurrences of oldString. Defaults to false. " +
         "When false, the edit fails if oldString appears more than once."
     )
     val replaceAll: Boolean = false,

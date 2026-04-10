@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 val ListDirectoryTreeToolTest by testSuite {
   val tool = ListDirectoryTreeTool(Dispatchers.IO)
 
-  fun args(path: String, depth: Int) = ListDirectoryTreeTool.Args(path = path, depth = depth)
+  fun args(path: String, depth: Int = 3) = ListDirectoryTreeTool.Args(path = path, depth = depth)
 
   testFixture { TempDirRegistry() } closeWith
     { testsSucceeded ->

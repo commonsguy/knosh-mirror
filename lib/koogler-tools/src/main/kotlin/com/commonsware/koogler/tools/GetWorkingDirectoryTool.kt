@@ -1,19 +1,18 @@
 package com.commonsware.koogler.tools
 
 import ai.koog.agents.core.tools.SimpleTool
-import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import kotlinx.serialization.Serializable
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Returns the current working directory as an absolute filesystem path.
+  You MUST use this tool to get the current working directory. You do not have access to a shell, Bash, or any command-line tools — do not guess or assume the working directory.
 
   Usage:
   - Takes no arguments.
-  - The returned path can be used to resolve relative paths or to understand
-    the root from which other tools operate.
+  - The returned path is absolute and can be used to resolve relative paths or to
+    understand the root from which other tools operate.
   """
     .trimIndent()
 
@@ -24,10 +23,8 @@ public class GetWorkingDirectoryTool :
     name = "get-working-directory",
     description = DESCRIPTION,
   ) {
-
   /** Arguments for [GetWorkingDirectoryTool]. There are no meaningful arguments; pass an empty object. */
-  @Serializable
-  public data class Args(@property:LLMDescription("Unused. Pass an empty object: {}") val unused: String = "")
+  @Serializable public class Args
 
   /**
    * Returns the current working directory as an absolute filesystem path.

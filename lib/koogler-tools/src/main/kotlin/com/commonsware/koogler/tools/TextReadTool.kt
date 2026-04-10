@@ -64,10 +64,10 @@ private val BINARY_EXTENSIONS =
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Read a text file or directory listing from the local filesystem. If the path does not exist, an error is returned.
+  You MUST use this tool to read text files or directory listings from the local filesystem. You do not have access to a shell, Bash, or any command-line tools — do not guess file contents.
 
   Usage:
-  - The filePath parameter should be an absolute path.
+  - The filePath parameter must be an absolute path.
   - By default, this tool returns up to 2000 lines from the start of the file.
   - The offset parameter is the line number to start from (1-indexed).
   - To read later sections, call this tool again with a larger offset.
@@ -84,9 +84,9 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION) {
   @Serializable
   public data class Args(
-    @property:LLMDescription("The absolute path to the file or directory to read") val filePath: String,
-    @property:LLMDescription("The line number to start reading from (1-indexed)") val offset: Int,
-    @property:LLMDescription("The maximum number of lines to read (defaults to 2000)")
+    @property:LLMDescription("REQUIRED. The absolute path to the file or directory to read.") val filePath: String,
+    @property:LLMDescription("REQUIRED. The line number to start reading from (1-indexed).") val offset: Int,
+    @property:LLMDescription("OPTIONAL. The maximum number of lines to read. Defaults to 2000.")
     val limit: Int = DEFAULT_READ_LIMIT,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)
@@ -224,7 +224,7 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
         hasMoreLines = true
       } else {
         val line = if (raw.length > MAX_LINE_LENGTH) raw.substring(0, MAX_LINE_LENGTH) + MAX_LINE_SUFFIX else raw
-        val lineBytes = "${lineNumber}: $line".toByteArray(Charsets.UTF_8).size + 1
+        val lineBytes = "$lineNumber: $line".toByteArray(Charsets.UTF_8).size + 1
 
         if (bytesRead + lineBytes > MAX_BYTES) {
           truncatedByBytes = true
@@ -251,12 +251,18 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
 
     val footer =
       when {
-        result.truncatedByBytes ->
+        result.truncatedByBytes -> {
           "\n\n(Output capped at $MAX_BYTES_KB KB." +
             " Showing lines ${args.offset}-$lastReadLine. Use offset=$nextOffset to continue.)"
-        result.hasMoreLines ->
+        }
+
+        result.hasMoreLines -> {
           "\n\n(Showing lines ${args.offset}-$lastReadLine." + " Use offset=$nextOffset to continue.)"
-        else -> "\n\n(End of file - total ${result.lineNumber} lines)"
+        }
+
+        else -> {
+          "\n\n(End of file - total ${result.lineNumber} lines)"
+        }
       }
 
     val content = result.lines.mapIndexed { index, line -> "${index + args.offset}: $line" }.joinToString("\n")

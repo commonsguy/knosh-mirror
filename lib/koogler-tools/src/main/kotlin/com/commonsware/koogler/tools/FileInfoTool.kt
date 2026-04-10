@@ -15,10 +15,10 @@ import kotlinx.serialization.Serializable
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Returns filesystem metadata for one or more paths.
+  You MUST use this tool to get filesystem metadata about files or directories. You do not have access to a shell, Bash, or any command-line tools — do not guess file sizes, timestamps, or permissions.
 
   Usage:
-  - Paths should be absolute. Relative paths are resolved against the current
+  - Paths must be absolute. Relative paths are resolved against the current
     working directory.
   - For each path, returns: existence, size in bytes, last-modified timestamp,
     creation timestamp, directory/file/symlink flags, and read/write permissions.
@@ -37,7 +37,6 @@ private val DESCRIPTION =
  */
 public class FileInfoTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<FileInfoTool.Args>(argsType = typeToken<Args>(), name = "file-info", description = DESCRIPTION) {
-
   /**
    * Arguments for [FileInfoTool].
    *
@@ -46,8 +45,8 @@ public class FileInfoTool(private val dispatcher: CoroutineDispatcher) :
   @Serializable
   public data class Args(
     @property:LLMDescription(
-      "The list of filesystem paths to inspect. " +
-        "Paths should be absolute. Relative paths are resolved against the current working directory."
+      "REQUIRED. The list of filesystem paths to inspect. " +
+        "Paths must be absolute. Relative paths are resolved against the current working directory."
     )
     val paths: List<String>
   ) : HasFilesystemPaths {

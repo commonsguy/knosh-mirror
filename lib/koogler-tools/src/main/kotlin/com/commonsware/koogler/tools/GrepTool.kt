@@ -22,11 +22,11 @@ private const val MAX_LINE_LENGTH = 2000
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Search file contents for lines matching a Java regex pattern.
+  You MUST use this tool to search file contents for text matching a pattern. You do not have access to a shell, Bash, or any command-line tools — do not guess whether files contain specific content.
 
+  Usage:
   - Results are grouped by file and sorted by modification time (most recent first)
   - pattern uses Java regex syntax (java.util.regex)
-  - path is optional; defaults to the current working directory
   - include is an optional Java glob pattern restricting which files are searched (e.g. "*.kt",
     "**/*.json"); same syntax as the glob tool — **/*.ext requires at least one directory separator
     before the filename, so use *.ext to match files directly in the search root; if omitted, all
@@ -45,7 +45,6 @@ private val DESCRIPTION =
  */
 public class GrepTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = DESCRIPTION) {
-
   /**
    * Arguments for [GrepTool].
    *
@@ -55,15 +54,15 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
    */
   @Serializable
   public data class Args(
-    @property:LLMDescription("The Java regex pattern to search for in file contents") val pattern: String,
+    @property:LLMDescription("REQUIRED. The Java regex pattern to search for in file contents.") val pattern: String,
     @property:LLMDescription(
-      "The directory to search in. Defaults to the current working directory. " +
+      "OPTIONAL. The directory to search in. Defaults to the current working directory. " +
         "IMPORTANT: Omit this field to use the default directory. " +
         "DO NOT enter \"undefined\" or \"null\" — simply omit it for the default behavior."
     )
     val path: String? = null,
     @property:LLMDescription(
-      "Java glob pattern to restrict which files are searched (e.g. \"*.kt\", \"**/*.json\"). " +
+      "OPTIONAL. Java glob pattern to restrict which files are searched (e.g. \"*.kt\", \"**/*.json\"). " +
         "Note: **/*.ext requires at least one directory separator before the filename; " +
         "use *.ext to match files directly in the search root. If omitted, all files are searched."
     )
@@ -129,8 +128,8 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
   // Intentionally swallows IOException: unreadable and binary files are silently skipped,
   // matching Ripgrep's --no-messages behaviour.
   @Suppress("SwallowedException")
-  private fun findMatchesInFile(file: Path, regex: Regex): List<Match> {
-    return try {
+  private fun findMatchesInFile(file: Path, regex: Regex): List<Match> =
+    try {
       val mtime = Files.getLastModifiedTime(file).toMillis()
 
       Files.newBufferedReader(file, Charsets.UTF_8).use { reader ->
@@ -149,5 +148,4 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
     } catch (e: IOException) {
       emptyList()
     }
-  }
 }

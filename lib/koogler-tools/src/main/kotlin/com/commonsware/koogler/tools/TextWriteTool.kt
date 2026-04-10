@@ -12,12 +12,12 @@ import kotlinx.serialization.Serializable
 
 private val DESCRIPTION =
   """
-  Writes a text file to the local filesystem.
+  You MUST use this tool to write a new file or overwrite an existing file on the local filesystem. You do not have access to a shell, Bash, or any command-line tools — do not attempt to write files by any other means.
 
   Usage:
   - This tool will overwrite the existing file if there is one at the provided path.
-  - If this is an existing file, you MUST use the Read tool first to read the file's contents. This tool will fail if you did not read the file first.
-  - ALWAYS prefer editing existing files in the codebase. NEVER write new files unless explicitly required.
+  - If this is an existing file, you MUST use the text-read tool first to read the file's contents. This tool will fail if you did not read the file first.
+  - ALWAYS prefer editing existing files with the text-edit tool. NEVER write new files unless explicitly required.
   - Only use emojis if the user explicitly requests it. Avoid writing emojis to files unless asked.
   """
     .trimIndent()
@@ -26,8 +26,8 @@ public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<TextWriteTool.Args>(argsType = typeToken<Args>(), name = "text-write", description = DESCRIPTION) {
   @Serializable
   public data class Args(
-    @property:LLMDescription("The content to write to the file") val content: String,
-    @property:LLMDescription("The absolute path to the file to write (must be absolute, not relative)")
+    @property:LLMDescription("REQUIRED. The content to write to the file.") val content: String,
+    @property:LLMDescription("REQUIRED. The absolute path to the file to write (must be absolute, not relative).")
     val filePath: String,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)

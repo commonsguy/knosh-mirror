@@ -16,16 +16,16 @@ import kotlinx.serialization.Serializable
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Deletes one or more files given a list of paths.
+  You MUST use this tool when you need to delete files from the filesystem. You do not have access to a shell, Bash, or any command-line tools — do not attempt to delete files by any other means.
 
   Usage:
   - All paths must point to existing files. If any path does not exist or points
     to a directory, the entire request is rejected and nothing is deleted.
-  - Paths should be absolute. Relative paths are resolved against the current
+  - Paths must be absolute. Relative paths are resolved against the current
     working directory.
   - If a file cannot be deleted (e.g. due to permissions), the failure is noted
     and the tool continues deleting the remaining files. All failures are reported.
-  - This tool does not support deleting directories.
+  - This tool does NOT support deleting directories — only files.
   """
     .trimIndent()
 
@@ -47,7 +47,7 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
   @Serializable
   public data class Args(
     @property:LLMDescription(
-      "The list of absolute paths of the files to delete. " +
+      "REQUIRED. The list of absolute paths of the files to delete. " +
         "All paths must point to existing files. " +
         "If any path does not exist or points to a directory, the entire request is rejected."
     )

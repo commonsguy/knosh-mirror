@@ -14,10 +14,10 @@ import kotlinx.serialization.Serializable
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Moves or renames a file or directory from sourcePath to destinationPath.
+  You MUST use this tool to move or rename files and directories. You do not have access to a shell, Bash, or any command-line tools — do not attempt to move or rename files by any other means.
 
   Usage:
-  - Both paths should be absolute. Relative paths are resolved against the
+  - Both paths must be absolute. Relative paths are resolved against the
     current working directory.
   - If the destination parent directory does not exist, the tool attempts to
     create it. An error is returned if creation fails.
@@ -43,9 +43,10 @@ public class MoveContentTool(private val dispatcher: CoroutineDispatcher) :
    */
   @Serializable
   public data class Args(
-    @property:LLMDescription("The absolute path of the file or directory to move or rename.") val sourcePath: String,
+    @property:LLMDescription("REQUIRED. The absolute path of the file or directory to move or rename.")
+    val sourcePath: String,
     @property:LLMDescription(
-      "The absolute path of the destination. " +
+      "REQUIRED. The absolute path of the destination. " +
         "If the destination parent directory does not exist, the tool will attempt to create it."
     )
     val destinationPath: String,

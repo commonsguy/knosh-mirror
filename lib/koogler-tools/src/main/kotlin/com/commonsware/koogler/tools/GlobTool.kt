@@ -20,15 +20,16 @@ private const val TRUNCATION_NOTE =
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Find files matching a glob pattern, sorted by modification time (most recent first).
+  You MUST use this tool to find files by name or glob pattern. You do not have access to a shell, Bash, or any command-line tools — do not guess file paths.
 
+  Usage:
   - Pattern uses Java glob syntax: * matches within a single directory level,
     ** matches across directory separators, ? matches any single character,
     and [...] matches character classes
   - Note: **/*.ext requires at least one directory separator before the filename;
     use *.ext to match files directly in the search root
-  - Path is optional; if omitted, the current working directory is used
   - Only files are returned; directories are never included in results
+  - Results are sorted by modification time (most recent first)
   - Returns at most $RESULT_LIMIT results; if more matches exist, a truncation note is appended
   - Returns "No files found" if nothing matches the pattern
   """
@@ -42,7 +43,6 @@ private val DESCRIPTION =
  */
 public class GlobTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<GlobTool.Args>(argsType = typeToken<Args>(), name = "glob", description = DESCRIPTION) {
-
   /**
    * Arguments for [GlobTool].
    *
@@ -51,9 +51,9 @@ public class GlobTool(private val dispatcher: CoroutineDispatcher) :
    */
   @Serializable
   public data class Args(
-    @property:LLMDescription("The glob pattern to match files against") val pattern: String,
+    @property:LLMDescription("REQUIRED. The glob pattern to match files against.") val pattern: String,
     @property:LLMDescription(
-      "The directory to search in. If not specified, the current working directory will be used. " +
+      "OPTIONAL. The directory to search in. Defaults to the current working directory. " +
         "IMPORTANT: Omit this field to use the default directory. " +
         "DO NOT enter \"undefined\" or \"null\" — simply omit it for the default behavior. " +
         "Must be a valid directory path if provided."

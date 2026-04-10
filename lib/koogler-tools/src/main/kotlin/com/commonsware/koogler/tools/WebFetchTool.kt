@@ -35,8 +35,9 @@ private val VALID_FORMATS = setOf("markdown", "html", "text")
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Fetch a URL and return its content as markdown, plain text, or raw HTML.
+  You MUST use this tool to fetch content from URLs. You do not have access to a shell, Bash, curl, wget, or any command-line tools — do not guess the content of web pages.
 
+  Usage:
   - url must start with http:// or https://
   - format: "markdown" (default) converts HTML to Markdown; "html" returns raw HTML; "text" returns plain text
   - Images are not supported and will return an error
@@ -58,18 +59,19 @@ public class WebFetchTool(private val client: HttpClient) :
    * Arguments for [WebFetchTool].
    *
    * @property url the URL to fetch; must start with `http://` or `https://`
-   * @property format the output format: `markdown`, `html`, or `text`
+   * @property format the output format: `markdown`, `html`, or `text`; defaults to `markdown`
    * @property timeout the request timeout in seconds (1–120, default 30)
    */
   @Serializable
   public data class Args(
-    @property:LLMDescription("The URL to fetch; must start with http:// or https://") val url: String,
+    @property:LLMDescription("REQUIRED. The URL to fetch. Must start with http:// or https://.") val url: String,
     @property:LLMDescription(
-      "Output format: 'markdown' (default) converts HTML to Markdown, " +
-        "'html' returns raw HTML, 'text' returns plain text stripped of markup"
+      "OPTIONAL. Output format: 'markdown' (default) converts HTML to Markdown, " +
+        "'html' returns raw HTML, 'text' returns plain text stripped of markup."
     )
     val format: String = "markdown",
-    @property:LLMDescription("Timeout in seconds (1–120, default 30)") val timeout: Int = DEFAULT_TIMEOUT_SECONDS,
+    @property:LLMDescription("OPTIONAL. Timeout in seconds (1-120). Defaults to 30.")
+    val timeout: Int = DEFAULT_TIMEOUT_SECONDS,
   )
 
   /**

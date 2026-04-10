@@ -14,11 +14,11 @@ import kotlinx.serialization.Serializable
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Creates one or more directories at the given filesystem paths.
+  You MUST use this tool when you need to create directories on the filesystem. You do not have access to a shell, Bash, or any command-line tools — do not attempt to create directories by any other means.
 
   Usage:
   - Parent directories are created automatically as needed (equivalent to `mkdir -p`).
-  - Paths should be absolute. Relative paths are resolved against the current
+  - Paths must be absolute. Relative paths are resolved against the current
     working directory.
   - If a directory already exists at a given path, that path is treated as a
     success (idempotent).
@@ -49,8 +49,8 @@ public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher) :
   @Serializable
   public data class Args(
     @property:LLMDescription(
-      "The list of filesystem paths at which to create directories. " +
-        "Paths should be absolute. Relative paths are resolved against the current working directory. " +
+      "REQUIRED. The list of filesystem paths at which to create directories. " +
+        "Paths must be absolute. Relative paths are resolved against the current working directory. " +
         "Parent directories are created automatically."
     )
     val paths: List<String>

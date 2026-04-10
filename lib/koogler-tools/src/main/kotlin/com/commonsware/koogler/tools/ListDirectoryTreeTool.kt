@@ -17,13 +17,14 @@ import kotlinx.serialization.Serializable
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
   """
-  Lists the directory tree for a given path up to the specified depth.
+  You MUST use this tool to list the contents of a directory as a tree. You do not have access to a shell, Bash, or any command-line tools — do not guess directory contents.
 
   Usage:
-  - path should be absolute. Relative paths are resolved against the current
+  - path must be absolute. Relative paths are resolved against the current
     working directory.
   - depth controls how many levels below the root are expanded:
     0 = immediate children only, 1 = children and their children, etc.
+    Defaults to 3 if not specified.
   - Directories are shown with a trailing '/'.
   - Entries within each directory are sorted alphabetically.
   - Throws if the path does not exist or is not a directory.
@@ -47,20 +48,20 @@ public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) 
    * Arguments for [ListDirectoryTreeTool].
    *
    * @property path the directory path to list
-   * @property depth how many levels below the root to expand; must be non-negative
+   * @property depth how many levels below the root to expand; must be non-negative; defaults to 3
    */
   @Serializable
   public data class Args(
     @property:LLMDescription(
-      "The path of the directory to list. " +
-        "Should be absolute. Relative paths are resolved against the current working directory."
+      "REQUIRED. The path of the directory to list. " +
+        "Must be absolute. Relative paths are resolved against the current working directory."
     )
     val path: String,
     @property:LLMDescription(
-      "How many levels below the root to expand. " +
-        "0 = immediate children only, 1 = children and their children, etc. Must be non-negative."
+      "OPTIONAL. How many levels below the root to expand. " +
+        "0 = immediate children only, 1 = children and their children, etc. Defaults to 3."
     )
-    val depth: Int,
+    val depth: Int = 3,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOf(path)
   }
