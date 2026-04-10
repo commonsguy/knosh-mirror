@@ -6,7 +6,7 @@ import java.nio.file.Path
 
 internal const val OLLAMA_URL = "http://localhost:11434"
 internal const val OLLAMA_MODEL_PROVIDER = "ollama"
-internal const val OLLAMA_MODEL_NAME = "llama3.2:3b"
+internal const val OLLAMA_MODEL_NAME = "qwen3.5:latest"
 internal const val OLLAMA_TEMPERATURE = 1.0
 internal const val FUNCTIONAL_AGENT_ID = "functional-test-agent"
 
