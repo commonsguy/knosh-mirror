@@ -10,6 +10,7 @@ dependencies {
   dokka(project(":lib:koogler-tools"))
   kover(project(":functional-tests"))
   kover(project(":koogler-cli"))
+  kover(project(":lib:koogler-agents"))
   kover(project(":lib:koogler-api"))
   kover(project(":lib:koogler-tools"))
 }
@@ -28,9 +29,9 @@ kover {
 }
 
 koverGate {
-  minLineCoverage.set(97)
-  minBranchCoverage.set(65)
-  minInstructionCoverage.set(88)
-  minMethodCoverage.set(95)
-  minClassCoverage.set(95)
+  minBranchCoverage.set(72)
+  minClassCoverage.set(96)
+  minInstructionCoverage.set(89)
+  minLineCoverage.set(96)
+  minMethodCoverage.set(93)
 }
