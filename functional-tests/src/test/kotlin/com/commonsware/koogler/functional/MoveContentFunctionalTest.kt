@@ -1,6 +1,7 @@
 package com.commonsware.koogler.functional
 
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -19,13 +20,15 @@ val MoveContentFunctionalTest by testSuite {
       val (toolCalls, response) =
         runFunctionalTest(
           "Please use the move-content tool. The source path is ${sourceFile.toAbsolutePath()} and the " +
-            "destination path is ${destFile.toAbsolutePath()}"
+            "destination path is ${destFile.toAbsolutePath()}",
         )
 
       withClue(response) {
-        toolCalls shouldContain "move-content"
-        sourceFile.exists() shouldBe false
-        destFile.exists() shouldBe true
+        assertSoftly {
+          sourceFile.exists() shouldBe false
+          destFile.exists() shouldBe true
+          toolCalls shouldContain "move-content"
+        }
       }
     } finally {
       workDir.toFile().deleteRecursively()

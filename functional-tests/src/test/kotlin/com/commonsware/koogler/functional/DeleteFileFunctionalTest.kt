@@ -1,6 +1,7 @@
 package com.commonsware.koogler.functional
 
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -19,8 +20,10 @@ val DeleteFileFunctionalTest by testSuite {
         runFunctionalTest("Please use the delete-file tool. Delete the file located at ${testFile.toAbsolutePath()}")
 
       withClue(response) {
-        toolCalls shouldContain "delete-file"
-        testFile.exists() shouldBe false
+        assertSoftly {
+          testFile.exists() shouldBe false
+          toolCalls shouldContain "delete-file"
+        }
       }
     } finally {
       workDir.toFile().deleteRecursively()

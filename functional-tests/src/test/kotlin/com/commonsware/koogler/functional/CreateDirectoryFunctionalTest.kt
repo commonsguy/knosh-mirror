@@ -1,6 +1,7 @@
 package com.commonsware.koogler.functional
 
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -15,13 +16,15 @@ val CreateDirectoryFunctionalTest by testSuite {
 
       val (toolCalls, response) =
         runFunctionalTest(
-          "Please use the create-directory tool to create a new directory. The path is ${targetDir.toAbsolutePath()}"
+          "Please use the create-directory tool to create a new directory. The path is ${targetDir.toAbsolutePath()}",
         )
 
       withClue(response) {
-        toolCalls shouldContain "create-directory"
-        targetDir.exists() shouldBe true
-        targetDir.isDirectory() shouldBe true
+        assertSoftly {
+          targetDir.exists() shouldBe true
+          targetDir.isDirectory() shouldBe true
+          toolCalls shouldContain "create-directory"
+        }
       }
     } finally {
       parentDir.toFile().deleteRecursively()

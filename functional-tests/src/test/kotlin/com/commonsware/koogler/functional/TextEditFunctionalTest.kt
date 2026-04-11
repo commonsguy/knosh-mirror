@@ -1,6 +1,7 @@
 package com.commonsware.koogler.functional
 
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.string.shouldContain
@@ -18,12 +19,14 @@ val TextEditFunctionalTest by testSuite {
       val (toolCalls, response) =
         runFunctionalTest(
           "Please use the text-edit tool. The file path is ${testFile.toAbsolutePath()}. Replace the old " +
-            "string 'Hello, World!' with the new string 'Hello, Koogler!'"
+            "string 'Hello, World!' with the new string 'Hello, Koogler!'",
         )
 
       withClue(response) {
-        toolCalls shouldContain "text-edit"
-        testFile.readText() shouldContain "Koogler"
+        assertSoftly {
+          testFile.readText() shouldContain "Koogler"
+          toolCalls shouldContain "text-edit"
+        }
       }
     } finally {
       workDir.toFile().deleteRecursively()

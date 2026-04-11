@@ -1,6 +1,7 @@
 package com.commonsware.koogler.functional
 
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -17,13 +18,15 @@ val TextWriteFunctionalTest by testSuite {
       val (toolCalls, response) =
         runFunctionalTest(
           "Please use the text-write tool to write a file. The file path is ${targetFile.toAbsolutePath()} and " +
-            "the content should be 'Hello, Koogler!'"
+            "the content should be 'Hello, Koogler!'",
         )
 
       withClue(response) {
-        toolCalls shouldContain "text-write"
-        targetFile.exists() shouldBe true
-        targetFile.readText() shouldContain "Hello, Koogler!"
+        assertSoftly {
+          targetFile.exists() shouldBe true
+          targetFile.readText() shouldContain "Hello, Koogler!"
+          toolCalls shouldContain "text-write"
+        }
       }
     } finally {
       workDir.toFile().deleteRecursively()
