@@ -65,6 +65,19 @@ val TextReadToolTest by testSuite {
         ex.message shouldContain "config.json"
       }
 
+      test("missing file whose name contains an existing entry's name includes that entry as a suggestion") { registry
+        ->
+        val dir = registry.create("read-tool-test")
+
+        dir.resolve("bar.kt").writeText("content")
+
+        val missing = dir.resolve("foobar.kt")
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
+
+        ex.message shouldContain "Did you mean one of these?"
+        ex.message shouldContain "bar.kt"
+      }
+
       // ── Directory listing ─────────────────────────────────────────────────────
 
       test("reading a directory lists sorted entries with trailing slash for subdirs") { registry ->

@@ -185,4 +185,10 @@ val KooglerConfigTest by testSuite {
 
     config.ollamaURL shouldBe "http://192.168.1.1:11434"
   }
+
+  test("global config path that is a directory throws KooglerConfigException") {
+    val dir = Files.createTempDirectory("koogler-config-dir-test")
+
+    shouldThrow<KooglerConfigException> { loadKooglerConfig(globalConfigFile = dir, localConfigFile = noLocalConfig) }
+  }
 }

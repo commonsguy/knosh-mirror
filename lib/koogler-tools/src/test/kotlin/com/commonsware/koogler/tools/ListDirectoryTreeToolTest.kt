@@ -181,5 +181,18 @@ val ListDirectoryTreeToolTest by testSuite {
           absolutePath.toFile().deleteRecursively()
         }
       }
+
+      test("unreadable subdirectory is shown as an inline error in the tree") { registry ->
+        val root = registry.create("list-dir-tree-test")
+        val locked = Files.createDirectory(root.resolve("locked"))
+
+        locked.toFile().setReadable(false)
+
+        val result = tool.execute(args(root.toString()))
+
+        locked.toFile().setReadable(true)
+
+        result shouldContain "error listing directory"
+      }
     }
 }

@@ -1,6 +1,7 @@
 package com.commonsware.koogler.agents
 
 import ai.koog.agents.core.agent.AIAgent
+import ai.koog.agents.core.tools.ToolException
 import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
@@ -52,6 +53,10 @@ val AIAgentFactoryTest by testSuite {
     val result = requireApiKey("sk-config", "MY_KEY", "test-provider") { "sk-env" }
 
     result shouldBe "sk-config"
+  }
+
+  test("requireApiKey throws via default System::getenv when env var is absent") {
+    shouldThrow<AgentConfigException> { requireApiKey(null, "KOOGLER_TEST_API_KEY_NONEXISTENT_XYZ", "test-provider") }
   }
 
   // ── system prompt ─────────────────────────────────────────────────────────
@@ -118,5 +123,30 @@ val AIAgentFactoryTest by testSuite {
     shouldThrow<AgentConfigException> {
       factory.buildAgent("nonexistent", testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
     }
+  }
+
+  test("buildAgent() without testAgentsDir uses real agentsDir and throws for nonexistent agent") {
+    shouldThrow<AgentConfigException> {
+      factory.buildAgent("nonexistent-xyz-agent", testPromptExecutor = CapturingPromptExecutor())
+    }
+  }
+
+  test("buildAgent() throws for unknown model provider") {
+    agentsDir.resolve("gcp-provider-agent.md").writeText("---\nmodel: unknownvendor/test-model\n---\nTest prompt.")
+
+    shouldThrow<ToolException.ValidationFailure> {
+        factory.buildAgent(
+          "gcp-provider-agent",
+          testPromptExecutor = CapturingPromptExecutor(),
+          testAgentsDir = agentsDir,
+        )
+      }
+      .message shouldContain "Unknown provider"
+  }
+
+  test("close() completes without error") {
+    val closeable = AIAgentFactory(CoroutineScope(SupervisorJob()))
+
+    closeable.close()
   }
 }

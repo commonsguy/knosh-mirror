@@ -7,6 +7,7 @@ import com.commonsware.koogler.agents.CapturingPromptExecutor
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.writeText
@@ -53,5 +54,17 @@ val KooglerApiTest by testSuite {
     val result = api.runPrompt("hello", "nonexistent") { throw AgentConfigException("agent 'nonexistent' not found") }
 
     result shouldBe "agent 'nonexistent' not found"
+  }
+
+  test("runPrompt() uses default buildAgent when none provided and returns error message for missing agent") {
+    val result = api.runPrompt("hello", "nonexistent-koogler-xyz-test-agent")
+
+    result shouldContain "not found"
+  }
+
+  test("close() delegates to factory without error") {
+    val closeable = KooglerApi(CoroutineScope(SupervisorJob()))
+
+    closeable.close()
   }
 }

@@ -475,4 +475,63 @@ val AgentConfigLoaderTest by testSuite {
     config.modelProvider shouldBe "ollama"
     config.modelName shouldBe "test"
   }
+
+  test("loadAgentConfig without agentsDir uses default path and throws for nonexistent agent") {
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("nonexistent-koogler-xyz-test-agent", allToolNames) }
+
+    ex.message shouldContain "not found"
+  }
+
+  test("file with opening --- but no closing --- throws AgentConfigException mentioning frontmatter") {
+    writeAgent(
+      "unclosed-frontmatter",
+      """
+      ---
+      model: ollama/test
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("unclosed-frontmatter", allToolNames, agentsDir) }
+
+    ex.message shouldContain "frontmatter"
+  }
+
+  test("external_directory entry with null value throws AgentConfigException mentioning external_directory") {
+    writeAgent(
+      "null-ext-dir-value",
+      """
+      ---
+      model: ollama/test
+      permission:
+        external_directory:
+          "~/projects/*": ~
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("null-ext-dir-value", allToolNames, agentsDir) }
+
+    ex.message shouldContain "external_directory"
+  }
+
+  test("complex tool permission with null value throws AgentConfigException mentioning tool name") {
+    writeAgent(
+      "null-complex-perm",
+      """
+      ---
+      model: ollama/test
+      permission:
+        glob:
+          "src/**": ~
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("null-complex-perm", allToolNames, agentsDir) }
+
+    ex.message shouldContain "glob"
+  }
 }
