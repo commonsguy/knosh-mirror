@@ -20,7 +20,7 @@ val MoveContentFunctionalTest by testSuite {
       val (toolCalls, response) =
         runFunctionalTest(
           "Please use the move-content tool. The source path is ${sourceFile.toAbsolutePath()} and the " +
-            "destination path is ${destFile.toAbsolutePath()}",
+            "destination path is ${destFile.toAbsolutePath()}"
         )
 
       withClue(response) {

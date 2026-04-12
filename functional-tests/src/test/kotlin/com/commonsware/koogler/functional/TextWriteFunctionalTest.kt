@@ -18,7 +18,7 @@ val TextWriteFunctionalTest by testSuite {
       val (toolCalls, response) =
         runFunctionalTest(
           "Please use the text-write tool to write a file. The file path is ${targetFile.toAbsolutePath()} and " +
-            "the content should be 'Hello, Koogler!'",
+            "the content should be 'Hello, Koogler!'"
         )
 
       withClue(response) {

@@ -140,6 +140,30 @@ val TextReadToolTest by testSuite {
         ex.message shouldContain "Cannot read binary file"
       }
 
+      test("binary file detected by extension alone throws without content check") { registry ->
+        val dir = registry.create("read-tool-test")
+        // .bin is in BINARY_EXTENSIONS; content is all printable so content detection would not flag it
+        val bytes = ByteArray(100) { 'A'.code.toByte() }
+        val file = dir.resolve("data.bin").also { it.writeBytes(bytes) }
+
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
+
+        ex.message shouldContain "Cannot read binary file"
+      }
+
+      test("binary file detected by non-printable bytes in range 14 to 31 throws") { registry ->
+        val dir = registry.create("read-tool-test")
+        // 0x1E (Record Separator, decimal 30) is >= TAB_BYTE (9), so the first OR condition is false.
+        // It is in [14, 32), so the second OR condition is true and it counts as non-printable.
+        // 50 of 100 bytes = 50% exceeds the 30% threshold → detected as binary.
+        val bytes = ByteArray(100) { i -> if (i < 50) 0x1E.toByte() else 'A'.code.toByte() }
+        val file = dir.resolve("data.xyz").also { it.writeBytes(bytes) }
+
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
+
+        ex.message shouldContain "Cannot read binary file"
+      }
+
       // ── Text file reading ─────────────────────────────────────────────────────
 
       test("relative filePath is resolved against user.dir") { _ ->

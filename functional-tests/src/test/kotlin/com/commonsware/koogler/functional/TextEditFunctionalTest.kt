@@ -19,7 +19,7 @@ val TextEditFunctionalTest by testSuite {
       val (toolCalls, response) =
         runFunctionalTest(
           "Please use the text-edit tool. The file path is ${testFile.toAbsolutePath()}. Replace the old " +
-            "string 'Hello, World!' with the new string 'Hello, Koogler!'",
+            "string 'Hello, World!' with the new string 'Hello, Koogler!'"
         )
 
       withClue(response) {

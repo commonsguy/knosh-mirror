@@ -16,7 +16,7 @@ val CreateDirectoryFunctionalTest by testSuite {
 
       val (toolCalls, response) =
         runFunctionalTest(
-          "Please use the create-directory tool to create a new directory. The path is ${targetDir.toAbsolutePath()}",
+          "Please use the create-directory tool to create a new directory. The path is ${targetDir.toAbsolutePath()}"
         )
 
       withClue(response) {

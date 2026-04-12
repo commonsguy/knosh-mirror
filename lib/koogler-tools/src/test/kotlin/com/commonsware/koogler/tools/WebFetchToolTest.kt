@@ -106,6 +106,39 @@ val WebFetchToolTest by testSuite {
     result shouldBe body
   }
 
+  // ── Missing response headers ──────────────────────────────────────────────
+
+  test("response with no Content-Type header returns body as-is") {
+    val body = "plain body no content type"
+    val tool = makeTool(handler = { respond(content = body, status = HttpStatusCode.OK, headers = headersOf()) })
+
+    val result = tool.execute(args())
+
+    result shouldBe body
+  }
+
+  test("response with small Content-Length header within limit returns content normally") {
+    val body = "<p>small</p>"
+    val tool =
+      makeTool(
+        handler = {
+          respond(
+            content = body,
+            status = HttpStatusCode.OK,
+            headers =
+              headersOf(
+                HttpHeaders.ContentType to listOf("text/html"),
+                HttpHeaders.ContentLength to listOf("${body.length}"),
+              ),
+          )
+        }
+      )
+
+    val result = tool.execute(args(format = "html"))
+
+    result shouldBe body
+  }
+
   // ── Input validation ──────────────────────────────────────────────────────
 
   test("URL without http or https prefix throws") {
