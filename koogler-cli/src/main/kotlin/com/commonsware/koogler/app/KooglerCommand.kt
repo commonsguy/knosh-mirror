@@ -6,6 +6,7 @@ import com.github.ajalt.clikt.command.main
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
+import com.github.ajalt.clikt.parameters.options.versionOption
 import com.github.ajalt.clikt.parameters.types.defaultStdin
 import com.github.ajalt.clikt.parameters.types.inputStream
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,10 @@ import kotlinx.coroutines.cancel
 
 /** The root CLI command for the Koogler application. */
 class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
+  init {
+    versionOption(KooglerCommand::class.java.getPackage()?.implementationVersion ?: "dev")
+  }
+
   /** No-op; all behavior is delegated to subcommands. */
   override suspend fun run() = Unit
 

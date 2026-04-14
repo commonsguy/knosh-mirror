@@ -15,6 +15,13 @@ dependencies {
 
 application { mainClass = "com.commonsware.koogler.app.KooglerCommandKt" }
 
+tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJar") {
+  archiveBaseName.set("koogler")
+  archiveClassifier.set("all")
+  archiveVersion.set("")
+  manifest { attributes["Implementation-Version"] = libs.versions.koogler.get() }
+}
+
 koverGate {
   minLineCoverage.set(72)
   minBranchCoverage.set(50)

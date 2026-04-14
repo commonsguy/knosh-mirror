@@ -110,7 +110,7 @@ val KooglerCommandTest by testSuite {
   test("prompt text is trimmed") {
     val original = System.`in`
     try {
-      System.setIn("  trimmed  \n".byteInputStream())
+      System.setIn("  trimmed   \n".byteInputStream())
       var received = ""
       testAgent { prompt, _ -> received = prompt }.test("--id test-agent")
 
@@ -118,5 +118,17 @@ val KooglerCommandTest by testSuite {
     } finally {
       System.setIn(original)
     }
+  }
+
+  test("--version exits with code 0") {
+    val result = KooglerCommand().test("--version")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--version output contains version string") {
+    val result = KooglerCommand().test("--version")
+
+    result.output shouldContain "dev"
   }
 }
