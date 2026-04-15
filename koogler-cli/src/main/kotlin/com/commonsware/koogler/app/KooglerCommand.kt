@@ -4,23 +4,90 @@ import com.commonsware.koogler.api.KooglerApi
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
 import com.github.ajalt.clikt.core.subcommands
+import com.github.ajalt.clikt.parameters.options.convert
+import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.options.versionOption
 import com.github.ajalt.clikt.parameters.types.defaultStdin
 import com.github.ajalt.clikt.parameters.types.inputStream
+import dev.shivathapaa.logger.api.LogLevel
+import dev.shivathapaa.logger.api.LoggerFactory
+import dev.shivathapaa.logger.core.LogContext
+import dev.shivathapaa.logger.core.LogContextHolder
+import dev.shivathapaa.logger.core.LoggerConfig
+import dev.shivathapaa.logger.formatters.LogEventFormatter
+import dev.shivathapaa.logger.formatters.LogFormatters
+import dev.shivathapaa.logger.sink.LogSink
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-/** The root CLI command for the Koogler application. */
-class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
+private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoji = true)
+
+/**
+ * The root CLI command for the Koogler application.
+ *
+ * @property sinkFactory Creates the [LogSink] for this run. Receives the
+ *   resolved log directory (or `null` if `--log-dir` was not supplied) and
+ *   the resolved log formatter. Override in tests to inject a [dev.shivathapaa.logger.sink.TestSink].
+ */
+class KooglerCommand(
+  private val sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink =
+    { logDir, formatter ->
+      if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
+    }
+) : SuspendingCliktCommand(name = "koogler") {
   init {
     versionOption(KooglerCommand::class.java.getPackage()?.implementationVersion ?: "dev")
   }
 
-  /** No-op; all behavior is delegated to subcommands. */
-  override suspend fun run() = Unit
+  /**
+   * The directory in which log files are written, or `null` when logging to a
+   * file is disabled.
+   */
+  val logDir: File? by option("--log-dir").convert { File(it) }
+
+  /**
+   * The minimum log level that is emitted. Events below this level are
+   * silently dropped.
+   */
+  val logLevel: LogLevel by
+    option("--log-level")
+      .convert { value ->
+        LogLevel.entries.find { it.name.equals(value, ignoreCase = true) }
+          ?: fail("Invalid log level '$value'. Valid values: ${LogLevel.entries.map { it.name }}")
+      }
+      .default(LogLevel.WARN)
+
+  /**
+   * The formatter applied to each log event before it is written to the sink.
+   * Accepted values: `compact`, `default`, `json`, `pretty`.
+   */
+  val logFormat: LogEventFormatter by
+    option("--log-format")
+      .convert { value ->
+        when (value.lowercase()) {
+          "compact" -> compactLogFormat
+          "default" -> LogFormatters.default(showEmoji = true)
+          "json" -> LogFormatters.json(showEmoji = false)
+          "pretty" -> LogFormatters.pretty(showEmoji = true)
+          else -> fail("Invalid log format '$value'. Valid values: compact, default, json, pretty")
+        }
+      }
+      .default(compactLogFormat)
+
+  /** Installs the logger configuration so subcommands can use it. */
+  override suspend fun run() {
+    val sink = sinkFactory(logDir, logFormat)
+    val config = LoggerConfig.Builder().minLevel(logLevel).addSink(sink).build()
+
+    LoggerFactory.install(config)
+  }
 
   /** The command for having agents execute prompts */
   class Agent(
@@ -36,11 +103,31 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
 
     /** Executes the command. */
     override suspend fun run() {
+      val logger = LoggerFactory.get("koogler.agent")
       val scope = CoroutineScope(SupervisorJob())
+      val text = prompt.bufferedReader().use { it.readText() }.trim()
+      val ctx =
+        LogContext(
+          mapOf(
+            "agentId" to id,
+            "prompt" to text,
+            "requestId" to UUID.randomUUID().toString(),
+          )
+        )
+
+      val job = LogContextHolder.withContext(ctx) {
+        scope.launch(Dispatchers.Default) {
+          val start = System.currentTimeMillis()
+          val response = executor(text, id, scope)
+          val elapsed = System.currentTimeMillis() - start
+
+          logger.info(attrs = { attr("elapsed_ms", elapsed) }) { response ?: "" }
+          echo(response)
+        }
+      }
 
       try {
-        val text = prompt.bufferedReader().use { it.readText() }.trim()
-        echo(executor(text, id, scope))
+        job.join()
       } finally {
         scope.cancel()
       }

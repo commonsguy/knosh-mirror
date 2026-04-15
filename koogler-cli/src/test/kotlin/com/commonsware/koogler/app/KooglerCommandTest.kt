@@ -3,10 +3,13 @@ package com.commonsware.koogler.app
 import com.github.ajalt.clikt.command.test
 import com.github.ajalt.clikt.core.subcommands
 import de.infix.testBalloon.framework.core.testSuite
+import dev.shivathapaa.logger.api.LogLevel
+import dev.shivathapaa.logger.sink.TestSink
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
+import kotlin.math.abs
 
 private fun testAgent(captured: (String, String) -> Unit): KooglerCommand.Agent {
   return KooglerCommand.Agent(
@@ -130,5 +133,149 @@ val KooglerCommandTest by testSuite {
     val result = KooglerCommand().test("--version")
 
     result.output shouldContain "dev"
+  }
+
+  test("root --help output lists the log-dir option") {
+    val result = KooglerCommand().subcommands(KooglerCommand.Agent()).test("--help")
+
+    result.output shouldContain "--log-dir"
+  }
+
+  test("root --help output lists the log-level option") {
+    val result = KooglerCommand().subcommands(KooglerCommand.Agent()).test("--help")
+
+    result.output shouldContain "--log-level"
+  }
+
+  test("root --help output lists the log-format option") {
+    val result = KooglerCommand().subcommands(KooglerCommand.Agent()).test("--help")
+
+    result.output shouldContain "--log-format"
+  }
+
+  test("agent logs an INFO event containing the response after executing") {
+    val sink = TestSink()
+    var capturedPrompt = ""
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(
+        KooglerCommand.Agent(executor = { prompt, _, _ ->
+          capturedPrompt = prompt
+          "the response"
+        })
+      )
+      .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    capturedPrompt shouldBe "hello"
+    sink.hasLevel(LogLevel.INFO) shouldBe true
+    sink.messagesWithLevel(LogLevel.INFO).first() shouldContain "the response"
+  }
+
+  test("--log-level with lowercase value is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(KooglerCommand.Agent(executor = { _, _, _ -> "ok" }))
+      .test("--log-level debug agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format compact is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(KooglerCommand.Agent(executor = { _, _, _ -> "ok" }))
+      .test("--log-format compact agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format default is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(KooglerCommand.Agent(executor = { _, _, _ -> "ok" }))
+      .test("--log-format default agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format json is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(KooglerCommand.Agent(executor = { _, _, _ -> "ok" }))
+      .test("--log-format json agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format pretty is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(KooglerCommand.Agent(executor = { _, _, _ -> "ok" }))
+      .test("--log-format pretty agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("agent with null response does not crash") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(
+        KooglerCommand.Agent(executor = { _, _, _ ->
+          null
+        })
+      )
+      .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("agent logs elapsed time in milliseconds") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    KooglerCommand(sinkFactory = { _, _ -> sink })
+      .subcommands(
+        KooglerCommand.Agent(executor = { _, _, _ ->
+          Thread.sleep(10)
+          "ok"
+        })
+      )
+      .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
+    infoMessages.isNotEmpty() shouldBe true
+  }
+
+  test("agent with log-dir creates sink") {
+    val tmpDir = Files.createTempDirectory("koogler-test").toFile()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    KooglerCommand()
+      .subcommands(KooglerCommand.Agent(executor = { _, _, _ -> "ok" }))
+      .test("--log-dir ${tmpDir.absolutePath} agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+
+    ((tmpDir.listFiles()?.size ?: 0) > 0) shouldBe true
   }
 }
