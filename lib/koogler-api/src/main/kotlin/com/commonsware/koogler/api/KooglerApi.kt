@@ -3,6 +3,7 @@ package com.commonsware.koogler.api
 import ai.koog.agents.core.agent.AIAgent
 import com.commonsware.koogler.agents.AIAgentFactory
 import com.commonsware.koogler.agents.AgentConfigException
+import dev.shivathapaa.logger.api.LoggerFactory
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,25 +22,43 @@ public class KooglerApi(
   dispatcher: CoroutineDispatcher = Dispatchers.IO,
   private val factory: AIAgentFactory = AIAgentFactory(scope, dispatcher),
 ) : Closeable {
+  private val logger = LoggerFactory.get("koogler.api")
+
   /**
    * Runs the given [prompt] through an AI agent and returns the result.
    *
+   * Catches [AgentConfigException] and any other [Throwable] escaping the agent; logs them at ERROR severity and
+   * returns the exception message as the result.
+   *
    * @param prompt the prompt text to send to the agent
    * @param agentId the identifier of the agent configuration to use
+   * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
    * @param buildAgent a suspending function that receives the agent ID and returns a configured [AIAgent]; defaults to
    *   delegating to [factory]
-   * @return the agent's response as a string, or an error message if the agent configuration is invalid
+   * @return the agent's response as a string, or an error message if the agent configuration is invalid or an
+   *   unexpected error occurs
    */
   public suspend fun runPrompt(
     prompt: String,
     agentId: String,
-    buildAgent: suspend (String) -> AIAgent<String, String> = { factory.buildAgent(it) },
+    logFullToolCalls: Boolean = false,
+    buildAgent: suspend (String) -> AIAgent<String, String> = {
+      factory.buildAgent(it, logFullToolCalls = logFullToolCalls)
+    },
   ): String =
     try {
       buildAgent(agentId).run(prompt)
     } catch (e: AgentConfigException) {
-      e.message ?: "Unknown agent configuration error"
+      logAndReturn(e, "Unknown agent configuration error")
+    } catch (t: Throwable) {
+      logAndReturn(t, "Unexpected error running agent '$agentId'")
     }
+
+  private fun logAndReturn(t: Throwable, fallback: String): String {
+    val msg = t.message ?: fallback
+    logger.error(throwable = t) { msg }
+    return msg
+  }
 
   override fun close() {
     factory.close()

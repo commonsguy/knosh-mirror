@@ -29,8 +29,16 @@ public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
     @property:LLMDescription("REQUIRED. The content to write to the file.") val content: String,
     @property:LLMDescription("REQUIRED. The absolute path to the file to write (must be absolute, not relative).")
     val filePath: String,
-  ) : HasFilesystemPaths {
+  ) : HasFilesystemPaths,
+    LoggableContent {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)
+
+    override fun logContent(truncateLongFields: Boolean): String =
+      if (truncateLongFields) {
+        "Args(filePath=$filePath, content=<redacted: ${content.length} chars>)"
+       } else {
+        toString()
+      }
   }
 
   override suspend fun execute(args: Args): String {

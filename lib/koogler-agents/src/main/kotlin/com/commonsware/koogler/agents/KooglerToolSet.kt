@@ -24,7 +24,7 @@ import kotlinx.coroutines.CoroutineDispatcher
  * Holds the Koogler tool instances and builds a [ToolRegistry] for a given [AgentConfig].
  *
  * Tool instances are created once and shared across [build] calls. Each [build] call wraps all tools in
- * [PermissionToolDecorator] with the supplied [AgentConfig] so that both tool and path permissions can be enforced at
+ * [AgentToolDecorator] with the supplied [AgentConfig] so that both tool and path permissions can be enforced at
  * execution time.
  *
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
@@ -52,17 +52,19 @@ internal class KooglerToolSet(dispatcher: CoroutineDispatcher) : Closeable {
   internal val knownToolNames: Set<String> = tools.map { it.name }.toSet()
 
   /**
-   * Builds a [ToolRegistry] with all tools wrapped in [PermissionToolDecorator] carrying [agentConfig].
+   * Builds a [ToolRegistry] with all tools wrapped in [AgentToolDecorator] carrying [agentConfig].
    *
    * @param agentConfig the agent configuration for the current prompt
+   * @param logFullToolCalls when `true`, tool args and results are logged without redaction; when `false`, long content
+   *   fields are redacted
    * @return a [ToolRegistry] ready for use in an [ai.koog.agents.core.agent.AIAgent]
    */
-  internal fun build(agentConfig: AgentConfig): ToolRegistry = ToolRegistry {
-    // Safe: PermissionToolDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
+  internal fun build(agentConfig: AgentConfig, logFullToolCalls: Boolean = false): ToolRegistry = ToolRegistry {
+    // Safe: AgentToolDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
     // execute(), which was typed at construction time. The erasure is invisible at runtime.
     @Suppress("UNCHECKED_CAST")
-    fun wrap(tool: Tool<*, *>, agentConfig: AgentConfig): PermissionToolDecorator<*, *> =
-      PermissionToolDecorator(tool as Tool<Any, Any>, agentConfig)
+    fun wrap(tool: Tool<*, *>, agentConfig: AgentConfig): AgentToolDecorator<*, *> =
+      AgentToolDecorator(tool as Tool<Any, Any>, agentConfig, logFullToolCalls)
 
     for (tool in tools) {
       tool(wrap(tool, agentConfig))

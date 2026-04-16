@@ -16,8 +16,8 @@ import java.time.LocalDate
  * sink is created. If [logDir] does not exist, it is created. The file is
  * opened in append mode so multiple runs on the same day accumulate.
  *
- * @property logDir The directory in which the log file is written.
- * @property formatter Converts each [LogEvent] to a single string line.
+ * @param logDir The directory in which the log file is written.
+ * @param formatter Converts each [LogEvent] to a single string line.
  */
 internal class FileSink(
   logDir: File,

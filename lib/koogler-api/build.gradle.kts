@@ -6,8 +6,10 @@ plugins {
 }
 
 dependencies {
+  api(libs.kmpLogger)
   api(libs.kotlinxCoroutinesCore)
   implementation(project(":lib:koogler-agents"))
+  testImplementation(libs.kmpLogger)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
   testImplementation(testFixtures(project(":lib:koogler-agents")))

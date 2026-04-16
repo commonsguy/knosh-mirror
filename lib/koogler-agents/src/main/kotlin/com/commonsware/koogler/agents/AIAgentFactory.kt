@@ -72,6 +72,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
    * @param testPromptExecutor a [PromptExecutor] to override standard one for testing; defaults to `null`
    * @param testAgentsDir a [Path] to override the config-derived agents directory; used in tests only; defaults to
    *   `null`
+   * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
    *   required API key
@@ -81,6 +82,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
     agentId: String,
     testPromptExecutor: PromptExecutor? = null,
     testAgentsDir: Path? = null,
+    logFullToolCalls: Boolean = false,
   ): AIAgent<String, String> {
     val kooglerConfig = kooglerConfigDeferred.await()
     val agentsDir = testAgentsDir ?: Path.of(expandHome(kooglerConfig.agentsDir))
@@ -106,7 +108,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
           capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
           contextLength = agentConfig.contextLength,
         ),
-      toolRegistry = toolSet.build(agentConfig),
+      toolRegistry = toolSet.build(agentConfig, logFullToolCalls),
       temperature = agentConfig.temperature,
       systemPrompt =
         assembleSystemPrompt(

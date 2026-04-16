@@ -8,8 +8,9 @@ plugins {
 }
 
 dependencies {
-  api(project(":lib:koogler-tools"))
+  api(libs.kmpLogger)
   api(libs.koog.agents)
+  api(project(":lib:koogler-tools"))
   implementation(libs.kotlinxSerializationJson)
   implementation(libs.ktor.client.core)
   implementation(libs.ktor.client.cio)

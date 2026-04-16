@@ -6,6 +6,7 @@ import com.github.ajalt.clikt.command.main
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
+import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.options.versionOption
@@ -32,7 +33,12 @@ private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoj
 /**
  * The root CLI command for the Koogler application.
  *
- * @property sinkFactory Creates the [LogSink] for this run. Receives the
+ * Provides options for logging configuration (`--log-dir`, `--log-level`, `--log-format`) and tool call logging
+ * (`--log-full-tool-calls`). The `--log-dir` option directs log output to a file; `--log-level` controls verbosity;
+ * `--log-format` selects the output format; and `--log-full-tool-calls` disables redaction of long content fields in
+ * tool call logs.
+ *
+ * @param sinkFactory Creates the [LogSink] for this run. Receives the
  *   resolved log directory (or `null` if `--log-dir` was not supplied) and
  *   the resolved log formatter. Override in tests to inject a [dev.shivathapaa.logger.sink.TestSink].
  */
@@ -81,6 +87,12 @@ class KooglerCommand(
       }
       .default(compactLogFormat)
 
+  /**
+   * When `true`, tool call arguments and results are logged in full without redaction. When `false`
+   * (default), fields that typically hold large amounts of text are replaced with a char-count placeholder.
+   */
+  val logFullToolCalls: Boolean by option("--log-full-tool-calls").flag(default = false)
+
   /** Installs the logger configuration so subcommands can use it. */
   override suspend fun run() {
     val sink = sinkFactory(logDir, logFormat)
@@ -91,8 +103,8 @@ class KooglerCommand(
 
   /** The command for having agents execute prompts */
   class Agent(
-    private val executor: suspend (String, String, CoroutineScope) -> String? = { prompt, agentId, scope ->
-      KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId) }
+    private val executor: suspend (String, String, CoroutineScope, Boolean) -> String? = { prompt, agentId, scope, logFullToolCalls ->
+      KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, logFullToolCalls) }
     }
   ) : SuspendingCliktCommand() {
     /** The ID of the agent to use. */
@@ -115,10 +127,12 @@ class KooglerCommand(
           )
         )
 
+      val logFullToolCalls =
+        (currentContext.parent?.command as? KooglerCommand)?.logFullToolCalls ?: false
       val job = LogContextHolder.withContext(ctx) {
         scope.launch(Dispatchers.Default) {
           val start = System.currentTimeMillis()
-          val response = executor(text, id, scope)
+          val response = executor(text, id, scope, logFullToolCalls)
           val elapsed = System.currentTimeMillis() - start
 
           logger.info(attrs = { attr("elapsed_ms", elapsed) }) { response ?: "" }

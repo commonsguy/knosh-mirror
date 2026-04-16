@@ -33,17 +33,17 @@ val KooglerToolSetTest by testSuite {
     registry.tools.map { it.name }.toSet() shouldBe toolSet.knownToolNames
   }
 
-  test("all tools are wrapped in PermissionToolDecorator") {
+  test("all tools are wrapped in AgentToolDecorator") {
     val registry = toolSet.build(minimalConfig())
 
-    registry.tools.all { it is PermissionToolDecorator<*, *> } shouldBe true
+    registry.tools.all { it is AgentToolDecorator<*, *> } shouldBe true
   }
 
   test("wrapped tools carry the agentConfig from build()") {
     val config = minimalConfig()
     val registry = toolSet.build(config)
 
-    val textEdit = registry.tools.find { it.name == "text-edit" } as PermissionToolDecorator<*, *>
+    val textEdit = registry.tools.find { it.name == "text-edit" } as AgentToolDecorator<*, *>
 
     textEdit.agentConfig shouldBe config
   }
