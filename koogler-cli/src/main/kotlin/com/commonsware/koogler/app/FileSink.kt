@@ -9,20 +9,15 @@ import java.io.FileWriter
 import java.time.LocalDate
 
 /**
- * A [LogSink] that appends formatted log events to a date-named file within
- * a configurable directory.
+ * A [LogSink] that appends formatted log events to a date-named file within a configurable directory.
  *
- * The log file is named `YYYY-MM-DD.log` based on the current date when the
- * sink is created. If [logDir] does not exist, it is created. The file is
- * opened in append mode so multiple runs on the same day accumulate.
+ * The log file is named `YYYY-MM-DD.log` based on the current date when the sink is created. If [logDir] does not
+ * exist, it is created. The file is opened in append mode so multiple runs on the same day accumulate.
  *
  * @param logDir The directory in which the log file is written.
  * @param formatter Converts each [LogEvent] to a single string line.
  */
-internal class FileSink(
-  logDir: File,
-  private val formatter: LogEventFormatter,
-) : LogSink {
+internal class FileSink(logDir: File, private val formatter: LogEventFormatter) : LogSink {
   private val writer: BufferedWriter
 
   init {

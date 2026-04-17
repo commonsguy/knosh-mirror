@@ -26,21 +26,14 @@ val LoggableContentTest by testSuite {
   // TextEditTool.Args
 
   test("TextEditTool.Args logContent(truncateLongFields=false) returns full toString") {
-    val args = TextEditTool.Args(
-      filePath = "/tmp/foo.kt",
-      oldString = "foo",
-      newString = "bar",
-    )
+    val args = TextEditTool.Args(filePath = "/tmp/foo.kt", oldString = "foo", newString = "bar")
 
     args.logContent(truncateLongFields = false) shouldBe args.toString()
   }
 
   test("TextEditTool.Args logContent(truncateLongFields=true) redacts oldString and newString") {
-    val args = TextEditTool.Args(
-      filePath = "/tmp/foo.kt",
-      oldString = "old content here",
-      newString = "new content here",
-    )
+    val args =
+      TextEditTool.Args(filePath = "/tmp/foo.kt", oldString = "old content here", newString = "new content here")
     val result = args.logContent(truncateLongFields = true)
 
     result shouldContain "/tmp/foo.kt"
@@ -50,12 +43,7 @@ val LoggableContentTest by testSuite {
   }
 
   test("TextEditTool.Args logContent(truncateLongFields=true) includes replaceAll flag") {
-    val args = TextEditTool.Args(
-      filePath = "/tmp/foo.kt",
-      oldString = "x",
-      newString = "y",
-      replaceAll = true,
-    )
+    val args = TextEditTool.Args(filePath = "/tmp/foo.kt", oldString = "x", newString = "y", replaceAll = true)
     val result = args.logContent(truncateLongFields = true)
 
     result shouldContain "true"

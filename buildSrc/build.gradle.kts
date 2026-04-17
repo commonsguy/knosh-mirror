@@ -11,6 +11,7 @@ kotlin {
 
 dependencies {
   implementation(libs.detektGradlePlugin)
+  implementation(libs.detektifierGradlePlugin)
   implementation(libs.dokkaGradlePlugin)
   implementation(libs.koverGradlePlugin)
   implementation(libs.koverGateGradlePlugin)

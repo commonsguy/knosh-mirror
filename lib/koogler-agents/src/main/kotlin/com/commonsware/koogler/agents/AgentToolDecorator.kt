@@ -26,8 +26,8 @@ internal class AgentToolDecorator<A, B>(
   private val logger = LoggerFactory.get("koogler.tool")
 
   /**
-   * Checks filesystem path permissions and tool permission rules, then delegates execution to the wrapped tool.
-   * Logs the tool name, args, and result at INFO after successful execution.
+   * Checks filesystem path permissions and tool permission rules, then delegates execution to the wrapped tool. Logs
+   * the tool name, args, and result at INFO after successful execution.
    *
    * First, if [args] implements [HasFilesystemPaths], each path returned by [HasFilesystemPaths.getFilesystemPaths] is
    * checked against [agentConfig]'s external-directory rules via [isPathAllowed]. Second, [checkToolPermissions]
@@ -59,10 +59,14 @@ internal class AgentToolDecorator<A, B>(
         resultString
       }
 
-    logger.info(attrs = {
-      attr("args", argsLog)
-      attr("result", resultLog)
-    }) { name }
+    logger.info(
+      attrs = {
+        attr("args", argsLog)
+        attr("result", resultLog)
+      }
+    ) {
+      name
+    }
 
     return result
   }

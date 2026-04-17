@@ -21,7 +21,8 @@ import kotlinx.serialization.Serializable
 // passed to AgentToolDecorator<Args, String> without an explicit type argument.
 private class StubTool :
   SimpleTool<StubTool.Args>(argsType = typeToken<Args>(), name = "stub-tool", description = "stub description") {
-  @Serializable data class Args(@property:LLMDescription("unused") val value: String) : LoggableContent {
+  @Serializable
+  data class Args(@property:LLMDescription("unused") val value: String) : LoggableContent {
     override fun logContent(truncateLongFields: Boolean): String = "Args(value=$value)"
   }
 
@@ -264,8 +265,8 @@ val AgentToolDecoratorTest by testSuite {
     tool.execute(StubTool.Args("my-arg"))
 
     val event = sink.events.first { it.level == LogLevel.INFO }
-    val argsAttr = event.attributes?.get("args")?.toString() ?: ""
-    val resultAttr = event.attributes?.get("result")?.toString() ?: ""
+    val argsAttr = event.attributes.get("args")?.toString().orEmpty()
+    val resultAttr = event.attributes.get("result")?.toString().orEmpty()
     argsAttr shouldContain "my-arg"
     resultAttr shouldContain "the result"
   }
@@ -279,7 +280,7 @@ val AgentToolDecoratorTest by testSuite {
     tool.execute(StubTool.Args("hello"))
 
     val event = sink.events.first { it.level == LogLevel.INFO }
-    val resultAttr = event.attributes?.get("result")?.toString() ?: ""
+    val resultAttr = event.attributes.get("result")?.toString().orEmpty()
     resultAttr shouldContain "a".repeat(80)
     resultAttr shouldContain "<redacted: 300 chars>"
     resultAttr shouldNotContain "a".repeat(300)
@@ -294,7 +295,7 @@ val AgentToolDecoratorTest by testSuite {
     tool.execute(StubTool.Args("hello"))
 
     val event = sink.events.first { it.level == LogLevel.INFO }
-    val resultAttr = event.attributes?.get("result")?.toString() ?: ""
+    val resultAttr = event.attributes.get("result")?.toString().orEmpty()
     resultAttr shouldContain "short"
   }
 
@@ -306,7 +307,7 @@ val AgentToolDecoratorTest by testSuite {
     tool.execute(PathStubTool.Args("/tmp/file.kt"))
 
     val event = sink.events.first { it.level == LogLevel.INFO }
-    val argsAttr = event.attributes?.get("args")?.toString() ?: ""
+    val argsAttr = event.attributes.get("args")?.toString().orEmpty()
     argsAttr shouldContain "Args("
     argsAttr shouldContain "/tmp/file.kt"
   }

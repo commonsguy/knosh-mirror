@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
-   """
+  """
   You MUST use this tool to make changes to existing text files. You do not have access to a shell, Bash, or any command-line tools — do not attempt to edit files by any other means.
 
   Usage:
@@ -24,8 +24,8 @@ private val DESCRIPTION =
      with the exact content.
    - Pass oldString="" to create a new file or overwrite an existing one with newString.
    - Only use emojis if the user explicitly requests it.
-   """
-     .trimIndent()
+  """
+    .trimIndent()
 
 private fun detectLineEnding(text: String): String = if (text.contains("\r\n")) "\r\n" else "\n"
 
@@ -43,7 +43,7 @@ private fun countOccurrences(content: String, search: String): Int {
     if (index == -1) break
     count++
     index += search.length
-   }
+  }
 
   return count
 }
@@ -64,54 +64,53 @@ private fun replaceFirst(content: String, search: String, replacement: String): 
 public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<TextEditTool.Args>(argsType = typeToken<Args>(), name = "text-edit", description = DESCRIPTION) {
 
-   /**
-    * Arguments for [TextEditTool].
-    *
-    * @property filePath the absolute path to the file to modify
-    * @property oldString the text to replace; pass an empty string to create or overwrite the file
-    * @property newString the text to replace oldString with; must differ from oldString
-    * @property replaceAll when true, all occurrences of oldString are replaced; when false (default), the edit fails if
-    *   more than one occurrence is found
-    */
-   @Serializable
+  /**
+   * Arguments for [TextEditTool].
+   *
+   * @property filePath the absolute path to the file to modify
+   * @property oldString the text to replace; pass an empty string to create or overwrite the file
+   * @property newString the text to replace oldString with; must differ from oldString
+   * @property replaceAll when true, all occurrences of oldString are replaced; when false (default), the edit fails if
+   *   more than one occurrence is found
+   */
+  @Serializable
   public data class Args(
-      @property:LLMDescription("REQUIRED. The absolute path to the file to modify.") val filePath: String,
-      @property:LLMDescription(
-        "REQUIRED. The text to replace. Must match exactly. Pass an empty string to create a new file or overwrite an existing one."
-      )
+    @property:LLMDescription("REQUIRED. The absolute path to the file to modify.") val filePath: String,
+    @property:LLMDescription(
+      "REQUIRED. The text to replace. Must match exactly. Pass an empty string to create a new file or overwrite an existing one."
+    )
     val oldString: String,
-      @property:LLMDescription("REQUIRED. The text to replace it with (must be different from oldString).")
+    @property:LLMDescription("REQUIRED. The text to replace it with (must be different from oldString).")
     val newString: String,
-      @property:LLMDescription(
-        "OPTIONAL. Replace all occurrences of oldString. Defaults to false. " +
-          "When false, the edit fails if oldString appears more than once."
-      )
+    @property:LLMDescription(
+      "OPTIONAL. Replace all occurrences of oldString. Defaults to false. " +
+        "When false, the edit fails if oldString appears more than once."
+    )
     val replaceAll: Boolean = false,
-    ) : HasFilesystemPaths,
-    LoggableContent {
+  ) : HasFilesystemPaths, LoggableContent {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)
 
     override fun logContent(truncateLongFields: Boolean): String =
       if (truncateLongFields) {
-          "Args(filePath=$filePath, oldString=<redacted: ${oldString.length} chars>," +
-             " newString=<redacted: ${newString.length} chars>, replaceAll=$replaceAll)"
-          } else {
+        "Args(filePath=$filePath, oldString=<redacted: ${oldString.length} chars>," +
+          " newString=<redacted: ${newString.length} chars>, replaceAll=$replaceAll)"
+      } else {
         toString()
-        }
-    }
+      }
+  }
 
-   /**
-    * Performs exact-string replacement in the file at [Args.filePath]. When [Args.oldString] is empty, the file is
-    * created or overwritten with [Args.newString].
-    *
-    * @param args the file path, old string, new string, and replace-all flag
-    * @return a success message, or an error message describing why the edit could not be applied
-    */
+  /**
+   * Performs exact-string replacement in the file at [Args.filePath]. When [Args.oldString] is empty, the file is
+   * created or overwritten with [Args.newString].
+   *
+   * @param args the file path, old string, new string, and replace-all flag
+   * @return a success message, or an error message describing why the edit could not be applied
+   */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
       if (args.oldString == args.newString) {
         return@withContext "No changes to make: old_string and new_string are exactly the same."
-       }
+      }
 
       val path =
         Path.of(args.filePath).let { if (it.isAbsolute) it else Path.of(System.getProperty("user.dir")).resolve(it) }
@@ -120,15 +119,15 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
         path.parent?.let { Files.createDirectories(it) }
         Files.writeString(path, args.newString, StandardCharsets.UTF_8)
         return@withContext "Edited file successfully."
-       }
+      }
 
       if (!path.exists()) {
         return@withContext "File does not exist. Current working directory: ${System.getProperty("user.dir")}"
-       }
+      }
 
       if (path.isDirectory()) {
         return@withContext "Path is a directory, not a file: $path"
-       }
+      }
 
       val content = Files.readString(path, StandardCharsets.UTF_8)
       val ending = detectLineEnding(content)
@@ -142,21 +141,21 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
         count == 0 -> "String to replace not found in file."
 
         count > 1 && !args.replaceAll ->
-           "Found $count matches of the string to replace, but replace_all is false. " +
-             "To replace all occurrences, set replace_all to true. " +
-             "To replace only one occurrence, please provide more context to uniquely identify the instance."
+          "Found $count matches of the string to replace, but replace_all is false. " +
+            "To replace all occurrences, set replace_all to true. " +
+            "To replace only one occurrence, please provide more context to uniquely identify the instance."
 
         else -> {
           val replaced =
             if (args.replaceAll) {
               normalizedContent.replace(normalizedOld, normalizedNew)
-             } else {
+            } else {
               replaceFirst(normalizedContent, normalizedOld, normalizedNew)
-             }
+            }
 
           Files.writeString(path, convertLineEndings(replaced, ending), StandardCharsets.UTF_8)
-           "Edited file successfully."
-         }
-       }
-     }
+          "Edited file successfully."
+        }
+      }
+    }
 }

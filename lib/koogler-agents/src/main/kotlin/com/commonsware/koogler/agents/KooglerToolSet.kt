@@ -63,11 +63,11 @@ internal class KooglerToolSet(dispatcher: CoroutineDispatcher) : Closeable {
     // Safe: AgentToolDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
     // execute(), which was typed at construction time. The erasure is invisible at runtime.
     @Suppress("UNCHECKED_CAST")
-    fun wrap(tool: Tool<*, *>, agentConfig: AgentConfig): AgentToolDecorator<*, *> =
+    fun wrap(tool: Tool<*, *>): AgentToolDecorator<*, *> =
       AgentToolDecorator(tool as Tool<Any, Any>, agentConfig, logFullToolCalls)
 
     for (tool in tools) {
-      tool(wrap(tool, agentConfig))
+      tool(wrap(tool))
     }
   }
 

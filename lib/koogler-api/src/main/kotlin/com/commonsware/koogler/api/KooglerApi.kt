@@ -46,6 +46,7 @@ public class KooglerApi(
       factory.buildAgent(it, logFullToolCalls = logFullToolCalls)
     },
   ): String =
+    @Suppress("detekt:TooGenericExceptionCaught")
     try {
       buildAgent(agentId).run(prompt)
     } catch (e: AgentConfigException) {

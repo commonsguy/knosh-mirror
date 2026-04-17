@@ -11,16 +11,17 @@ import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
 
-private fun sampleEvent(message: String = "test message") = LogEvent(
-  level = LogLevel.INFO,
-  loggerName = "test",
-  message = message,
-  throwable = null,
-  attributes = emptyMap(),
-  context = LogContext(),
-  thread = "test-thread",
-  timestamp = System.currentTimeMillis(),
-)
+private fun sampleEvent(message: String = "test message") =
+  LogEvent(
+    level = LogLevel.INFO,
+    loggerName = "test",
+    message = message,
+    throwable = null,
+    attributes = emptyMap(),
+    context = LogContext(),
+    thread = "test-thread",
+    timestamp = System.currentTimeMillis(),
+  )
 
 val SinksTest by testSuite {
   test("NoOpSink emit does not throw") {

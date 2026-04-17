@@ -1,3 +1,5 @@
+@file:Suppress("detekt:MatchingDeclarationName")
+
 package com.commonsware.koogler.functional
 
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor

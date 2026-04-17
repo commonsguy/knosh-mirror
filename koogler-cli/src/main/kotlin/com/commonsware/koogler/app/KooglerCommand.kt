@@ -22,6 +22,7 @@ import dev.shivathapaa.logger.formatters.LogFormatters
 import dev.shivathapaa.logger.sink.LogSink
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,30 +39,23 @@ private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoj
  * `--log-format` selects the output format; and `--log-full-tool-calls` disables redaction of long content fields in
  * tool call logs.
  *
- * @param sinkFactory Creates the [LogSink] for this run. Receives the
- *   resolved log directory (or `null` if `--log-dir` was not supplied) and
- *   the resolved log formatter. Override in tests to inject a [dev.shivathapaa.logger.sink.TestSink].
+ * @param sinkFactory Creates the [LogSink] for this run. Receives the resolved log directory (or `null` if `--log-dir`
+ *   was not supplied) and the resolved log formatter. Override in tests to inject a
+ *   [dev.shivathapaa.logger.sink.TestSink].
  */
 class KooglerCommand(
-  private val sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink =
-    { logDir, formatter ->
-      if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
-    }
+  private val sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
+    if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
+  }
 ) : SuspendingCliktCommand(name = "koogler") {
   init {
     versionOption(KooglerCommand::class.java.getPackage()?.implementationVersion ?: "dev")
   }
 
-  /**
-   * The directory in which log files are written, or `null` when logging to a
-   * file is disabled.
-   */
+  /** The directory in which log files are written, or `null` when logging to a file is disabled. */
   val logDir: File? by option("--log-dir").convert { File(it) }
 
-  /**
-   * The minimum log level that is emitted. Events below this level are
-   * silently dropped.
-   */
+  /** The minimum log level that is emitted. Events below this level are silently dropped. */
   val logLevel: LogLevel by
     option("--log-level")
       .convert { value ->
@@ -71,8 +65,8 @@ class KooglerCommand(
       .default(LogLevel.WARN)
 
   /**
-   * The formatter applied to each log event before it is written to the sink.
-   * Accepted values: `compact`, `default`, `json`, `pretty`.
+   * The formatter applied to each log event before it is written to the sink. Accepted values: `compact`, `default`,
+   * `json`, `pretty`.
    */
   val logFormat: LogEventFormatter by
     option("--log-format")
@@ -88,8 +82,8 @@ class KooglerCommand(
       .default(compactLogFormat)
 
   /**
-   * When `true`, tool call arguments and results are logged in full without redaction. When `false`
-   * (default), fields that typically hold large amounts of text are replaced with a char-count placeholder.
+   * When `true`, tool call arguments and results are logged in full without redaction. When `false` (default), fields
+   * that typically hold large amounts of text are replaced with a char-count placeholder.
    */
   val logFullToolCalls: Boolean by option("--log-full-tool-calls").flag(default = false)
 
@@ -103,9 +97,11 @@ class KooglerCommand(
 
   /** The command for having agents execute prompts */
   class Agent(
-    private val executor: suspend (String, String, CoroutineScope, Boolean) -> String? = { prompt, agentId, scope, logFullToolCalls ->
-      KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, logFullToolCalls) }
-    }
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val executor: suspend (String, String, CoroutineScope, Boolean) -> String? =
+      { prompt, agentId, scope, logFullToolCalls ->
+        KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, logFullToolCalls) }
+      },
   ) : SuspendingCliktCommand() {
     /** The ID of the agent to use. */
     val id by option().required()
@@ -118,27 +114,20 @@ class KooglerCommand(
       val logger = LoggerFactory.get("koogler.agent")
       val scope = CoroutineScope(SupervisorJob())
       val text = prompt.bufferedReader().use { it.readText() }.trim()
-      val ctx =
-        LogContext(
-          mapOf(
-            "agentId" to id,
-            "prompt" to text,
-            "requestId" to UUID.randomUUID().toString(),
-          )
-        )
+      val ctx = LogContext(mapOf("agentId" to id, "prompt" to text, "requestId" to UUID.randomUUID().toString()))
 
-      val logFullToolCalls =
-        (currentContext.parent?.command as? KooglerCommand)?.logFullToolCalls ?: false
-      val job = LogContextHolder.withContext(ctx) {
-        scope.launch(Dispatchers.Default) {
-          val start = System.currentTimeMillis()
-          val response = executor(text, id, scope, logFullToolCalls)
-          val elapsed = System.currentTimeMillis() - start
+      val logFullToolCalls = (currentContext.parent?.command as? KooglerCommand)?.logFullToolCalls ?: false
+      val job =
+        LogContextHolder.withContext(ctx) {
+          scope.launch(dispatcher) {
+            val start = System.currentTimeMillis()
+            val response = executor(text, id, scope, logFullToolCalls)
+            val elapsed = System.currentTimeMillis() - start
 
-          logger.info(attrs = { attr("elapsed_ms", elapsed) }) { response ?: "" }
-          echo(response)
+            logger.info(attrs = { attr("elapsed_ms", elapsed) }) { response.orEmpty() }
+            echo(response)
+          }
         }
-      }
 
       try {
         job.join()

@@ -2,14 +2,16 @@
 // `buildSrc` is a Gradle-recognized directory and every plugin there will be easily available in the rest of the build.
 package buildsrc.convention
 
-import io.gitlab.arturbosch.detekt.Detekt
+import dev.detekt.gradle.extensions.FailOnSeverity
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
   // Apply the ktfmt plugin to enforce consistent Kotlin formatting.
   id("com.ncorti.ktfmt.gradle")
   // Apply the Detekt plugin for static analysis.
-  id("io.gitlab.arturbosch.detekt")
+  id("dev.detekt")
+  // Apply the Detektifier plugin for Detekt violations reporting.
+  id("com.commonsware.detektifier")
   // Apply the Dokka plugin for API documentation generation.
   id("org.jetbrains.dokka")
   // Apply the Kotlin JVM plugin to add support for Kotlin in JVM projects.
@@ -22,6 +24,7 @@ plugins {
 
 detekt {
   config.setFrom(rootProject.files("config/detekt/detekt.yml"))
+  failOnSeverity = FailOnSeverity.Warning
 }
 
 ktfmt {
@@ -34,8 +37,19 @@ kotlin {
   jvmToolchain(21)
 }
 
+val detektAnalysisTasks = tasks.withType<Task>().matching {
+  it.name.startsWith("detekt") &&
+    !it.name.startsWith("detektAll") &&
+    !it.name.startsWith("detektGenerateConfig") &&
+    !it.name.startsWith("detektBaseline")
+}
+
+tasks.register("detektAll") {
+  dependsOn(detektAnalysisTasks)
+}
+
 tasks.named("check") {
-  dependsOn(tasks.withType<Detekt>())
+  dependsOn(detektAnalysisTasks)
 }
 
 tasks.withType<Test>().configureEach {

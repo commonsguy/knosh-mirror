@@ -102,8 +102,7 @@ val KooglerApiTest by testSuite {
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.ERROR).addSink(sink).build())
     val testApi = KooglerApi(scope, factory = factory)
 
-    @Suppress("TooGenericExceptionThrown")
-    val result = testApi.runPrompt("hello", "boom") { throw RuntimeException() }
+    @Suppress("TooGenericExceptionThrown") val result = testApi.runPrompt("hello", "boom") { throw RuntimeException() }
 
     sink.hasLevel(LogLevel.ERROR) shouldBe true
     result shouldBe "Unexpected error running agent 'boom'"

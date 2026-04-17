@@ -9,7 +9,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
-import kotlin.math.abs
 
 private fun testAgent(captured: (String, String) -> Unit): KooglerCommand.Agent {
   return KooglerCommand.Agent(
@@ -161,10 +160,12 @@ val KooglerCommandTest by testSuite {
 
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
-        KooglerCommand.Agent(executor = { prompt, _, _, _ ->
-          capturedPrompt = prompt
-          "the response"
-        })
+        KooglerCommand.Agent(
+          executor = { prompt, _, _, _ ->
+            capturedPrompt = prompt
+            "the response"
+          }
+        )
       )
       .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
@@ -178,9 +179,10 @@ val KooglerCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-test", ".txt")
     tmp.toFile().writeText("test")
 
-    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
-      .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
-      .test("--log-level debug agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+    val result =
+      KooglerCommand(sinkFactory = { _, _ -> sink })
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .test("--log-level debug agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
@@ -190,9 +192,10 @@ val KooglerCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-test", ".txt")
     tmp.toFile().writeText("test")
 
-    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
-      .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
-      .test("--log-format compact agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+    val result =
+      KooglerCommand(sinkFactory = { _, _ -> sink })
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .test("--log-format compact agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
@@ -202,9 +205,10 @@ val KooglerCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-test", ".txt")
     tmp.toFile().writeText("test")
 
-    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
-      .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
-      .test("--log-format default agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+    val result =
+      KooglerCommand(sinkFactory = { _, _ -> sink })
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .test("--log-format default agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
@@ -214,9 +218,10 @@ val KooglerCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-test", ".txt")
     tmp.toFile().writeText("test")
 
-    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
-      .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
-      .test("--log-format json agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+    val result =
+      KooglerCommand(sinkFactory = { _, _ -> sink })
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .test("--log-format json agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
@@ -226,9 +231,10 @@ val KooglerCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-test", ".txt")
     tmp.toFile().writeText("test")
 
-    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
-      .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
-      .test("--log-format pretty agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+    val result =
+      KooglerCommand(sinkFactory = { _, _ -> sink })
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .test("--log-format pretty agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
@@ -238,13 +244,10 @@ val KooglerCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-test", ".txt")
     tmp.toFile().writeText("test")
 
-    val result = KooglerCommand(sinkFactory = { _, _ -> sink })
-      .subcommands(
-        KooglerCommand.Agent(executor = { _, _, _, _ ->
-          null
-        })
-      )
-      .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
+    val result =
+      KooglerCommand(sinkFactory = { _, _ -> sink })
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> null }))
+        .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
@@ -256,10 +259,12 @@ val KooglerCommandTest by testSuite {
 
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
-        KooglerCommand.Agent(executor = { _, _, _, _ ->
-          Thread.sleep(10)
-          "ok"
-        })
+        KooglerCommand.Agent(
+          executor = { _, _, _, _ ->
+            Thread.sleep(10)
+            "ok"
+          }
+        )
       )
       .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
@@ -293,10 +298,12 @@ val KooglerCommandTest by testSuite {
 
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
-        KooglerCommand.Agent(executor = { _, _, _, logFull ->
-          receivedFlag = logFull
-          "ok"
-        })
+        KooglerCommand.Agent(
+          executor = { _, _, _, logFull ->
+            receivedFlag = logFull
+            "ok"
+          }
+        )
       )
       .test("--log-level INFO --log-full-tool-calls agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
@@ -311,10 +318,12 @@ val KooglerCommandTest by testSuite {
 
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
-        KooglerCommand.Agent(executor = { _, _, _, logFull ->
-          receivedFlag = logFull
-          "ok"
-        })
+        KooglerCommand.Agent(
+          executor = { _, _, _, logFull ->
+            receivedFlag = logFull
+            "ok"
+          }
+        )
       )
       .test("agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
