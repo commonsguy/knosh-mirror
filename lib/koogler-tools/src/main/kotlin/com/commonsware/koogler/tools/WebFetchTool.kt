@@ -6,6 +6,7 @@ import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.fleeksoft.ksoup.Ksoup
 import com.mltheuser.khtmlmarkdown.KHtmlToMarkdown
+import dev.drewhamilton.poko.Poko
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
@@ -63,15 +64,16 @@ public class WebFetchTool(private val client: HttpClient) :
    * @property timeout the request timeout in seconds (1–120, default 30)
    */
   @Serializable
-  public data class Args(
-    @property:LLMDescription("REQUIRED. The URL to fetch. Must start with http:// or https://.") val url: String,
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The URL to fetch. Must start with http:// or https://.") public val url: String,
     @property:LLMDescription(
       "OPTIONAL. Output format: 'markdown' (default) converts HTML to Markdown, " +
         "'html' returns raw HTML, 'text' returns plain text stripped of markup."
     )
-    val format: String = "markdown",
+    public val format: String = "markdown",
     @property:LLMDescription("OPTIONAL. Timeout in seconds (1-120). Defaults to 30.")
-    val timeout: Int = DEFAULT_TIMEOUT_SECONDS,
+    public val timeout: Int = DEFAULT_TIMEOUT_SECONDS,
   )
 
   /**

@@ -15,6 +15,7 @@ kotlinxSerializationCore = "1.10.0"
 kover = "0.9.7"
 kovergate = "0.1.2"
 ktfmt = "0.26.0"
+poko = "0.22.0"
 shadow = "9.4.0"
 slf4j = "2.0.17"
 testBalloon = "0.8.4-K2.3.20"
@@ -41,6 +42,9 @@ kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serializati
 koverGradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 koverGateGradlePlugin = { module = "com.commonsware.kovergate:kovergate", version.ref = "kovergate" }
 ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "ktfmt" }
+# pokoAnnotations is referenced by a convention plugin
+pokoAnnotations = { module = "dev.drewhamilton.poko:poko-annotations", version.ref = "poko" }
+pokoGradlePlugin = { module = "dev.drewhamilton.poko:poko-gradle-plugin", version.ref = "poko" }
 slf4jNop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 testBalloon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testBalloon" }
 testBalloon-kotest = { module = "de.infix.testBalloon:testBalloon-integration-kotest-assertions", version.ref = "testBalloon" }

@@ -7,6 +7,7 @@ import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolveSearchRoot
 import com.commonsware.koogler.tools.util.walkMatchingFiles
+import dev.drewhamilton.poko.Poko
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -53,20 +54,22 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
    * @property include an optional Java glob pattern restricting which files are searched
    */
   @Serializable
-  public data class Args(
-    @property:LLMDescription("REQUIRED. The Java regex pattern to search for in file contents.") val pattern: String,
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The Java regex pattern to search for in file contents.")
+    public val pattern: String,
     @property:LLMDescription(
       "OPTIONAL. The directory to search in. Defaults to the current working directory. " +
         "IMPORTANT: Omit this field to use the default directory. " +
         "DO NOT enter \"undefined\" or \"null\" — simply omit it for the default behavior."
     )
-    val path: String? = null,
+    public val path: String? = null,
     @property:LLMDescription(
       "OPTIONAL. Java glob pattern to restrict which files are searched (e.g. \"*.kt\", \"**/*.json\"). " +
         "Note: **/*.ext requires at least one directory separator before the filename; " +
         "use *.ext to match files directly in the search root. If omitted, all files are searched."
     )
-    val include: String? = null,
+    public val include: String? = null,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
   }

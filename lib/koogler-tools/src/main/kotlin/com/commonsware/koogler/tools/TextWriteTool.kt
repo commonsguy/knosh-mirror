@@ -3,6 +3,7 @@ package com.commonsware.koogler.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import dev.drewhamilton.poko.Poko
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -25,10 +26,11 @@ private val DESCRIPTION =
 public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<TextWriteTool.Args>(argsType = typeToken<Args>(), name = "text-write", description = DESCRIPTION) {
   @Serializable
-  public data class Args(
-    @property:LLMDescription("REQUIRED. The content to write to the file.") val content: String,
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The content to write to the file.") public val content: String,
     @property:LLMDescription("REQUIRED. The absolute path to the file to write (must be absolute, not relative).")
-    val filePath: String,
+    public val filePath: String,
   ) : HasFilesystemPaths, LoggableContent {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)
 

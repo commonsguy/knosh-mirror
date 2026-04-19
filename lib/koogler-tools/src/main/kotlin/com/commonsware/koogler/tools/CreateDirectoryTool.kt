@@ -4,6 +4,7 @@ import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolvePath
+import dev.drewhamilton.poko.Poko
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -47,13 +48,14 @@ public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher) :
    * @property paths the list of filesystem paths at which to create directories
    */
   @Serializable
-  public data class Args(
+  @Poko
+  public class Args(
     @property:LLMDescription(
       "REQUIRED. The list of filesystem paths at which to create directories. " +
         "Paths must be absolute. Relative paths are resolved against the current working directory. " +
         "Parent directories are created automatically."
     )
-    val paths: List<String>
+    public val paths: List<String>
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = paths
   }

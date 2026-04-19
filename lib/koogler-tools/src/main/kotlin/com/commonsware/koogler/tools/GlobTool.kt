@@ -6,6 +6,7 @@ import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolveSearchRoot
 import com.commonsware.koogler.tools.util.walkMatchingFiles
+import dev.drewhamilton.poko.Poko
 import java.nio.file.Files
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
@@ -50,15 +51,16 @@ public class GlobTool(private val dispatcher: CoroutineDispatcher) :
    * @property path the directory to search; defaults to the current working directory
    */
   @Serializable
-  public data class Args(
-    @property:LLMDescription("REQUIRED. The glob pattern to match files against.") val pattern: String,
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The glob pattern to match files against.") public val pattern: String,
     @property:LLMDescription(
       "OPTIONAL. The directory to search in. Defaults to the current working directory. " +
         "IMPORTANT: Omit this field to use the default directory. " +
         "DO NOT enter \"undefined\" or \"null\" — simply omit it for the default behavior. " +
         "Must be a valid directory path if provided."
     )
-    val path: String? = null,
+    public val path: String? = null,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
   }

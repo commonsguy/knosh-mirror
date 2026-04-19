@@ -3,6 +3,7 @@ package com.commonsware.koogler.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import dev.drewhamilton.poko.Poko
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -74,19 +75,20 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
    *   more than one occurrence is found
    */
   @Serializable
-  public data class Args(
-    @property:LLMDescription("REQUIRED. The absolute path to the file to modify.") val filePath: String,
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The absolute path to the file to modify.") public val filePath: String,
     @property:LLMDescription(
       "REQUIRED. The text to replace. Must match exactly. Pass an empty string to create a new file or overwrite an existing one."
     )
-    val oldString: String,
+    public val oldString: String,
     @property:LLMDescription("REQUIRED. The text to replace it with (must be different from oldString).")
-    val newString: String,
+    public val newString: String,
     @property:LLMDescription(
       "OPTIONAL. Replace all occurrences of oldString. Defaults to false. " +
         "When false, the edit fails if oldString appears more than once."
     )
-    val replaceAll: Boolean = false,
+    public val replaceAll: Boolean = false,
   ) : HasFilesystemPaths, LoggableContent {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)
 

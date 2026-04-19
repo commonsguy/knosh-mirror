@@ -4,6 +4,7 @@ import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
+import dev.drewhamilton.poko.Poko
 import java.io.BufferedReader
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -83,11 +84,13 @@ private val DESCRIPTION =
 public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION) {
   @Serializable
-  public data class Args(
-    @property:LLMDescription("REQUIRED. The absolute path to the file or directory to read.") val filePath: String,
-    @property:LLMDescription("REQUIRED. The line number to start reading from (1-indexed).") val offset: Int,
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The absolute path to the file or directory to read.")
+    public val filePath: String,
+    @property:LLMDescription("REQUIRED. The line number to start reading from (1-indexed).") public val offset: Int,
     @property:LLMDescription("OPTIONAL. The maximum number of lines to read. Defaults to 2000.")
-    val limit: Int = DEFAULT_READ_LIMIT,
+    public val limit: Int = DEFAULT_READ_LIMIT,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)
   }

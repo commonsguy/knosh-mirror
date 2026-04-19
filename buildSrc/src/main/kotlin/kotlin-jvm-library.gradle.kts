@@ -4,10 +4,12 @@ package buildsrc.convention
 
 plugins {
     id("buildsrc.convention.kotlin-jvm")
+    id("dev.drewhamilton.poko")
 }
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 dependencies {
+    api(libs.findLibrary("pokoAnnotations").get())
     detektPlugins(libs.findLibrary("detektRulesLibraries").get())
 }

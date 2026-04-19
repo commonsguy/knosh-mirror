@@ -5,6 +5,7 @@ import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolvePath
+import dev.drewhamilton.poko.Poko
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -51,17 +52,18 @@ public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) 
    * @property depth how many levels below the root to expand; must be non-negative; defaults to 3
    */
   @Serializable
-  public data class Args(
+  @Poko
+  public class Args(
     @property:LLMDescription(
       "REQUIRED. The path of the directory to list. " +
         "Must be absolute. Relative paths are resolved against the current working directory."
     )
-    val path: String,
+    public val path: String,
     @property:LLMDescription(
       "OPTIONAL. How many levels below the root to expand. " +
         "0 = immediate children only, 1 = children and their children, etc. Defaults to 3."
     )
-    val depth: Int = 3,
+    public val depth: Int = 3,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOf(path)
   }

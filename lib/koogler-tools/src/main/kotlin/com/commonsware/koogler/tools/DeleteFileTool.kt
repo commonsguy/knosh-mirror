@@ -4,6 +4,7 @@ import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
 import com.commonsware.koogler.tools.util.resolvePath
+import dev.drewhamilton.poko.Poko
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -45,13 +46,14 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
    * @property paths the list of absolute paths of the files to delete
    */
   @Serializable
-  public data class Args(
+  @Poko
+  public class Args(
     @property:LLMDescription(
       "REQUIRED. The list of absolute paths of the files to delete. " +
         "All paths must point to existing files. " +
         "If any path does not exist or points to a directory, the entire request is rejected."
     )
-    val paths: List<String>
+    public val paths: List<String>
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = paths
   }

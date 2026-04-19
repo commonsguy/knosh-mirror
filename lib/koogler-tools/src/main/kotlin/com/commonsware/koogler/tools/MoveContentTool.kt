@@ -3,6 +3,7 @@ package com.commonsware.koogler.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import dev.drewhamilton.poko.Poko
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -42,14 +43,15 @@ public class MoveContentTool(private val dispatcher: CoroutineDispatcher) :
    * @property destinationPath the absolute path to move the content to
    */
   @Serializable
-  public data class Args(
+  @Poko
+  public class Args(
     @property:LLMDescription("REQUIRED. The absolute path of the file or directory to move or rename.")
-    val sourcePath: String,
+    public val sourcePath: String,
     @property:LLMDescription(
       "REQUIRED. The absolute path of the destination. " +
         "If the destination parent directory does not exist, the tool will attempt to create it."
     )
-    val destinationPath: String,
+    public val destinationPath: String,
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOf(sourcePath, destinationPath)
   }
