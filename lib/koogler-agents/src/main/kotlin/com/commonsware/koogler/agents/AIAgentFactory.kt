@@ -121,6 +121,26 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
     )
   }
 
+  /**
+   * Lists all valid, enabled agents in the configured agents directory.
+   *
+   * Returns the agents directory path string (as configured, e.g. `~/.config/koogler/agents`) and a list of
+   * [AgentEntryResult] values parsed from `*.md` files in that directory. Files that are disabled, missing a model, or
+   * have no frontmatter are silently skipped; files with unparseable YAML are returned as
+   * [AgentEntryResult.ParseError].
+   *
+   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
+   * @return a [Pair] of the agents directory string and the list of [AgentEntryResult] values
+   */
+  public suspend fun listAgents(testAgentsDir: Path? = null): Pair<String, List<AgentEntryResult>> {
+    val kooglerConfig = kooglerConfigDeferred.await()
+    val agentsDirStr = kooglerConfig.agentsDir
+    val agentsDir = testAgentsDir ?: Path.of(expandHome(agentsDirStr))
+    val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
+
+    return Pair(resolvedDirStr, listAgentEntries(agentsDir))
+  }
+
   override fun close() {
     toolSet.close()
   }

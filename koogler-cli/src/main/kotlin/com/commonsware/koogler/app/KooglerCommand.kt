@@ -1,5 +1,6 @@
 package com.commonsware.koogler.app
 
+import com.commonsware.koogler.api.AgentListing
 import com.commonsware.koogler.api.KooglerApi
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
@@ -136,6 +137,52 @@ class KooglerCommand(
       }
     }
   }
+
+  /**
+   * The command for listing all defined agents.
+   *
+   * Prints the agents directory path and, for each agent, its name, model, and (if present) description, formatted as
+   * light Markdown.
+   *
+   * @param executor a suspending function that returns the [AgentListing]; override in tests to inject a pre-built
+   *   listing without hitting the filesystem
+   */
+  class ListAgents(
+    private val executor: suspend () -> AgentListing = {
+      val scope = CoroutineScope(SupervisorJob())
+      try {
+        KooglerApi(scope).use { it.listAgents() }
+      } finally {
+        scope.cancel()
+      }
+    }
+  ) : SuspendingCliktCommand(name = "list-agents") {
+    /** Executes the command. */
+    override suspend fun run() {
+      val listing = executor()
+      echo(formatListing(listing))
+    }
+  }
+}
+
+private fun formatListing(listing: AgentListing): String = buildString {
+  appendLine("**Agents directory:** ${listing.agentsDir}")
+  if (listing.agents.isEmpty() && listing.errors.isEmpty()) {
+    appendLine()
+    append("*No agents defined.*")
+  } else {
+    for (agent in listing.agents) {
+      appendLine()
+      appendLine("## ${agent.name}")
+      agent.description?.let { appendLine("- **Description:** $it") }
+      appendLine("- **Model:** ${agent.model}")
+    }
+    for (error in listing.errors) {
+      appendLine()
+      appendLine("## ${error.name}")
+      append("- **Error:** ${error.message}")
+    }
+  }
 }
 
 /**
@@ -145,5 +192,5 @@ class KooglerCommand(
  */
 @Suppress("RedundantSuspendModifier") // needed until we move to Detekt 2.0.0 or higher
 suspend fun main(args: Array<String>) {
-  KooglerCommand().subcommands(KooglerCommand.Agent()).main(args)
+  KooglerCommand().subcommands(KooglerCommand.Agent(), KooglerCommand.ListAgents()).main(args)
 }

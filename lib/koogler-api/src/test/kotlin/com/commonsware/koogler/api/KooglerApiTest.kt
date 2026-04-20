@@ -9,14 +9,18 @@ import dev.shivathapaa.logger.api.LogLevel
 import dev.shivathapaa.logger.api.LoggerFactory
 import dev.shivathapaa.logger.core.LoggerConfig
 import dev.shivathapaa.logger.sink.TestSink
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 val KooglerApiTest by testSuite {
   val scope = CoroutineScope(SupervisorJob())
@@ -106,5 +110,187 @@ val KooglerApiTest by testSuite {
 
     sink.hasLevel(LogLevel.ERROR) shouldBe true
     result shouldBe "Unexpected error running agent 'boom'"
+  }
+
+  test("runPrompt() returns readable error message when agent file has colon in model value") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-colon-model")
+    testDir
+      .resolve("colon-agent.md")
+      .writeText(
+        """
+        ---
+        model: ollama/qwen3.6:35b-a3b-nvfp4
+        description: agent with colon in model
+        ---
+        You are a helpful assistant.
+        """
+          .trimIndent()
+      )
+    val testFactory = AIAgentFactory(testScope)
+    val testApi = KooglerApi(testScope, factory = testFactory)
+
+    val result =
+      testApi.runPrompt("hello", "colon-agent") { agentId -> testFactory.buildAgent(agentId, testAgentsDir = testDir) }
+
+    result shouldContain "malformed frontmatter"
+    result shouldNotContain "LinkedHashMap"
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  // ── listAgents ─────────────────────────────────────────────────────────────
+
+  test("listAgents returns the agents dir path") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-list-test")
+    val testApi = KooglerApi(testScope)
+
+    val listing = testApi.listAgents(testAgentsDir = testDir)
+
+    listing.agentsDir shouldBe testDir.toString()
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listAgents returns empty agents list when dir has no agents") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-list-empty")
+    val testApi = KooglerApi(testScope)
+
+    val listing = testApi.listAgents(testAgentsDir = testDir)
+
+    listing.agents.shouldBeEmpty()
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listAgents returns summary for a valid agent") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-list-agent")
+    testDir
+      .resolve("helper.md")
+      .writeText(
+        """
+        ---
+        model: anthropic/claude-haiku-4-5
+        description: A helper
+        ---
+        """
+          .trimIndent()
+      )
+    val testApi = KooglerApi(testScope)
+
+    val listing = testApi.listAgents(testAgentsDir = testDir)
+
+    listing.agents shouldHaveSize 1
+    listing.agents[0].name shouldBe "helper"
+    listing.agents[0].model shouldBe "anthropic/claude-haiku-4-5"
+    listing.agents[0].description shouldBe "A helper"
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listAgents maps null description from agent entry") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-list-nodesc")
+    testDir
+      .resolve("silent.md")
+      .writeText(
+        """
+        ---
+        model: ollama/llama3.2
+        ---
+        """
+          .trimIndent()
+      )
+    val testApi = KooglerApi(testScope)
+
+    val listing = testApi.listAgents(testAgentsDir = testDir)
+
+    listing.agents[0].description.shouldBeNull()
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listAgents without testAgentsDir parameter uses factory default") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-list-default")
+    testDir
+      .resolve("sample.md")
+      .writeText(
+        """
+        ---
+        model: ollama/sample-model
+        ---
+        """
+          .trimIndent()
+      )
+    val testFactory = AIAgentFactory(testScope)
+    val testApi = KooglerApi(testScope, factory = testFactory)
+
+    // Call without testAgentsDir to exercise default parameter path
+    val listing = testApi.listAgents()
+
+    // listing.agentsDir is a non-empty string; that's enough to confirm it ran
+    listing.agentsDir.isNotEmpty() shouldBe true
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listAgents maps ParseError to AgentError in errors list") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-list-error")
+    testDir
+      .resolve("bad.md")
+      .writeText(
+        """
+        ---
+        model: ollama/name:tag
+        ---
+        Bad agent.
+        """
+          .trimIndent()
+      )
+    val testApi = KooglerApi(testScope)
+
+    val listing = testApi.listAgents(testAgentsDir = testDir)
+
+    listing.errors shouldHaveSize 1
+    listing.errors[0].name shouldBe "bad"
+    listing.errors[0].message shouldContain "YAML"
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listAgents errors list is empty when all agents are valid") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val testDir = Files.createTempDirectory("koogler-api-list-noerr")
+    testDir
+      .resolve("ok.md")
+      .writeText(
+        """
+        ---
+        model: ollama/llama3.2
+        ---
+        OK agent.
+        """
+          .trimIndent()
+      )
+    val testApi = KooglerApi(testScope)
+
+    val listing = testApi.listAgents(testAgentsDir = testDir)
+
+    listing.errors.shouldBeEmpty()
+
+    testScope.cancel()
+    testApi.close()
   }
 }

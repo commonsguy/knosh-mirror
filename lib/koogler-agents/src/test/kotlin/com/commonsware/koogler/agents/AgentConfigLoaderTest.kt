@@ -7,6 +7,7 @@ import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
 
 val AgentConfigLoaderTest by testSuite {
@@ -55,6 +56,7 @@ val AgentConfigLoaderTest by testSuite {
     val ex = shouldThrow<AgentConfigException> { loadAgentConfig("bad-yaml", allToolNames, agentsDir) }
 
     ex.message shouldContain "malformed frontmatter"
+    ex.message shouldNotContain "LinkedHashMap"
   }
 
   test("file with no frontmatter throws AgentConfigException mentioning frontmatter") {
@@ -533,5 +535,40 @@ val AgentConfigLoaderTest by testSuite {
     val ex = shouldThrow<AgentConfigException> { loadAgentConfig("null-complex-perm", allToolNames, agentsDir) }
 
     ex.message shouldContain "glob"
+  }
+
+  test("description is null when not in frontmatter") {
+    writeAgent(
+      "no-desc",
+      """
+      ---
+      model: ollama/nemotron-3-nano
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("no-desc", allToolNames, agentsDir)
+
+    config.description.shouldBeNull()
+  }
+
+  test("description is parsed from frontmatter") {
+    writeAgent(
+      "has-desc",
+      """
+      ---
+      model: ollama/nemotron-3-nano
+      description: Does something useful
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("has-desc", allToolNames, agentsDir)
+
+    config.description shouldBe "Does something useful"
   }
 }

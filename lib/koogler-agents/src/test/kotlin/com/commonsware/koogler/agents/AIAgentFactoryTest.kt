@@ -8,6 +8,7 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -16,6 +17,7 @@ import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 val AIAgentFactoryTest by testSuite {
   // ── requireApiKey ─────────────────────────────────────────────────────────
@@ -148,5 +150,87 @@ val AIAgentFactoryTest by testSuite {
     val closeable = AIAgentFactory(CoroutineScope(SupervisorJob()))
 
     closeable.close()
+  }
+
+  // ── listAgents ─────────────────────────────────────────────────────────────
+
+  test("listAgents returns configured agentsDir string") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("koogler-list-test")
+
+    val (dirStr, _) = factory.listAgents(testAgentsDir = testDir)
+
+    // When testAgentsDir is supplied the returned dir string is its string form
+    dirStr shouldBe testDir.toString()
+
+    scope.cancel()
+  }
+
+  test("listAgents returns empty list when agents dir is empty") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("koogler-list-empty")
+
+    val (_, entries) = factory.listAgents(testAgentsDir = testDir)
+
+    entries.shouldBeEmpty()
+
+    scope.cancel()
+  }
+
+  test("listAgents returns entry for valid agent in test dir") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("koogler-list-agent")
+
+    testDir
+      .resolve("my-agent.md")
+      .writeText(
+        """
+        ---
+        model: ollama/llama3.2
+        description: A test agent
+        ---
+        """
+          .trimIndent()
+      )
+
+    val (_, entries) = factory.listAgents(testAgentsDir = testDir)
+
+    entries shouldHaveSize 1
+    val validEntry = entries[0] as AgentEntryResult.Valid
+    validEntry.entry.name shouldBe "my-agent"
+    validEntry.entry.model shouldBe "ollama/llama3.2"
+    validEntry.entry.description shouldBe "A test agent"
+
+    scope.cancel()
+  }
+
+  test("listAgents returns ParseError for agent with colon in model value") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("koogler-list-error")
+
+    testDir
+      .resolve("bad.md")
+      .writeText(
+        """
+        ---
+        model: ollama/name:tag
+        ---
+        Bad agent.
+        """
+          .trimIndent()
+      )
+
+    val (_, results) = factory.listAgents(testAgentsDir = testDir)
+
+    val errors = results.filterIsInstance<AgentEntryResult.ParseError>()
+    errors shouldHaveSize 1
+    errors[0].name shouldBe "bad"
+    errors[0].message shouldContain "YAML"
+
+    scope.cancel()
   }
 }

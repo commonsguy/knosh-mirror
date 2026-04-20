@@ -54,7 +54,7 @@ private fun parseContent(agentId: String, content: String, knownToolNames: Set<S
       Yaml.decodeYamlMapFromString(frontmatter)
     } catch (e: YamlDecodingException) {
       throw AgentConfigException(
-        "Agent '$agentId' has malformed frontmatter (note: values containing ':' must be quoted): ${e.message}",
+        "Agent '$agentId' has malformed frontmatter (hint: values containing ':' must be quoted)",
         cause = e,
       )
     }
@@ -73,6 +73,7 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
   val contextLength = parseContextLength(agentId, yamlMap)
   val temperature = (yamlMap["temperature"] as? YamlLiteral)?.content?.toDoubleOrNull()
   val steps = (yamlMap["steps"] as? YamlLiteral)?.content?.toIntOrNull()
+  val description = (yamlMap["description"] as? YamlLiteral)?.content
   val permissionsResult = parsePermissions(agentId, knownToolNames, yamlMap)
 
   return AgentConfig(
@@ -85,6 +86,7 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
     permissions = permissionsResult.permissions,
     externalDirectories = permissionsResult.externalDirectories,
     systemPrompt = body,
+    description = description,
   )
 }
 

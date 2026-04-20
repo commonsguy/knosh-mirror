@@ -22,6 +22,7 @@ internal data class ToolPermission(val pattern: String, val isAllowed: Boolean)
  * @property externalDirectories allowed/denied directory patterns outside the project root, keyed by path pattern;
  *   `true` = allow, `false` = deny
  * @property systemPrompt the system prompt extracted from the Markdown body after the frontmatter
+ * @property description an optional human-readable description of the agent, from the `description` frontmatter key
  */
 internal data class AgentConfig(
   val modelProvider: String,
@@ -33,6 +34,7 @@ internal data class AgentConfig(
   val permissions: Map<String, List<ToolPermission>>,
   val externalDirectories: Map<String, Boolean>,
   val systemPrompt: String,
+  val description: String? = null,
 )
 
 /**

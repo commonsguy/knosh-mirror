@@ -3,8 +3,10 @@ package com.commonsware.koogler.api
 import ai.koog.agents.core.agent.AIAgent
 import com.commonsware.koogler.agents.AIAgentFactory
 import com.commonsware.koogler.agents.AgentConfigException
+import com.commonsware.koogler.agents.AgentEntryResult
 import dev.shivathapaa.logger.api.LoggerFactory
 import java.io.Closeable
+import java.nio.file.Path
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +55,28 @@ public class KooglerApi(
       logAndReturn(e, "Unknown agent configuration error")
     } catch (t: Throwable) {
       logAndReturn(t, "Unexpected error running agent '$agentId'")
+    }
+
+  /**
+   * Lists all valid, enabled agents in the configured agents directory.
+   *
+   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
+   * @return an [AgentListing] containing the directory path, the summaries of all discovered agents, and any parse
+   *   errors for files whose YAML could not be decoded
+   */
+  public suspend fun listAgents(testAgentsDir: Path? = null): AgentListing =
+    factory.listAgents(testAgentsDir).let { (dirStr, results) ->
+      AgentListing(
+        agentsDir = dirStr,
+        agents =
+          results.filterIsInstance<AgentEntryResult.Valid>().map {
+            AgentSummary(name = it.entry.name, description = it.entry.description, model = it.entry.model)
+          },
+        errors =
+          results.filterIsInstance<AgentEntryResult.ParseError>().map {
+            AgentError(name = it.name, message = it.message)
+          },
+      )
     }
 
   private fun logAndReturn(t: Throwable, fallback: String): String {
