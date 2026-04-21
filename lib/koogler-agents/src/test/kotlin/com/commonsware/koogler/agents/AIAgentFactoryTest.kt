@@ -10,6 +10,7 @@ import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
@@ -59,6 +60,32 @@ val AIAgentFactoryTest by testSuite {
 
   test("requireApiKey throws via default System::getenv when env var is absent") {
     shouldThrow<AgentConfigException> { requireApiKey(null, "KOOGLER_TEST_API_KEY_NONEXISTENT_XYZ", "test-provider") }
+  }
+
+  // ── optionalApiKey ────────────────────────────────────────────────────────
+
+  test("optionalApiKey returns config value when present") {
+    val result = optionalApiKey("sk-from-config", "UNUSED_ENV") { null }
+
+    result shouldBe "sk-from-config"
+  }
+
+  test("optionalApiKey falls back to env var when config value is null") {
+    val result = optionalApiKey(null, "MY_API_KEY") { varName -> if (varName == "MY_API_KEY") "sk-from-env" else null }
+
+    result shouldBe "sk-from-env"
+  }
+
+  test("optionalApiKey returns null when both config and env are missing") {
+    val result = optionalApiKey(null, "MISSING_KEY") { null }
+
+    result.shouldBeNull()
+  }
+
+  test("optionalApiKey prefers config value over env var") {
+    val result = optionalApiKey("sk-config", "MY_KEY") { "sk-env" }
+
+    result shouldBe "sk-config"
   }
 
   // ── system prompt ─────────────────────────────────────────────────────────
@@ -144,6 +171,22 @@ val AIAgentFactoryTest by testSuite {
         )
       }
       .message shouldContain "Unknown provider"
+  }
+
+  test("buildAgent() succeeds for ollama agent when no cloud API keys are present") {
+    val ollamaDir = Files.createTempDirectory("koogler-ollama-no-keys")
+    ollamaDir.resolve("ollama-agent.md").writeText("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
+
+    // envLookup returns null for every key — simulates no cloud credentials
+    val agent =
+      factory.buildAgent(
+        "ollama-agent",
+        testPromptExecutor = CapturingPromptExecutor(),
+        testAgentsDir = ollamaDir,
+        envLookup = { null },
+      )
+
+    agent.run("hello") shouldBe "mock response"
   }
 
   test("close() completes without error") {

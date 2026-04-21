@@ -51,6 +51,21 @@ internal fun requireApiKey(
     )
 
 /**
+ * Resolves an API key from a config-file value or an environment variable, returning `null` when neither source
+ * provides a value.
+ *
+ * @param configValue the API key from the config file, or `null` if not set
+ * @param envVarName the name of the environment variable to check as a fallback
+ * @param envLookup a function that reads environment variables; defaults to [System.getenv]
+ * @return the resolved API key, or `null` if unavailable
+ */
+internal fun optionalApiKey(
+  configValue: String?,
+  envVarName: String,
+  envLookup: (String) -> String? = System::getenv,
+): String? = configValue ?: envLookup(envVarName)
+
+/**
  * Creates [AIAgent] instances configured with the full Koogler tool set.
  *
  * Reads `~/.config/koogler/koogler.json` eagerly at construction using [scope]. If the file does not exist, built-in
@@ -73,6 +88,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
    * @param testAgentsDir a [Path] to override the config-derived agents directory; used in tests only; defaults to
    *   `null`
    * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
+   * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
    *   required API key
@@ -83,6 +99,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
     testPromptExecutor: PromptExecutor? = null,
     testAgentsDir: Path? = null,
     logFullToolCalls: Boolean = false,
+    envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> {
     val kooglerConfig = kooglerConfigDeferred.await()
     val agentsDir = testAgentsDir ?: Path.of(expandHome(kooglerConfig.agentsDir))
@@ -90,14 +107,33 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
     val promptExecutor =
       testPromptExecutor
-        ?: MultiLLMPromptExecutor(
-          LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL),
-          LLMProvider.Anthropic to
-            AnthropicLLMClient(requireApiKey(kooglerConfig.anthropicApiKey, "ANTHROPIC_API_KEY", "anthropic")),
-          LLMProvider.MistralAI to
-            MistralAILLMClient(requireApiKey(kooglerConfig.mistralApiKey, "MISTRAL_API_KEY", "mistral")),
-          LLMProvider.OpenAI to OpenAILLMClient(requireApiKey(kooglerConfig.openAiApiKey, "OPENAI_API_KEY", "openai")),
-        )
+        ?: run {
+          val entries = buildList {
+            add(LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL))
+            optionalApiKey(kooglerConfig.anthropicApiKey, "ANTHROPIC_API_KEY", envLookup)?.let {
+              add(LLMProvider.Anthropic to AnthropicLLMClient(it))
+            }
+            optionalApiKey(kooglerConfig.mistralApiKey, "MISTRAL_API_KEY", envLookup)?.let {
+              add(LLMProvider.MistralAI to MistralAILLMClient(it))
+            }
+            optionalApiKey(kooglerConfig.openAiApiKey, "OPENAI_API_KEY", envLookup)?.let {
+              add(LLMProvider.OpenAI to OpenAILLMClient(it))
+            }
+          }
+
+          if (entries.none { it.first == llmProvider }) {
+            val (envVarName, providerName) =
+              when (llmProvider) {
+                LLMProvider.Anthropic -> "ANTHROPIC_API_KEY" to "anthropic"
+                LLMProvider.MistralAI -> "MISTRAL_API_KEY" to "mistral"
+                LLMProvider.OpenAI -> "OPENAI_API_KEY" to "openai"
+                else -> error("Unreachable: provider $llmProvider is keyless but not in entries")
+              }
+            requireApiKey(null, envVarName, providerName, envLookup)
+          }
+
+          MultiLLMPromptExecutor(entries.toMap())
+        }
 
     return AIAgent(
       promptExecutor = promptExecutor,
