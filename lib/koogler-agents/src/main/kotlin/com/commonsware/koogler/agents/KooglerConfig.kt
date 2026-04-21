@@ -25,9 +25,9 @@ internal data class KooglerConfig(
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val defaultGlobalConfigFile: Path =
+internal val defaultGlobalConfigFile: Path =
   Path.of(System.getProperty("user.home"), ".config", "koogler", "koogler.json")
-private val defaultLocalConfigFile: Path = Path.of(System.getProperty("user.dir"), ".koogler.json")
+internal val defaultLocalConfigFile: Path = Path.of(System.getProperty("user.dir"), ".koogler.json")
 
 internal suspend fun loadKooglerConfig(
   globalConfigFile: Path = defaultGlobalConfigFile,

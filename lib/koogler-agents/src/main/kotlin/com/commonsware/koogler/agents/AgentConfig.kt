@@ -52,3 +52,12 @@ public class AgentConfigException(message: String, cause: Throwable? = null) : E
  * @param cause the underlying exception, if any
  */
 internal class KooglerConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Thrown when config initialisation fails — for example, because the target file already exists or a disk I/O error
+ * occurs.
+ *
+ * @param message description of the failure
+ * @param cause the underlying exception, if any
+ */
+public class ConfigInitException(message: String, cause: Throwable? = null) : Exception(message, cause)

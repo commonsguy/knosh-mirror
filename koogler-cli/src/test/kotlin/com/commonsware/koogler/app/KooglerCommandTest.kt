@@ -3,6 +3,7 @@ package com.commonsware.koogler.app
 import com.commonsware.koogler.api.AgentError
 import com.commonsware.koogler.api.AgentListing
 import com.commonsware.koogler.api.AgentSummary
+import com.commonsware.koogler.api.InitResult
 import com.github.ajalt.clikt.command.test
 import com.github.ajalt.clikt.core.subcommands
 import de.infix.testBalloon.framework.core.testSuite
@@ -481,5 +482,88 @@ val KooglerCommandTest by testSuite {
     result.output shouldContain "good-agent"
     result.output shouldContain "bad-agent"
     result.output shouldContain "some parse error"
+  }
+
+  // ── init ────────────────────────────────────────────────────────────────────
+
+  fun testInit(executor: (Boolean) -> InitResult): KooglerCommand.Init = KooglerCommand.Init(executor = executor)
+
+  test("root --help output lists init subcommand") {
+    val result =
+      KooglerCommand()
+        .subcommands(KooglerCommand.Agent(), KooglerCommand.ListAgents(), KooglerCommand.Init())
+        .test("--help")
+
+    result.output shouldContain "init"
+  }
+
+  test("init --help exits with code 0") {
+    val result = KooglerCommand.Init().test("--help")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("init --help lists --global option") {
+    val result = KooglerCommand.Init().test("--help")
+
+    result.output shouldContain "--global"
+  }
+
+  test("init without --global calls executor with global=false") {
+    var capturedGlobal: Boolean? = null
+    val dir = Files.createTempDirectory("koogler-init-cli-test")
+    val path = dir.resolve("koogler.json")
+
+    testInit { global ->
+        capturedGlobal = global
+        InitResult.Success(path)
+      }
+      .test("")
+
+    capturedGlobal shouldBe false
+  }
+
+  test("init --global calls executor with global=true") {
+    var capturedGlobal: Boolean? = null
+    val dir = Files.createTempDirectory("koogler-init-cli-test")
+    val path = dir.resolve("koogler.json")
+
+    testInit { global ->
+        capturedGlobal = global
+        InitResult.Success(path)
+      }
+      .test("--global")
+
+    capturedGlobal shouldBe true
+  }
+
+  test("init prints written path on success") {
+    val dir = Files.createTempDirectory("koogler-init-cli-test")
+    val path = dir.resolve("koogler.json")
+
+    val result = testInit { InitResult.Success(path) }.test("")
+
+    result.output shouldContain path.toString()
+  }
+
+  test("init exits with code 0 on success") {
+    val dir = Files.createTempDirectory("koogler-init-cli-test")
+    val path = dir.resolve("koogler.json")
+
+    val result = testInit { InitResult.Success(path) }.test("")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("init exits with non-zero code on failure") {
+    val result = testInit { InitResult.Failure("Config file already exists: /foo") }.test("")
+
+    result.statusCode shouldBe 1
+  }
+
+  test("init prints error message on failure") {
+    val result = testInit { InitResult.Failure("Config file already exists: /foo/koogler.json") }.test("")
+
+    result.output shouldContain "already exists"
   }
 }

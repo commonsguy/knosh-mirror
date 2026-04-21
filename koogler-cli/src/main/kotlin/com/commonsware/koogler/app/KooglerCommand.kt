@@ -1,9 +1,12 @@
 package com.commonsware.koogler.app
 
 import com.commonsware.koogler.api.AgentListing
+import com.commonsware.koogler.api.InitResult
 import com.commonsware.koogler.api.KooglerApi
+import com.commonsware.koogler.api.initKooglerConfig
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
+import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
@@ -163,6 +166,30 @@ class KooglerCommand(
       echo(formatListing(listing))
     }
   }
+
+  /**
+   * The command for creating a default Koogler configuration file.
+   *
+   * Writes a JSON file containing all config defaults to either the global config location
+   * (`~/.config/koogler/koogler.json`) or the local project config location (`.koogler.json`) depending on whether
+   * `--global` is supplied.
+   *
+   * @param executor a function that performs the write and returns an [InitResult]; override in tests to inject a
+   *   result without hitting the filesystem
+   */
+  class Init(private val executor: (Boolean) -> InitResult = { global -> initKooglerConfig(global) }) :
+    SuspendingCliktCommand() {
+    /** When `true`, writes to the global config location; otherwise writes to the local location. */
+    val global by option("--global").flag(default = false)
+
+    /** Executes the command. */
+    override suspend fun run() {
+      when (val result = executor(global)) {
+        is InitResult.Success -> echo("Config written to ${result.path}")
+        is InitResult.Failure -> throw UsageError(result.message)
+      }
+    }
+  }
 }
 
 private fun formatListing(listing: AgentListing): String = buildString {
@@ -192,5 +219,5 @@ private fun formatListing(listing: AgentListing): String = buildString {
  */
 @Suppress("RedundantSuspendModifier") // needed until we move to Detekt 2.0.0 or higher
 suspend fun main(args: Array<String>) {
-  KooglerCommand().subcommands(KooglerCommand.Agent(), KooglerCommand.ListAgents()).main(args)
+  KooglerCommand().subcommands(KooglerCommand.Agent(), KooglerCommand.ListAgents(), KooglerCommand.Init()).main(args)
 }
