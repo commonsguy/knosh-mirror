@@ -112,6 +112,24 @@ val KooglerApiTest by testSuite {
     result shouldBe "Unexpected error running agent 'boom'"
   }
 
+  test("runPrompt() forwards maxIterations through buildAgent lambda") {
+    writeTestAgent("echo-agent")
+    var capturedIterations = -1
+
+    api.runPrompt("hello", "echo-agent", maxIterations = 5) { agentId ->
+      factory
+        .buildAgent(
+          agentId,
+          testPromptExecutor = CapturingPromptExecutor(),
+          testAgentsDir = agentsDir,
+          maxIterations = 5,
+        )
+        .also { capturedIterations = it.agentConfig.maxAgentIterations }
+    }
+
+    capturedIterations shouldBe 5
+  }
+
   test("runPrompt() returns readable error message when agent file has colon in model value") {
     val testScope = CoroutineScope(SupervisorJob())
     val testDir = Files.createTempDirectory("koogler-api-colon-model")

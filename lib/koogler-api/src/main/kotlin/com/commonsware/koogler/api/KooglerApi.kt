@@ -35,6 +35,7 @@ public class KooglerApi(
    * @param prompt the prompt text to send to the agent
    * @param agentId the identifier of the agent configuration to use
    * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
+   * @param maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
    * @param buildAgent a suspending function that receives the agent ID and returns a configured [AIAgent]; defaults to
    *   delegating to [factory]
    * @return the agent's response as a string, or an error message if the agent configuration is invalid or an
@@ -44,8 +45,9 @@ public class KooglerApi(
     prompt: String,
     agentId: String,
     logFullToolCalls: Boolean = false,
+    maxIterations: Int = 50,
     buildAgent: suspend (String) -> AIAgent<String, String> = {
-      factory.buildAgent(it, logFullToolCalls = logFullToolCalls)
+      factory.buildAgent(it, logFullToolCalls = logFullToolCalls, maxIterations = maxIterations)
     },
   ): String =
     @Suppress("detekt:TooGenericExceptionCaught")

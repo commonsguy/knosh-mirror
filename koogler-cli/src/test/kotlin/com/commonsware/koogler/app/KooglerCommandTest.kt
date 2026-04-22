@@ -16,7 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 
 private fun testAgent(captured: (String, String) -> Unit): KooglerCommand.Agent {
   return KooglerCommand.Agent(
-    executor = { prompt, agentId, _: CoroutineScope, _ ->
+    executor = { prompt, agentId, _: CoroutineScope, _, _ ->
       captured(prompt, agentId)
       "ok"
     }
@@ -165,7 +165,7 @@ val KooglerCommandTest by testSuite {
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
         KooglerCommand.Agent(
-          executor = { prompt, _, _, _ ->
+          executor = { prompt, _, _, _, _ ->
             capturedPrompt = prompt
             "the response"
           }
@@ -185,7 +185,7 @@ val KooglerCommandTest by testSuite {
 
     val result =
       KooglerCommand(sinkFactory = { _, _ -> sink })
-        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _, _ -> "ok" }))
         .test("--log-level debug agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -198,7 +198,7 @@ val KooglerCommandTest by testSuite {
 
     val result =
       KooglerCommand(sinkFactory = { _, _ -> sink })
-        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _, _ -> "ok" }))
         .test("--log-format compact agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -211,7 +211,7 @@ val KooglerCommandTest by testSuite {
 
     val result =
       KooglerCommand(sinkFactory = { _, _ -> sink })
-        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _, _ -> "ok" }))
         .test("--log-format default agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -224,7 +224,7 @@ val KooglerCommandTest by testSuite {
 
     val result =
       KooglerCommand(sinkFactory = { _, _ -> sink })
-        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _, _ -> "ok" }))
         .test("--log-format json agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -237,7 +237,7 @@ val KooglerCommandTest by testSuite {
 
     val result =
       KooglerCommand(sinkFactory = { _, _ -> sink })
-        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _, _ -> "ok" }))
         .test("--log-format pretty agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -250,7 +250,7 @@ val KooglerCommandTest by testSuite {
 
     val result =
       KooglerCommand(sinkFactory = { _, _ -> sink })
-        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> null }))
+        .subcommands(KooglerCommand.Agent(executor = { _, _, _, _, _ -> null }))
         .test("--log-level INFO agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -264,7 +264,7 @@ val KooglerCommandTest by testSuite {
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
         KooglerCommand.Agent(
-          executor = { _, _, _, _ ->
+          executor = { _, _, _, _, _ ->
             Thread.sleep(10)
             "ok"
           }
@@ -282,7 +282,7 @@ val KooglerCommandTest by testSuite {
     tmp.toFile().writeText("test")
 
     KooglerCommand()
-      .subcommands(KooglerCommand.Agent(executor = { _, _, _, _ -> "ok" }))
+      .subcommands(KooglerCommand.Agent(executor = { _, _, _, _, _ -> "ok" }))
       .test("--log-dir ${tmpDir.absolutePath} agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     ((tmpDir.listFiles()?.size ?: 0) > 0) shouldBe true
@@ -303,7 +303,7 @@ val KooglerCommandTest by testSuite {
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
         KooglerCommand.Agent(
-          executor = { _, _, _, logFull ->
+          executor = { _, _, _, logFull, _ ->
             receivedFlag = logFull
             "ok"
           }
@@ -323,7 +323,7 @@ val KooglerCommandTest by testSuite {
     KooglerCommand(sinkFactory = { _, _ -> sink })
       .subcommands(
         KooglerCommand.Agent(
-          executor = { _, _, _, logFull ->
+          executor = { _, _, _, logFull, _ ->
             receivedFlag = logFull
             "ok"
           }
@@ -332,6 +332,47 @@ val KooglerCommandTest by testSuite {
       .test("agent --id test-agent --prompt ${tmp.toAbsolutePath()}")
 
     receivedFlag shouldBe false
+  }
+
+  test("agent --help lists the max-iterations option") {
+    val result = KooglerCommand.Agent().test("--help")
+
+    result.output shouldContain "--max-iterations"
+  }
+
+  test("default max-iterations is 50 when option is not supplied") {
+    var receivedIterations = -1
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    testAgent { _, _ -> }
+      .also { agent ->
+        KooglerCommand.Agent(
+            executor = { _, _, _, _, maxIter ->
+              receivedIterations = maxIter
+              "ok"
+            }
+          )
+          .test("--id test-agent --prompt ${tmp.toAbsolutePath()}")
+      }
+
+    receivedIterations shouldBe 50
+  }
+
+  test("--max-iterations value is passed to executor") {
+    var receivedIterations = -1
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KooglerCommand.Agent(
+        executor = { _, _, _, _, maxIter ->
+          receivedIterations = maxIter
+          "ok"
+        }
+      )
+      .test("--id test-agent --max-iterations 3 --prompt ${tmp.toAbsolutePath()}")
+
+    receivedIterations shouldBe 3
   }
 
   // ── list-agents ────────────────────────────────────────────────────────────

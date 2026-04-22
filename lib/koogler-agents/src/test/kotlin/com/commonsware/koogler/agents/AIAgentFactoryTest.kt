@@ -195,6 +195,19 @@ val AIAgentFactoryTest by testSuite {
     closeable.close()
   }
 
+  test("buildAgent() forwards maxIterations to AIAgent config") {
+    writeTestAgent("echo-agent")
+    val agent =
+      factory.buildAgent(
+        "echo-agent",
+        testPromptExecutor = CapturingPromptExecutor(),
+        testAgentsDir = agentsDir,
+        maxIterations = 7,
+      )
+
+    agent.agentConfig.maxAgentIterations shouldBe 7
+  }
+
   // ── listAgents ─────────────────────────────────────────────────────────────
 
   test("listAgents returns configured agentsDir string") {

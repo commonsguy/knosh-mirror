@@ -12,7 +12,6 @@ import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
-import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.options.versionOption
 import com.github.ajalt.clikt.parameters.types.defaultStdin
 import com.github.ajalt.clikt.parameters.types.inputStream
@@ -100,16 +99,13 @@ class KooglerCommand(
   }
 
   /** The command for having agents execute prompts */
-  class Agent(
+  internal class Agent(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val executor: suspend (String, String, CoroutineScope, Boolean) -> String? =
-      { prompt, agentId, scope, logFullToolCalls ->
-        KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, logFullToolCalls) }
+    private val executor: suspend (String, String, CoroutineScope, Boolean, Int) -> String? =
+      { prompt, agentId, scope, logFullToolCalls, maxIterations ->
+        KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, logFullToolCalls, maxIterations) }
       },
-  ) : SuspendingCliktCommand() {
-    /** The ID of the agent to use. */
-    val id by option().required()
-
+  ) : PromptedCommand() {
     /** The prompt text, read from the `--prompt` option or stdin. */
     val prompt by option().inputStream().defaultStdin()
 
@@ -125,7 +121,7 @@ class KooglerCommand(
         LogContextHolder.withContext(ctx) {
           scope.launch(dispatcher) {
             val start = System.currentTimeMillis()
-            val response = executor(text, id, scope, logFullToolCalls)
+            val response = executor(text, id, scope, logFullToolCalls, maxIterations)
             val elapsed = System.currentTimeMillis() - start
 
             logger.info(attrs = { attr("elapsed_ms", elapsed) }) { response.orEmpty() }
