@@ -1,6 +1,7 @@
 package com.commonsware.koogler.agents
 
 import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.ToolException
 import ai.koog.agents.core.tools.fail
 import com.commonsware.koogler.tools.HasFilesystemPaths
 import com.commonsware.koogler.tools.LoggableContent
@@ -48,7 +49,15 @@ internal class AgentToolDecorator<A, B>(
 
     checkToolPermissions(name, paths, agentConfig.permissions)
 
-    val result = wrapped.execute(args)
+    @Suppress("detekt:TooGenericExceptionCaught")
+    val result =
+      try {
+        wrapped.execute(args)
+      } catch (e: ToolException) {
+        throw e
+      } catch (t: Throwable) {
+        throw KooglerToolException("Tool '$name' failed: ${t.message ?: t::class.simpleName}", t)
+      }
     val truncate = !logFullToolCalls
     val argsLog = (args as? LoggableContent)?.logContent(truncate) ?: args.toString()
     val resultString = result.toString()

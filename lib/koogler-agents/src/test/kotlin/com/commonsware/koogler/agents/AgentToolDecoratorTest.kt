@@ -19,7 +19,7 @@ import kotlinx.serialization.Serializable
 
 // StubTool extends SimpleTool (which is Tool<Args, String>) so it can be
 // passed to AgentToolDecorator<Args, String> without an explicit type argument.
-private class StubTool :
+private open class StubTool :
   SimpleTool<StubTool.Args>(argsType = typeToken<Args>(), name = "stub-tool", description = "stub description") {
   @Serializable
   data class Args(@property:LLMDescription("unused") val value: String) : LoggableContent {
@@ -310,5 +310,28 @@ val AgentToolDecoratorTest by testSuite {
     val argsAttr = event.attributes.get("args")?.toString().orEmpty()
     argsAttr shouldContain "Args("
     argsAttr shouldContain "/tmp/file.kt"
+  }
+
+  test("execute wraps non-ToolException as KooglerToolException") {
+    val cause = RuntimeException("disk exploded")
+    val stub =
+      object : StubTool() {
+        override suspend fun execute(args: Args): String = throw cause
+      }
+    val tool = AgentToolDecorator(stub, minimalConfig())
+
+    val ex = shouldThrow<KooglerToolException> { tool.execute(StubTool.Args("hello")) }
+    ex.cause shouldBe cause
+    ex.message shouldContain "stub-tool"
+  }
+
+  test("execute does not wrap ToolException.ValidationFailure") {
+    val stub =
+      object : StubTool() {
+        override suspend fun execute(args: Args): String = throw ToolException.ValidationFailure("validation failed")
+      }
+    val tool = AgentToolDecorator(stub, minimalConfig())
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(StubTool.Args("hello")) }
   }
 }

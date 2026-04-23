@@ -38,12 +38,20 @@ internal data class AgentConfig(
 )
 
 /**
+ * Base exception class for all Koogler errors.
+ *
+ * @param message description of the error
+ * @param cause the underlying exception that caused this error, if any
+ */
+public open class KooglerException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
  * Thrown when an agent configuration file cannot be loaded or is invalid.
  *
  * @param message description of the configuration error
  * @param cause the underlying exception that caused this error, if any
  */
-public class AgentConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)
+public class AgentConfigException(message: String, cause: Throwable? = null) : KooglerException(message, cause)
 
 /**
  * Thrown when the Koogler global configuration file cannot be read or parsed.
@@ -51,7 +59,7 @@ public class AgentConfigException(message: String, cause: Throwable? = null) : E
  * @param message description of the problem
  * @param cause the underlying exception, if any
  */
-internal class KooglerConfigException(message: String, cause: Throwable? = null) : Exception(message, cause)
+internal class KooglerConfigException(message: String, cause: Throwable? = null) : KooglerException(message, cause)
 
 /**
  * Thrown when config initialisation fails — for example, because the target file already exists or a disk I/O error
@@ -60,4 +68,12 @@ internal class KooglerConfigException(message: String, cause: Throwable? = null)
  * @param message description of the failure
  * @param cause the underlying exception, if any
  */
-public class ConfigInitException(message: String, cause: Throwable? = null) : Exception(message, cause)
+public class ConfigInitException(message: String, cause: Throwable? = null) : KooglerException(message, cause)
+
+/**
+ * Thrown when a tool operation fails.
+ *
+ * @param message description of the tool error
+ * @param cause the underlying exception that caused this error
+ */
+public class KooglerToolException(message: String, cause: Throwable) : KooglerException(message, cause)

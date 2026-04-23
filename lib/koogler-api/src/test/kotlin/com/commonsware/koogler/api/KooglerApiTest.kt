@@ -116,7 +116,7 @@ val KooglerApiTest by testSuite {
     writeTestAgent("echo-agent")
     var capturedIterations = -1
 
-    api.runPrompt("hello", "echo-agent", maxIterations = 5) { agentId ->
+    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(maxIterations = 5)) { agentId ->
       factory
         .buildAgent(
           agentId,
@@ -128,6 +128,92 @@ val KooglerApiTest by testSuite {
     }
 
     capturedIterations shouldBe 5
+  }
+
+  test("runPrompt() does not retry when KooglerException is thrown from buildAgent") {
+    var callCount = 0
+    val result =
+      api.runPrompt("hello", "boom", config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 3))) {
+        callCount++
+        throw AgentConfigException("bad config")
+      }
+
+    callCount shouldBe 1
+    result shouldContain "bad config"
+  }
+
+  test("runPrompt() retries on non-Koogler exception and succeeds on second attempt") {
+    var callCount = 0
+    var agentCallCount = 0
+
+    writeTestAgent("echo-agent")
+
+    val result =
+      api.runPrompt(
+        "hello",
+        "echo-agent",
+        config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 1, retryDelayMs = 0)),
+      ) { agentId ->
+        callCount++
+        val agent =
+          factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+        agentCallCount++
+        if (agentCallCount == 1) {
+          @Suppress("TooGenericExceptionThrown") throw RuntimeException("transient error")
+        }
+        agent
+      }
+
+    callCount shouldBe 2
+    result shouldBe "mock response"
+  }
+
+  test("runPrompt() exhausts retries and returns error after all attempts fail") {
+    var callCount = 0
+    val result =
+      api.runPrompt(
+        "hello",
+        "boom",
+        config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 2, retryDelayMs = 0)),
+      ) {
+        callCount++
+        @Suppress("TooGenericExceptionThrown") throw RuntimeException("always fails")
+      }
+
+    callCount shouldBe 3
+    result shouldContain "always fails"
+  }
+
+  test("runPrompt() logs WARN on retry attempt") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.WARN).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+
+    testApi.runPrompt(
+      "hello",
+      "boom",
+      config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 1, retryDelayMs = 0)),
+    ) {
+      @Suppress("TooGenericExceptionThrown") throw RuntimeException("transient")
+    }
+
+    sink.hasLevel(LogLevel.WARN) shouldBe true
+  }
+
+  test("runPrompt() uses exponential backoff delay with retryDelayMs=0 (no real wait)") {
+    var callCount = 0
+    val result =
+      api.runPrompt(
+        "hello",
+        "boom",
+        config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 2, retryDelayMs = 0, exponentialBackoff = true)),
+      ) {
+        callCount++
+        @Suppress("TooGenericExceptionThrown") throw RuntimeException("always fails")
+      }
+
+    callCount shouldBe 3
+    result shouldContain "always fails"
   }
 
   test("runPrompt() returns readable error message when agent file has colon in model value") {
@@ -156,6 +242,14 @@ val KooglerApiTest by testSuite {
 
     testScope.cancel()
     testApi.close()
+  }
+
+  test("AgentRunConfig has expected defaults") {
+    val config = AgentRunConfig()
+
+    config.logFullToolCalls shouldBe false
+    config.maxIterations shouldBe 50
+    config.retryPolicy shouldBe RetryPolicy()
   }
 
   // ── listAgents ─────────────────────────────────────────────────────────────

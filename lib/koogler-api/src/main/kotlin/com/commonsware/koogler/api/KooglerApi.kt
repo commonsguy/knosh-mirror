@@ -2,14 +2,16 @@ package com.commonsware.koogler.api
 
 import ai.koog.agents.core.agent.AIAgent
 import com.commonsware.koogler.agents.AIAgentFactory
-import com.commonsware.koogler.agents.AgentConfigException
 import com.commonsware.koogler.agents.AgentEntryResult
+import com.commonsware.koogler.agents.KooglerException
 import dev.shivathapaa.logger.api.LoggerFactory
 import java.io.Closeable
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 
 /**
  * Main entry point for running AI agent prompts via Koog.
@@ -29,13 +31,16 @@ public class KooglerApi(
   /**
    * Runs the given [prompt] through an AI agent and returns the result.
    *
-   * Catches [AgentConfigException] and any other [Throwable] escaping the agent; logs them at ERROR severity and
-   * returns the exception message as the result.
+   * Catches [KooglerException] and returns the exception message without retrying, because these exceptions indicate
+   * problems with Koogler configuration or tool execution that will not resolve on retry. Any other [Throwable] is
+   * retried up to [AgentRunConfig.retryPolicy]`.maxRetries` times with the delay and backoff strategy specified in
+   * [AgentRunConfig.retryPolicy]. After all retries are exhausted, logs at ERROR severity and returns the exception
+   * message.
    *
    * @param prompt the prompt text to send to the agent
    * @param agentId the identifier of the agent configuration to use
-   * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
-   * @param maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
+   * @param config execution-tuning options (logging, iteration limit, retry policy); defaults to [AgentRunConfig]
+   *   defaults
    * @param buildAgent a suspending function that receives the agent ID and returns a configured [AIAgent]; defaults to
    *   delegating to [factory]
    * @return the agent's response as a string, or an error message if the agent configuration is invalid or an
@@ -44,20 +49,34 @@ public class KooglerApi(
   public suspend fun runPrompt(
     prompt: String,
     agentId: String,
-    logFullToolCalls: Boolean = false,
-    maxIterations: Int = 50,
+    config: AgentRunConfig = AgentRunConfig(),
     buildAgent: suspend (String) -> AIAgent<String, String> = {
-      factory.buildAgent(it, logFullToolCalls = logFullToolCalls, maxIterations = maxIterations)
+      factory.buildAgent(it, logFullToolCalls = config.logFullToolCalls, maxIterations = config.maxIterations)
     },
-  ): String =
-    @Suppress("detekt:TooGenericExceptionCaught")
-    try {
-      buildAgent(agentId).run(prompt)
-    } catch (e: AgentConfigException) {
-      logAndReturn(e, "Unknown agent configuration error")
-    } catch (t: Throwable) {
-      logAndReturn(t, "Unexpected error running agent '$agentId'")
+  ): String {
+    var attempt = 0
+
+    while (true) {
+      val result = runCatching { buildAgent(agentId).run(prompt) }
+      val exc = result.exceptionOrNull()
+
+      if (result.isSuccess || exc is KooglerException || attempt >= config.retryPolicy.maxRetries) {
+        return result.getOrElse { t ->
+          val fallback =
+            if (t is KooglerException) "Unexpected error from agent '$agentId'"
+            else "Unexpected error running agent '$agentId'"
+          logAndReturn(t, fallback)
+        }
+      }
+
+      logger.warn(throwable = exc) { "Agent '$agentId' attempt ${attempt + 1} failed, will retry" }
+      attempt++
+      delay(computeRetryDelay(config.retryPolicy, attempt).milliseconds)
     }
+  }
+
+  private fun computeRetryDelay(retryPolicy: RetryPolicy, attempt: Int): Long =
+    if (retryPolicy.exponentialBackoff) retryPolicy.retryDelayMs shl (attempt - 1) else retryPolicy.retryDelayMs
 
   /**
    * Lists all valid, enabled agents in the configured agents directory.

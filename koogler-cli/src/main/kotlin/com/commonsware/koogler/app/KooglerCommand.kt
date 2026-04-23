@@ -1,8 +1,10 @@
 package com.commonsware.koogler.app
 
 import com.commonsware.koogler.api.AgentListing
+import com.commonsware.koogler.api.AgentRunConfig
 import com.commonsware.koogler.api.InitResult
 import com.commonsware.koogler.api.KooglerApi
+import com.commonsware.koogler.api.RetryPolicy
 import com.commonsware.koogler.api.initKooglerConfig
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
@@ -101,9 +103,9 @@ class KooglerCommand(
   /** The command for having agents execute prompts */
   internal class Agent(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val executor: suspend (String, String, CoroutineScope, Boolean, Int) -> String? =
-      { prompt, agentId, scope, logFullToolCalls, maxIterations ->
-        KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, logFullToolCalls, maxIterations) }
+    private val executor: suspend (String, String, CoroutineScope, AgentRunConfig) -> String? =
+      { prompt, agentId, scope, config ->
+        KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
       },
   ) : PromptedCommand() {
     /** The prompt text, read from the `--prompt` option or stdin. */
@@ -121,7 +123,17 @@ class KooglerCommand(
         LogContextHolder.withContext(ctx) {
           scope.launch(dispatcher) {
             val start = System.currentTimeMillis()
-            val response = executor(text, id, scope, logFullToolCalls, maxIterations)
+            val response =
+              executor(
+                text,
+                id,
+                scope,
+                AgentRunConfig(
+                  logFullToolCalls = logFullToolCalls,
+                  maxIterations = maxIterations,
+                  retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
+                ),
+              )
             val elapsed = System.currentTimeMillis() - start
 
             logger.info(attrs = { attr("elapsed_ms", elapsed) }) { response.orEmpty() }
