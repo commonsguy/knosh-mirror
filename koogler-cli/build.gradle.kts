@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
   implementation(libs.clikt)
+  implementation(libs.kmpLoggerCoroutines)
   implementation(project(":lib:koogler-api"))
   runtimeOnly(libs.slf4jNop)
   testImplementation(libs.testBalloon.core)

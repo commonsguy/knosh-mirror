@@ -1,24 +1,44 @@
 package com.commonsware.koogler.app
 
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
+import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.long
+import dev.shivathapaa.logger.api.LogLevel
+import dev.shivathapaa.logger.api.LoggerFactory
+import dev.shivathapaa.logger.core.LoggerConfig
+import dev.shivathapaa.logger.formatters.LogEventFormatter
+import dev.shivathapaa.logger.formatters.LogFormatters
+import dev.shivathapaa.logger.sink.LogSink
+import java.io.File
 
 private const val DEFAULT_MAX_ITERATIONS = 50
 
+private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoji = true)
+
 /**
- * Base class for Koogler subcommands that target a specific agent and support execution tuning.
+ * Base class for Koogler subcommands that target a specific agent, support execution tuning, and configure logging.
  *
- * Provides the shared `--id` and `--max-iterations` options so that all subcommands that run an agent share a
- * consistent interface.
+ * Provides shared options for agent targeting (`--id`), execution tuning (`--max-iterations`, `--max-retries`,
+ * `--retry-delay-ms`, `--exponential-backoff`), and logging (`--log-dir`, `--log-level`, `--log-format`,
+ * `--log-full-tool-calls`). [run] installs the logger using the resolved options; subclasses must call `super.run()`
+ * before using any logger.
  *
  * @param name the name of the command as it appears in help output; inferred from the class name when `null`
+ * @param sinkFactory creates the [LogSink] for this run; receives the resolved log directory (or `null` if `--log-dir`
+ *   was not supplied) and the resolved log formatter; override in tests to inject a
+ *   [dev.shivathapaa.logger.sink.TestSink]
  */
-internal abstract class PromptedCommand(name: String? = null) : SuspendingCliktCommand(name) {
+internal open class PromptedCommand(
+  name: String? = null,
+  private val sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
+    if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
+  },
+) : SuspendingCliktCommand(name) {
   /** The ID of the agent to use. */
   val id: String by option().required()
 
@@ -42,4 +62,47 @@ internal abstract class PromptedCommand(name: String? = null) : SuspendingCliktC
    * of [retryDelayMs] is used for every retry.
    */
   val exponentialBackoff: Boolean by option("--exponential-backoff").flag(default = false)
+
+  /** The directory in which log files are written, or `null` when logging to a file is disabled. */
+  val logDir: File? by option("--log-dir").convert { File(it) }
+
+  /** The minimum log level that is emitted. Events below this level are silently dropped. */
+  val logLevel: LogLevel by
+    option("--log-level")
+      .convert { value ->
+        LogLevel.entries.find { it.name.equals(value, ignoreCase = true) }
+          ?: fail("Invalid log level '$value'. Valid values: ${LogLevel.entries.map { it.name }}")
+      }
+      .default(LogLevel.WARN)
+
+  /**
+   * The formatter applied to each log event before it is written to the sink. Accepted values: `compact`, `default`,
+   * `json`, `pretty`.
+   */
+  val logFormat: LogEventFormatter by
+    option("--log-format")
+      .convert { value ->
+        when (value.lowercase()) {
+          "compact" -> compactLogFormat
+          "default" -> LogFormatters.default(showEmoji = true)
+          "json" -> LogFormatters.json(showEmoji = false)
+          "pretty" -> LogFormatters.pretty(showEmoji = true)
+          else -> fail("Invalid log format '$value'. Valid values: compact, default, json, pretty")
+        }
+      }
+      .default(compactLogFormat)
+
+  /**
+   * When `true`, tool call arguments and results are logged in full without redaction. When `false` (default), fields
+   * that typically hold large amounts of text are replaced with a char-count placeholder.
+   */
+  val logFullToolCalls: Boolean by option("--log-full-tool-calls").flag(default = false)
+
+  /** Installs the logger configuration so subcommands can use it. */
+  override suspend fun run() {
+    val sink = sinkFactory(logDir, logFormat)
+    val config = LoggerConfig.Builder().minLevel(logLevel).addSink(sink).build()
+
+    LoggerFactory.install(config)
+  }
 }

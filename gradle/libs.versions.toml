@@ -1,7 +1,7 @@
 [versions]
 clikt = "5.1.0"
 khtmltomarkdown = "1.0.1"
-kmpLogger = "1.3.0"
+kmpLogger = "1.4.0"
 koogler = "0.1.0"
 ksoup = "0.2.6"
 ktor = "3.4.1"
@@ -23,17 +23,14 @@ yamlkt = "0.13.0"
 
 [libraries]
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
-khtmltomarkdown = { module = "io.github.mltheuser:khtmltomarkdown", version.ref = "khtmltomarkdown" }
-kmpLogger = { module = "io.github.shivathapaa:logger", version.ref = "kmpLogger" }
-ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
-ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
-ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
-ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 detektGradlePlugin = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 # detektRulesLibraries is referenced by a convention plugin
 detektRulesLibraries = { module = "dev.detekt:detekt-rules-libraries", version.ref = "detekt" }
 detektifierGradlePlugin = { module = "com.commonsware.detektifier:detektifier", version.ref = "detektifier" }
 dokkaGradlePlugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
+khtmltomarkdown = { module = "io.github.mltheuser:khtmltomarkdown", version.ref = "khtmltomarkdown" }
+kmpLogger = { module = "io.github.shivathapaa:logger", version.ref = "kmpLogger" }
+kmpLoggerCoroutines = { module = "io.github.shivathapaa:logger-coroutines", version.ref = "kmpLogger" }
 koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
@@ -41,7 +38,11 @@ kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serializati
 kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationCore" }
 koverGradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 koverGateGradlePlugin = { module = "com.commonsware.kovergate:kovergate", version.ref = "kovergate" }
+ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "ktfmt" }
+ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 # pokoAnnotations is referenced by a convention plugin
 pokoAnnotations = { module = "dev.drewhamilton.poko:poko-annotations", version.ref = "poko" }
 pokoGradlePlugin = { module = "dev.drewhamilton.poko:poko-gradle-plugin", version.ref = "poko" }
