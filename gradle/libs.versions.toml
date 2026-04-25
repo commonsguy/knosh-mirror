@@ -23,6 +23,7 @@ yamlkt = "0.13.0"
 
 [libraries]
 clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
+cliktMarkdown = { module = "com.github.ajalt.clikt:clikt-markdown", version.ref = "clikt" }
 detektGradlePlugin = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 # detektRulesLibraries is referenced by a convention plugin
 detektRulesLibraries = { module = "dev.detekt:detekt-rules-libraries", version.ref = "detekt" }

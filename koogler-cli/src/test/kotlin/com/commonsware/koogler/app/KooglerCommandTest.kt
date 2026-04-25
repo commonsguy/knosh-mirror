@@ -44,6 +44,60 @@ val KooglerCommandTest by testSuite {
     result.output shouldContain "agent"
   }
 
+  test("root --help describes the tool") {
+    val result = KooglerCommand().subcommands(KooglerCommand.Agent()).test("--help")
+
+    result.output shouldContain "agents directory"
+  }
+
+  test("agent --help describes the command") {
+    val result = KooglerCommand.Agent().test("--help")
+
+    result.output shouldContain "Execute a prompt"
+  }
+
+  test("agent --help describes the id option") {
+    val result = KooglerCommand.Agent().test("--help")
+
+    result.output shouldContain "agent ID"
+  }
+
+  test("agent --help describes the prompt option") {
+    val result = KooglerCommand.Agent().test("--help")
+
+    result.output shouldContain "Path to a file"
+  }
+
+  test("agent --help describes the max-iterations option") {
+    val result = KooglerCommand.Agent().test("--help")
+
+    result.output shouldContain "LLM API"
+  }
+
+  test("agent --help describes the log-level option") {
+    val result = KooglerCommand.Agent().test("--help")
+
+    result.output shouldContain "TRACE, DEBUG"
+  }
+
+  test("list-agents --help describes the command") {
+    val result = KooglerCommand.ListAgents().test("--help")
+
+    result.output shouldContain "List all agents"
+  }
+
+  test("init --help describes the command") {
+    val result = KooglerCommand.Init().test("--help")
+
+    result.output shouldContain "configuration file"
+  }
+
+  test("init --help describes the global option") {
+    val result = KooglerCommand.Init().test("--help")
+
+    result.output shouldContain ".config/koogler"
+  }
+
   test("agent --help exits with code 0") {
     val result = KooglerCommand.Agent().test("--help")
 

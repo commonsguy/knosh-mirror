@@ -40,35 +40,58 @@ internal open class PromptedCommand(
   },
 ) : SuspendingCliktCommand(name) {
   /** The ID of the agent to use. */
-  val id: String by option().required()
+  val id: String by
+    option(help = "The name of the agent to use, matching an agent ID in the agents directory.").required()
 
   /**
    * The maximum number of LLM iterations the agent is allowed to perform. Defaults to 50, matching the Koog framework
    * default.
    */
-  val maxIterations: Int by option("--max-iterations").int().default(DEFAULT_MAX_ITERATIONS)
+  val maxIterations: Int by
+    option(
+        "--max-iterations",
+        help =
+          "Maximum number of LLM API calls allowed per run. Increase for complex multi-step tasks. Default: $DEFAULT_MAX_ITERATIONS.",
+      )
+      .int()
+      .default(DEFAULT_MAX_ITERATIONS)
 
   /** The maximum number of retry attempts after a transient failure. Defaults to 0 (no retries). */
-  val maxRetries: Int by option("--max-retries").int().default(0)
+  val maxRetries: Int by
+    option("--max-retries", help = "Number of times to retry after a transient failure. Default: 0 (no retries).")
+      .int()
+      .default(0)
 
   /**
    * The delay in milliseconds before each retry. For exponential backoff, this is the initial delay that doubles on
    * each subsequent retry. Defaults to 0.
    */
-  val retryDelayMs: Long by option("--retry-delay-ms").long().default(0L)
+  val retryDelayMs: Long by
+    option(
+        "--retry-delay-ms",
+        help =
+          "Milliseconds to wait before each retry. With **--exponential-backoff**, this is the initial delay. Default: 0.",
+      )
+      .long()
+      .default(0L)
 
   /**
    * When `true`, the retry delay doubles on each attempt (exponential backoff). When `false` (default), a fixed delay
    * of [retryDelayMs] is used for every retry.
    */
-  val exponentialBackoff: Boolean by option("--exponential-backoff").flag(default = false)
+  val exponentialBackoff: Boolean by
+    option("--exponential-backoff", help = "Double the retry delay on each attempt instead of using a fixed delay.")
+      .flag(default = false)
 
   /** The directory in which log files are written, or `null` when logging to a file is disabled. */
-  val logDir: File? by option("--log-dir").convert { File(it) }
+  val logDir: File? by
+    option("--log-dir", help = "Directory to write log files. Each run appends to a YYYY-MM-DD.log file.").convert {
+      File(it)
+    }
 
   /** The minimum log level that is emitted. Events below this level are silently dropped. */
   val logLevel: LogLevel by
-    option("--log-level")
+    option("--log-level", help = "Minimum severity level to log: TRACE, DEBUG, INFO, WARN, ERROR. Default: WARN.")
       .convert { value ->
         LogLevel.entries.find { it.name.equals(value, ignoreCase = true) }
           ?: fail("Invalid log level '$value'. Valid values: ${LogLevel.entries.map { it.name }}")
@@ -80,7 +103,7 @@ internal open class PromptedCommand(
    * `json`, `pretty`.
    */
   val logFormat: LogEventFormatter by
-    option("--log-format")
+    option("--log-format", help = "Log line format: compact (default), default, json, pretty.")
       .convert { value ->
         when (value.lowercase()) {
           "compact" -> compactLogFormat
@@ -96,7 +119,13 @@ internal open class PromptedCommand(
    * When `true`, tool call arguments and results are logged in full without redaction. When `false` (default), fields
    * that typically hold large amounts of text are replaced with a char-count placeholder.
    */
-  val logFullToolCalls: Boolean by option("--log-full-tool-calls").flag(default = false)
+  val logFullToolCalls: Boolean by
+    option(
+        "--log-full-tool-calls",
+        help =
+          "Log tool call arguments and results in full. By default, large text fields are replaced with a character count.",
+      )
+      .flag(default = false)
 
   /** Installs the logger configuration so subcommands can use it. */
   override suspend fun run() {

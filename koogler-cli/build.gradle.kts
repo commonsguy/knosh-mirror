@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
   implementation(libs.clikt)
+  implementation(libs.cliktMarkdown)
   implementation(libs.kmpLoggerCoroutines)
   implementation(project(":lib:koogler-api"))
   runtimeOnly(libs.slf4jNop)
@@ -24,9 +25,9 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
 }
 
 koverGate {
-  minLineCoverage.set(72)
-  minBranchCoverage.set(50)
-  minInstructionCoverage.set(64)
-  minMethodCoverage.set(50)
-  minClassCoverage.set(50)
+  minBranchCoverage.set(80)
+  minClassCoverage.set(83)
+  minInstructionCoverage.set(81)
+  minLineCoverage.set(92)
+  minMethodCoverage.set(85)
 }

@@ -8,7 +8,9 @@ import com.commonsware.koogler.api.RetryPolicy
 import com.commonsware.koogler.api.initKooglerConfig
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
+import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
+import com.github.ajalt.clikt.core.installMordantMarkdown
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
@@ -32,6 +34,13 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
     versionOption(KooglerCommand::class.java.getPackage()?.implementationVersion ?: "dev")
   }
 
+  /** Help text describing this command for agents and users. */
+  override fun help(context: Context): String =
+    "Run prompts against AI agents configured in the Koogler agents directory. " +
+      "Use **agent** to execute a prompt, **list-agents** to see available agents, " +
+      "and **init** to create a configuration file. Use **--help** for any command to " +
+      "get help in using that command, such as **koogler agent --help**."
+
   /** No-op; logging is configured by each subcommand via [PromptedCommand.run]. */
   override suspend fun run() = Unit
 
@@ -45,8 +54,17 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
         KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
       },
   ) : PromptedCommand(sinkFactory = sinkFactory) {
+    /** Help text describing this command for agents and users. */
+    override fun help(context: Context): String =
+      "Execute a prompt using a named agent and print the response to stdout. " +
+        "Identify the agent with **--id**. " +
+        "The prompt is read from **--prompt** (a file path or `-` for stdin) or piped to stdin."
+
     /** The prompt text, read from the `--prompt` option or stdin. */
-    val prompt by option().inputStream().defaultStdin()
+    val prompt by
+      option(help = "Path to a file to read as the prompt, or `-` to read from stdin. Defaults to stdin.")
+        .inputStream()
+        .defaultStdin()
 
     /** Executes the command. */
     override suspend fun run() {
@@ -101,6 +119,12 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
       }
     }
   ) : SuspendingCliktCommand(name = "list-agents") {
+    /** Help text describing this command for agents and users. */
+    override fun help(context: Context): String =
+      "List all agents defined in the agents directory. " +
+        "Output includes each agent's name, model, and description. " +
+        "Use the name shown here as the **--id** value for the **agent** subcommand."
+
     /** Executes the command. */
     override suspend fun run() {
       val listing = executor()
@@ -120,8 +144,19 @@ class KooglerCommand : SuspendingCliktCommand(name = "koogler") {
    */
   class Init(private val executor: (Boolean) -> InitResult = { global -> initKooglerConfig(global) }) :
     SuspendingCliktCommand() {
+    /** Help text describing this command for agents and users. */
+    override fun help(context: Context): String =
+      "Write a default Koogler configuration file. " +
+        "Use **--global** to write to `~/.config/koogler/koogler.json` for user-wide settings, " +
+        "or omit it to write `.koogler.json` in the current directory."
+
     /** When `true`, writes to the global config location; otherwise writes to the local location. */
-    val global by option("--global").flag(default = false)
+    val global by
+      option(
+          "--global",
+          help = "Write to `~/.config/koogler/koogler.json` instead of `.koogler.json` in the current directory.",
+        )
+        .flag(default = false)
 
     /** Executes the command. */
     override suspend fun run() {
@@ -160,5 +195,7 @@ private fun formatListing(listing: AgentListing): String = buildString {
  */
 @Suppress("RedundantSuspendModifier") // needed until we move to Detekt 2.0.0 or higher
 suspend fun main(args: Array<String>) {
-  KooglerCommand().subcommands(KooglerCommand.Agent(), KooglerCommand.ListAgents(), KooglerCommand.Init()).main(args)
+  val command = KooglerCommand()
+  command.installMordantMarkdown()
+  command.subcommands(KooglerCommand.Agent(), KooglerCommand.ListAgents(), KooglerCommand.Init()).main(args)
 }
