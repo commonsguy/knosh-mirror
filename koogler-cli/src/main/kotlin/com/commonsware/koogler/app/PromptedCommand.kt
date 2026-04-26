@@ -41,7 +41,7 @@ internal open class PromptedCommand(
 ) : SuspendingCliktCommand(name) {
   /** The ID of the agent to use. */
   val id: String by
-    option(help = "The name of the agent to use, matching an agent ID in the agents directory.").required()
+    option("--agentId", help = "The name of the agent to use, matching an agent ID in the agents directory.").required()
 
   /**
    * The maximum number of LLM iterations the agent is allowed to perform. Defaults to 50, matching the Koog framework
