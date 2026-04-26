@@ -196,6 +196,10 @@ private fun formatListing(listing: AgentListing): String = buildString {
 @Suppress("RedundantSuspendModifier") // needed until we move to Detekt 2.0.0 or higher
 suspend fun main(args: Array<String>) {
   val command = KooglerCommand()
-  command.installMordantMarkdown()
+
+  if (System.console() != null) {
+    command.installMordantMarkdown()
+  }
+
   command.subcommands(KooglerCommand.Agent(), KooglerCommand.ListAgents(), KooglerCommand.Init()).main(args)
 }
