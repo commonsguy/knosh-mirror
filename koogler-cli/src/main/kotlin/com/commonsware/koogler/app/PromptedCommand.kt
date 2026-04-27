@@ -23,7 +23,7 @@ private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoj
 /**
  * Base class for Koogler subcommands that target a specific agent, support execution tuning, and configure logging.
  *
- * Provides shared options for agent targeting (`--id`), execution tuning (`--max-iterations`, `--max-retries`,
+ * Provides shared options for agent targeting (`--agentId`), execution tuning (`--max-iterations`, `--max-retries`,
  * `--retry-delay-ms`, `--exponential-backoff`), and logging (`--log-dir`, `--log-level`, `--log-format`,
  * `--log-full-tool-calls`). [run] installs the logger using the resolved options; subclasses must call `super.run()`
  * before using any logger.
@@ -40,7 +40,7 @@ internal open class PromptedCommand(
   },
 ) : SuspendingCliktCommand(name) {
   /** The ID of the agent to use. */
-  val id: String by
+  val agentId: String by
     option("--agentId", help = "The name of the agent to use, matching an agent ID in the agents directory.").required()
 
   /**
