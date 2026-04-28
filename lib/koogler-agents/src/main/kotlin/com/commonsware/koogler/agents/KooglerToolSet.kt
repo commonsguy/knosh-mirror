@@ -57,16 +57,24 @@ internal class KooglerToolSet(dispatcher: CoroutineDispatcher) : Closeable {
    * @param agentConfig the agent configuration for the current prompt
    * @param logFullToolCalls when `true`, tool args and results are logged without redaction; when `false`, long content
    *   fields are redacted
+   * @param allowedToolIds when `null`, all tools are included; when empty, no tools are included; when non-empty, only
+   *   tools whose names appear in the list are included
    * @return a [ToolRegistry] ready for use in an [ai.koog.agents.core.agent.AIAgent]
    */
-  internal fun build(agentConfig: AgentConfig, logFullToolCalls: Boolean = false): ToolRegistry = ToolRegistry {
+  internal fun build(
+    agentConfig: AgentConfig,
+    logFullToolCalls: Boolean = false,
+    allowedToolIds: List<String>? = null,
+  ): ToolRegistry = ToolRegistry {
     // Safe: AgentToolDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
     // execute(), which was typed at construction time. The erasure is invisible at runtime.
     @Suppress("UNCHECKED_CAST")
     fun wrap(tool: Tool<*, *>): AgentToolDecorator<*, *> =
       AgentToolDecorator(tool as Tool<Any, Any>, agentConfig, logFullToolCalls)
 
-    for (tool in tools) {
+    val effectiveTools = if (allowedToolIds == null) tools else tools.filter { it.name in allowedToolIds }
+
+    for (tool in effectiveTools) {
       tool(wrap(tool))
     }
   }

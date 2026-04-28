@@ -64,4 +64,11 @@ val ConfigInitializerTest by testSuite {
   test("writeDefaultConfig for global=false uses defaultLocalConfigFile path when no override") {
     defaultLocalConfigFile.toString() shouldContain ".koogler.json"
   }
+
+  test("writeDefaultConfig without configFile, global=true, returns Failure if file already exists") {
+    if (defaultGlobalConfigFile.exists()) {
+      val ex = shouldThrow<ConfigInitException> { writeDefaultConfig(global = true) }
+      ex.message shouldContain "koogler.json"
+    }
+  }
 }

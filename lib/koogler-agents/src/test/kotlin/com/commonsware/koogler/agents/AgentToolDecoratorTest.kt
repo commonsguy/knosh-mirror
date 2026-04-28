@@ -17,6 +17,9 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.serialization.Serializable
 
+// Custom exception to avoid detekt's TooGenericExceptionThrown violation
+private class DiskFullException(message: String) : Exception(message)
+
 // StubTool extends SimpleTool (which is Tool<Args, String>) so it can be
 // passed to AgentToolDecorator<Args, String> without an explicit type argument.
 private open class StubTool :
@@ -313,7 +316,7 @@ val AgentToolDecoratorTest by testSuite {
   }
 
   test("execute wraps non-ToolException as KooglerToolException") {
-    val cause = RuntimeException("disk exploded")
+    val cause = DiskFullException("disk exploded")
     val stub =
       object : StubTool() {
         override suspend fun execute(args: Args): String = throw cause
@@ -333,5 +336,15 @@ val AgentToolDecoratorTest by testSuite {
     val tool = AgentToolDecorator(stub, minimalConfig())
 
     shouldThrow<ToolException.ValidationFailure> { tool.execute(StubTool.Args("hello")) }
+  }
+
+  test("execute wraps non-ToolException from wrapped tool as KooglerToolException") {
+    val throwingStub =
+      object : StubTool() {
+        override suspend fun execute(args: Args): String = throw DiskFullException("disk full")
+      }
+    val tool = AgentToolDecorator(throwingStub, minimalConfig())
+
+    shouldThrow<KooglerToolException> { tool.execute(StubTool.Args("x")) }.message shouldContain "disk full"
   }
 }

@@ -1,6 +1,8 @@
 package com.commonsware.koogler.agents
 
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 
@@ -46,5 +48,38 @@ val KooglerToolSetTest by testSuite {
     val textEdit = registry.tools.find { it.name == "text-edit" } as AgentToolDecorator<*, *>
 
     textEdit.agentConfig shouldBe config
+  }
+
+  test("build() with null allowedToolIds includes all tools") {
+    val registry = toolSet.build(minimalConfig(), allowedToolIds = null)
+
+    registry.tools shouldHaveSize toolSet.knownToolNames.size
+  }
+
+  test("build() with empty allowedToolIds returns empty registry") {
+    val registry = toolSet.build(minimalConfig(), allowedToolIds = emptyList())
+
+    registry.tools.shouldBeEmpty()
+  }
+
+  test("build() with single allowed tool ID returns registry with only that tool") {
+    val registry = toolSet.build(minimalConfig(), allowedToolIds = listOf("text-read"))
+
+    registry.tools shouldHaveSize 1
+    registry.tools.single().name shouldBe "text-read"
+  }
+
+  test("build() with multiple allowed tool IDs returns only matching tools") {
+    val registry = toolSet.build(minimalConfig(), allowedToolIds = listOf("text-read", "glob"))
+
+    registry.tools shouldHaveSize 2
+    registry.tools.map { it.name }.toSet() shouldBe setOf("text-read", "glob")
+  }
+
+  test("build() with unknown tool ID in allowedToolIds silently omits it") {
+    val registry = toolSet.build(minimalConfig(), allowedToolIds = listOf("text-read", "nonexistent-tool"))
+
+    registry.tools shouldHaveSize 1
+    registry.tools.single().name shouldBe "text-read"
   }
 }

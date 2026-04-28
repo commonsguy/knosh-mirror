@@ -18,9 +18,11 @@ dependencies {
 kotlin { explicitApi = ExplicitApiMode.Strict }
 
 koverGate {
-  minLineCoverage.set(100)
-  minBranchCoverage.set(50)
-  minInstructionCoverage.set(98)
-  minMethodCoverage.set(100)
+  minBranchCoverage.set(100)
   minClassCoverage.set(100)
+  minInstructionCoverage.set(100)
+  minLineCoverage.set(100)
+  minMethodCoverage.set(100)
 }
+
+tasks.named("check") { finalizedBy(tasks.named("koverGateReport")) }

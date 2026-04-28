@@ -39,8 +39,8 @@ public class KooglerApi(
    *
    * @param prompt the prompt text to send to the agent
    * @param agentId the identifier of the agent configuration to use
-   * @param config execution-tuning options (logging, iteration limit, retry policy); defaults to [AgentRunConfig]
-   *   defaults
+   * @param config execution-tuning options (logging, iteration limit, retry policy, tool allowlist); defaults to
+   *   [AgentRunConfig] defaults
    * @param buildAgent a suspending function that receives the agent ID and returns a configured [AIAgent]; defaults to
    *   delegating to [factory]
    * @return the agent's response as a string, or an error message if the agent configuration is invalid or an
@@ -51,7 +51,12 @@ public class KooglerApi(
     agentId: String,
     config: AgentRunConfig = AgentRunConfig(),
     buildAgent: suspend (String) -> AIAgent<String, String> = {
-      factory.buildAgent(it, logFullToolCalls = config.logFullToolCalls, maxIterations = config.maxIterations)
+      factory.buildAgent(
+        it,
+        logFullToolCalls = config.logFullToolCalls,
+        maxIterations = config.maxIterations,
+        allowedToolIds = config.allowedToolIds,
+      )
     },
   ): String {
     var attempt = 0

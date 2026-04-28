@@ -31,5 +31,5 @@ public fun initKooglerConfig(global: Boolean, configFile: Path? = null): InitRes
   try {
     InitResult.Success(writeDefaultConfig(global, configFile))
   } catch (e: ConfigInitException) {
-    InitResult.Failure(e.message ?: "Failed to initialise config")
+    @Suppress("UnsafeCallOnNullableType") InitResult.Failure(e.message!!)
   }

@@ -6,6 +6,21 @@ import io.kotest.matchers.shouldBe
 val PathPermissionsTest by testSuite {
   val home = System.getProperty("user.home")
 
+  // expandHome
+
+  test("expandHome converts tilde to home directory") { expandHome("~") shouldBe home }
+
+  test("expandHome converts tilde-slash to home directory") { expandHome("~/foo/bar") shouldBe "$home/foo/bar" }
+
+  test("expandHome converts \$HOME to home directory") { expandHome("\$HOME") shouldBe home }
+
+  test("expandHome converts \$HOME-slash to home directory") { expandHome("\$HOME/foo/bar") shouldBe "$home/foo/bar" }
+
+  test("expandHome leaves other paths unchanged") {
+    expandHome("/absolute/path") shouldBe "/absolute/path"
+    expandHome("relative/path") shouldBe "relative/path"
+  }
+
   // Relative paths
 
   test("relative path is always allowed regardless of rules") {

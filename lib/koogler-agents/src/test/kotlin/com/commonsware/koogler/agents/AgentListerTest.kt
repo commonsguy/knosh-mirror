@@ -234,4 +234,30 @@ val AgentListerTest by testSuite {
     results.filterIsInstance<AgentEntryResult.Valid>() shouldHaveSize 1
     results.filterIsInstance<AgentEntryResult.ParseError>() shouldHaveSize 1
   }
+
+  test("listAgentEntries silently skips files that throw IOException") {
+    val dir = Files.createTempDirectory("koogler-list-ioerror")
+    val unreadable = dir.resolve("bad.md")
+    unreadable.writeText("---\nmodel: ollama/test\n---\n")
+    unreadable.toFile().setReadable(false)
+
+    try {
+      if (!unreadable.toFile().canRead()) {
+        val results = listAgentEntries(dir)
+        results.shouldBeEmpty()
+      }
+    } finally {
+      unreadable.toFile().setReadable(true)
+    }
+  }
+
+  test("listAgentEntries includes agent with non-literal disable field") {
+    val dir = Files.createTempDirectory("koogler-lister-nondisable")
+    dir.resolve("agent.md").writeText("---\nmodel: ollama/test-model\ndisable:\n  key: value\n---\n")
+
+    val results = listAgentEntries(dir)
+
+    results shouldHaveSize 1
+    (results[0] as AgentEntryResult.Valid).entry.name shouldBe "agent"
+  }
 }

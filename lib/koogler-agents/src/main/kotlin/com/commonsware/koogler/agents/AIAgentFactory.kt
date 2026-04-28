@@ -89,18 +89,23 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
    *   `null`
    * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
    * @param maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
+   * @param allowedToolIds when `null`, all tools are available; when empty, no tools are available; when non-empty,
+   *   only the listed tool IDs are offered to the agent; defaults to `null`
    * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
    *   required API key
    * @throws KooglerConfigException if the global config file exists but cannot be read or parsed
    */
+  @Suppress("detekt:LongParameterList") // test-injection params (testPromptExecutor, testAgentsDir,
+  // envLookup) cannot be grouped with functional params without a circular dependency
   public suspend fun buildAgent(
     agentId: String,
     testPromptExecutor: PromptExecutor? = null,
     testAgentsDir: Path? = null,
     logFullToolCalls: Boolean = false,
     maxIterations: Int = 50,
+    allowedToolIds: List<String>? = null,
     envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> {
     val kooglerConfig = kooglerConfigDeferred.await()
@@ -129,6 +134,9 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
                 LLMProvider.Anthropic -> "ANTHROPIC_API_KEY" to "anthropic"
                 LLMProvider.MistralAI -> "MISTRAL_API_KEY" to "mistral"
                 LLMProvider.OpenAI -> "OPENAI_API_KEY" to "openai"
+                // Unreachable: all keyless providers (Ollama) are always added to entries above.
+                // Any new provider added to the `providers` map must be handled in one of the
+                // named when() branches above; do not add it here.
                 else -> error("Unreachable: provider $llmProvider is keyless but not in entries")
               }
             requireApiKey(null, envVarName, providerName, envLookup)
@@ -146,7 +154,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
           capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
           contextLength = agentConfig.contextLength,
         ),
-      toolRegistry = toolSet.build(agentConfig, logFullToolCalls),
+      toolRegistry = toolSet.build(agentConfig, logFullToolCalls, allowedToolIds),
       temperature = agentConfig.temperature,
       maxIterations = maxIterations,
       systemPrompt =

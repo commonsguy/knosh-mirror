@@ -571,4 +571,152 @@ val AgentConfigLoaderTest by testSuite {
 
     config.description shouldBe "Does something useful"
   }
+
+  test("agent with temperature in frontmatter parses temperature correctly") {
+    writeAgent(
+      "temp-agent",
+      """
+      ---
+      model: ollama/test-model
+      temperature: 0.7
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("temp-agent", allToolNames, agentsDir)
+
+    config.temperature shouldBe 0.7
+  }
+
+  test("agent with steps in frontmatter parses steps correctly") {
+    writeAgent(
+      "steps-agent",
+      """
+      ---
+      model: ollama/test-model
+      steps: 10
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("steps-agent", allToolNames, agentsDir)
+
+    config.steps shouldBe 10
+  }
+
+  test("agent with contextLength in frontmatter parses contextLength correctly") {
+    writeAgent(
+      "ctx-agent",
+      """
+      ---
+      model: ollama/test-model
+      contextLength: 65536
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("ctx-agent", allToolNames, agentsDir)
+
+    config.contextLength shouldBe 65536L
+  }
+
+  test("agent with non-literal disable field treats disable as false") {
+    writeAgent(
+      "nondisable-agent",
+      """
+      ---
+      model: ollama/test-model
+      disable:
+        key: value
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("nondisable-agent", allToolNames, agentsDir)
+
+    config.disable shouldBe false
+  }
+
+  test("agent with model as YAML map throws AgentConfigException mentioning model") {
+    writeAgent(
+      "mapmodel-agent",
+      """
+      ---
+      model:
+        provider: ollama
+        name: test
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("mapmodel-agent", allToolNames, agentsDir) }
+
+    ex.message shouldContain "model"
+  }
+
+  test("agent with YAML list as tool permission value silently skips that entry") {
+    writeAgent(
+      "listperm-agent",
+      """
+      ---
+      model: ollama/test-model
+      permission:
+        text-read:
+          - allow
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("listperm-agent", allToolNames, agentsDir)
+
+    config.permissions shouldNotContainKey "text-read"
+  }
+
+  test("agent with invalid temperature value parses it as null") {
+    writeAgent(
+      "invalid-temp",
+      """
+      ---
+      model: ollama/test-model
+      temperature: not-a-number
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("invalid-temp", allToolNames, agentsDir)
+
+    config.temperature.shouldBeNull()
+  }
+
+  test("agent with invalid steps value parses it as null") {
+    writeAgent(
+      "invalid-steps",
+      """
+      ---
+      model: ollama/test-model
+      steps: not-a-number
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("invalid-steps", allToolNames, agentsDir)
+
+    config.steps.shouldBeNull()
+  }
 }

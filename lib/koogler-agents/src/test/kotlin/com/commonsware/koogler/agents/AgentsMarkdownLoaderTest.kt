@@ -144,4 +144,21 @@ val AgentsMarkdownLoaderTest by testSuite {
 
     result shouldBe ""
   }
+
+  test("file with frontmatter but blank body is excluded from results") {
+    val (configDir, workingDir) = createDirs()
+    writeGlobal(
+      configDir,
+      """
+      ---
+      key: value
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val result = loadAgentsMarkdown(configDir, workingDir)
+
+    result shouldBe emptyList()
+  }
 }

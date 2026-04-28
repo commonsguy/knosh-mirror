@@ -250,6 +250,36 @@ val KooglerApiTest by testSuite {
     config.logFullToolCalls shouldBe false
     config.maxIterations shouldBe 50
     config.retryPolicy shouldBe RetryPolicy()
+    config.allowedToolIds shouldBe null
+  }
+
+  test("AgentRunConfig allowedToolIds defaults to null") { AgentRunConfig().allowedToolIds shouldBe null }
+
+  test("runPrompt() passes null allowedToolIds to buildAgent") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+
+    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(allowedToolIds = null)) { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = executor, testAgentsDir = agentsDir, allowedToolIds = null)
+    }
+
+    executor.capturedTools.first() shouldHaveSize 12
+  }
+
+  test("runPrompt() passes non-null allowedToolIds to buildAgent") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+
+    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(allowedToolIds = listOf("text-read"))) { agentId ->
+      factory.buildAgent(
+        agentId,
+        testPromptExecutor = executor,
+        testAgentsDir = agentsDir,
+        allowedToolIds = listOf("text-read"),
+      )
+    }
+
+    executor.capturedTools.first().map { it.name } shouldBe listOf("text-read")
   }
 
   // ── listAgents ─────────────────────────────────────────────────────────────

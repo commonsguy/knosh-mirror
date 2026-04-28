@@ -21,10 +21,14 @@ dependencies {
 
 kotlin { explicitApi = ExplicitApiMode.Strict }
 
+kover { currentProject { sources { excludedSourceSets.add("testFixtures") } } }
+
 koverGate {
-  minBranchCoverage.set(77)
+  minBranchCoverage.set(85)
   minClassCoverage.set(100)
-  minInstructionCoverage.set(90)
-  minLineCoverage.set(95)
-  minMethodCoverage.set(94)
+  minInstructionCoverage.set(96)
+  minLineCoverage.set(98)
+  minMethodCoverage.set(100)
 }
+
+tasks.named("check") { finalizedBy(tasks.named("koverGateReport")) }

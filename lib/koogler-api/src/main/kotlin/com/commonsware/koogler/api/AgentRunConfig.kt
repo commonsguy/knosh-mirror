@@ -9,10 +9,14 @@ import dev.drewhamilton.poko.Poko
  * @property maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
  * @property retryPolicy the retry policy to apply when a transient (non-Koogler) exception escapes the agent; defaults
  *   to no retries
+ * @property allowedToolIds when `null` (the default), all tools permitted by the agent's configuration are available;
+ *   when an empty list, no tools are made available regardless of agent configuration; when non-empty, only the listed
+ *   tool IDs are offered to the agent — as an additional gate on top of the agent's own permission rules
  */
 @Poko
 public class AgentRunConfig(
   public val logFullToolCalls: Boolean = false,
   public val maxIterations: Int = 50,
   public val retryPolicy: RetryPolicy = RetryPolicy(),
+  public val allowedToolIds: List<String>? = null,
 )

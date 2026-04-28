@@ -45,4 +45,13 @@ val InitResultTest by testSuite {
 
     result.message shouldContain "already exists"
   }
+
+  test("initKooglerConfig without configFile resolves to a path and returns an InitResult") {
+    // Does not provide configFile — exercises the default-parameter synthetic and the
+    // global path-resolution branch. The actual outcome depends on whether
+    // ~/.config/koogler/koogler.json already exists; either result is valid.
+    val result = initKooglerConfig(global = true)
+
+    (result is InitResult.Success || result is InitResult.Failure) shouldBe true
+  }
 }

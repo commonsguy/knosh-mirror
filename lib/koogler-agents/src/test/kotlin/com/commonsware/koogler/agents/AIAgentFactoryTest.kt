@@ -88,6 +88,12 @@ val AIAgentFactoryTest by testSuite {
     result shouldBe "sk-config"
   }
 
+  test("optionalApiKey returns null via default System::getenv when env var is absent") {
+    val result = optionalApiKey(null, "KOOGLER_TEST_OPTIONALKEY_NONEXISTENT_XYZ")
+
+    result.shouldBeNull()
+  }
+
   // ── system prompt ─────────────────────────────────────────────────────────
 
   test("system prompt appears in agent messages") {
@@ -208,6 +214,57 @@ val AIAgentFactoryTest by testSuite {
     agent.agentConfig.maxAgentIterations shouldBe 7
   }
 
+  // ── real executor construction (no testPromptExecutor) ────────────────────
+
+  test("buildAgent() without testPromptExecutor constructs agent with ollama executor") {
+    val dir = Files.createTempDirectory("koogler-factory-real-exec")
+    dir.resolve("ollama-agent.md").writeText("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
+
+    val agent = factory.buildAgent("ollama-agent", testAgentsDir = dir, envLookup = { null })
+
+    agent.agentConfig.maxAgentIterations shouldBe 50
+  }
+
+  test("buildAgent() with fake Anthropic key adds anthropic client to executor") {
+    val dir = Files.createTempDirectory("koogler-factory-anthropic")
+    dir.resolve("anthropic-agent.md").writeText("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
+
+    val agent =
+      factory.buildAgent(
+        "anthropic-agent",
+        testAgentsDir = dir,
+        envLookup = { varName -> if (varName == "ANTHROPIC_API_KEY") "sk-fake" else null },
+      )
+
+    agent.agentConfig.maxAgentIterations shouldBe 50
+  }
+
+  test("buildAgent() throws AgentConfigException when anthropic agent has no API key") {
+    val dir = Files.createTempDirectory("koogler-factory-anthropic-nokey")
+    dir.resolve("anthropic-agent.md").writeText("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
+
+    shouldThrow<AgentConfigException> {
+        factory.buildAgent("anthropic-agent", testAgentsDir = dir, envLookup = { null })
+      }
+      .message shouldContain "ANTHROPIC_API_KEY"
+  }
+
+  test("buildAgent() throws AgentConfigException when openai agent has no API key") {
+    val dir = Files.createTempDirectory("koogler-factory-openai-nokey")
+    dir.resolve("openai-agent.md").writeText("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.")
+
+    shouldThrow<AgentConfigException> { factory.buildAgent("openai-agent", testAgentsDir = dir, envLookup = { null }) }
+      .message shouldContain "OPENAI_API_KEY"
+  }
+
+  test("buildAgent() throws AgentConfigException when mistral agent has no API key") {
+    val dir = Files.createTempDirectory("koogler-factory-mistral-nokey")
+    dir.resolve("mistral-agent.md").writeText("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
+
+    shouldThrow<AgentConfigException> { factory.buildAgent("mistral-agent", testAgentsDir = dir, envLookup = { null }) }
+      .message shouldContain "MISTRAL_API_KEY"
+  }
+
   // ── listAgents ─────────────────────────────────────────────────────────────
 
   test("listAgents returns configured agentsDir string") {
@@ -288,5 +345,61 @@ val AIAgentFactoryTest by testSuite {
     errors[0].message shouldContain "YAML"
 
     scope.cancel()
+  }
+
+  test("listAgents() without testAgentsDir uses factory default agentsDir") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+
+    val (dirStr, _) = factory.listAgents()
+
+    dirStr.isNotEmpty() shouldBe true
+
+    scope.cancel()
+  }
+
+  // ── allowedToolIds ────────────────────────────────────────────────────────
+
+  test("buildAgent() with null allowedToolIds passes all tools to executor") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+
+    val agent =
+      factory.buildAgent("echo-agent", testPromptExecutor = executor, testAgentsDir = agentsDir, allowedToolIds = null)
+    agent.run("hello")
+
+    executor.capturedTools.first() shouldHaveSize 12
+  }
+
+  test("buildAgent() with empty allowedToolIds passes no tools to executor") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+
+    val agent =
+      factory.buildAgent(
+        "echo-agent",
+        testPromptExecutor = executor,
+        testAgentsDir = agentsDir,
+        allowedToolIds = emptyList(),
+      )
+    agent.run("hello")
+
+    executor.capturedTools.first().shouldBeEmpty()
+  }
+
+  test("buildAgent() with allowedToolIds passes only those tools to executor") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+
+    val agent =
+      factory.buildAgent(
+        "echo-agent",
+        testPromptExecutor = executor,
+        testAgentsDir = agentsDir,
+        allowedToolIds = listOf("text-read", "glob"),
+      )
+    agent.run("hello")
+
+    executor.capturedTools.first().map { it.name }.toSet() shouldBe setOf("text-read", "glob")
   }
 }
