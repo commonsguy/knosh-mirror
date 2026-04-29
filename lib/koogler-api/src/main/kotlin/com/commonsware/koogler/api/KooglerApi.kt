@@ -16,6 +16,11 @@ import kotlinx.coroutines.delay
 /**
  * Main entry point for running AI agent prompts via Koog.
  *
+ * **Instantiation cost:** this class is designed to be cheap to construct. The config-loading coroutine is launched
+ * eagerly but does not block the constructor. Do not add blocking I/O, expensive computation, or long-lived allocations
+ * to the constructor; callers such as the `kdocs` subcommand create one instance per file when processing multiple
+ * files with the default executor.
+ *
  * @param scope the coroutine scope used for the config-loading task; must outlive this instance
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
  * @param factory the [AIAgentFactory] used to build agents; defaults to a new instance backed by [scope] and

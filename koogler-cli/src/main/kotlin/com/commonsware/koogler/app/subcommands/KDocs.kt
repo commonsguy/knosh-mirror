@@ -1,11 +1,17 @@
 package com.commonsware.koogler.app.subcommands
 
+import com.commonsware.koogler.api.AgentRunConfig
+import com.commonsware.koogler.api.KooglerApi
+import com.commonsware.koogler.api.RetryPolicy
+import com.commonsware.koogler.api.readOnlyToolIds
 import com.commonsware.koogler.app.FileSink
 import com.commonsware.koogler.app.NoOpSink
 import com.commonsware.koogler.app.PromptedCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.multiple
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
 import dev.shivathapaa.logger.api.LoggerFactory
 import dev.shivathapaa.logger.core.LogContext
 import dev.shivathapaa.logger.coroutines.withLogContext
@@ -15,13 +21,82 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+
+/** Sentinel returned by the agent when a file requires no KDoc changes. */
+private const val NO_CHANGES_SENTINEL = "NO_CHANGES"
+
+/**
+ * Returns the prompt text sent to the agent for a single Kotlin source file.
+ *
+ * @param filePath the canonical path of the file to process
+ */
+private fun kdocsPrompt(filePath: String): String =
+  """
+  Process the Kotlin source file at: $filePath
+
+  1. Use the text-read tool to read the file contents.
+  2. Review every declaration in the file. For each one:
+     - Add a KDoc comment if it is missing.
+     - Update an existing KDoc comment that is incomplete or out of date.
+     - For public functions, ensure every parameter and the return type are documented.
+  3. You may use the other available tools to examine the rest of the project to understand
+     context that will help you write accurate, useful KDoc comments.
+  4. If changes are needed, return ONLY the complete, revised Kotlin source code. Do NOT
+     include any preamble, explanation, or markdown code fences. Return the raw Kotlin
+     source code only.
+  5. If no changes are needed, respond with exactly: NO_CHANGES
+     Do not add backticks, quotes, or any other text — just the literal word NO_CHANGES.
+  """
+    .trimIndent()
+
+/**
+ * Strips a single pair of markdown code fences if the entire response is wrapped in them. Returns [response] unchanged
+ * if it does not start with ` ``` `.
+ *
+ * @param response the raw agent response string
+ */
+private fun stripCodeFences(response: String): String {
+  val trimmed = response.trim()
+  if (!trimmed.startsWith("```")) return trimmed
+  val firstNewline = trimmed.indexOf('\n')
+  val lastFence = trimmed.lastIndexOf("```")
+  return if (firstNewline in 1 until lastFence) {
+    trimmed.substring(firstNewline + 1, lastFence).trim()
+  } else {
+    trimmed
+  }
+}
+
+/** Outcome of processing a single valid source file through the agent. */
+private data class FileProcessResult(
+  /** The file that was processed. */
+  val file: File,
+  /** `true` when the agent returned revised content that was written to disk. */
+  val wasModified: Boolean,
+  /** Non-null when the file could not be processed; contains a human-readable reason. */
+  val errorMessage: String?,
+)
 
 /** The command for adding and updating KDoc comments in Kotlin source files. */
 internal class KDocs(
   sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
-  }
+  },
+  /**
+   * Runs the agent for a single file. Receives the prompt text, the agent ID, the coroutine scope, and the run config;
+   * returns the agent response or `null` if no response was produced.
+   *
+   * The default implementation creates a [KooglerApi] per call. [KooglerApi] is designed to be cheap to instantiate, so
+   * this is safe; see its class KDoc for the contract.
+   */
+  private val executor: suspend (String, String, CoroutineScope, AgentRunConfig) -> String? =
+    { prompt, agentId, scope, config ->
+      KooglerApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
+    },
 ) : PromptedCommand(name = "kdocs", sinkFactory = sinkFactory) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
@@ -34,6 +109,10 @@ internal class KDocs(
    * before these arguments reach this command.
    */
   val files: List<String> by argument("FILES", help = "One or more Kotlin files to process").multiple(required = true)
+
+  /** When `true`, files are processed concurrently; when `false` (the default), sequentially. */
+  val parallel: Boolean by
+    option("--parallel", help = "Process files concurrently instead of one at a time.").flag(default = false)
 
   /** Executes the command. */
   override suspend fun run() {
@@ -50,12 +129,38 @@ internal class KDocs(
         val unmodified = mutableListOf<File>()
         val couldNotProcess = mutableListOf<Pair<String, String>>()
 
+        val validFiles = mutableListOf<File>()
+
         for (path in files) {
           val file = File(path)
+
           when {
             !file.exists() -> couldNotProcess += path to "File does not exist"
             file.isDirectory -> couldNotProcess += path to "Path is a directory"
             !file.canRead() -> couldNotProcess += path to "File is not readable"
+            else -> validFiles += file
+          }
+        }
+
+        val config =
+          AgentRunConfig(
+            logFullToolCalls = logFullToolCalls,
+            maxIterations = maxIterations,
+            retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
+            allowedToolIds = readOnlyToolIds,
+          )
+
+        val results =
+          if (parallel) {
+            coroutineScope { validFiles.map { file -> async { processFile(file, config, scope) } }.awaitAll() }
+          } else {
+            validFiles.map { file -> processFile(file, config, scope) }
+          }
+
+        for ((file, wasModified, errorMessage) in results) {
+          when {
+            errorMessage != null -> couldNotProcess += file.path to errorMessage
+            wasModified -> modified += file
             else -> unmodified += file
           }
         }
@@ -71,6 +176,35 @@ internal class KDocs(
       scope.cancel()
     }
   }
+
+  /**
+   * Calls the executor for a single valid file and writes the response to disk if the agent returned revised content
+   * (i.e., did not return [NO_CHANGES_SENTINEL]).
+   *
+   * @param file the file to process; caller has already verified it exists and is readable
+   * @param config the [AgentRunConfig] to pass to the executor
+   * @param scope the [CoroutineScope] to pass to the executor
+   * @return a [FileProcessResult] describing the outcome
+   */
+  @Suppress("detekt:TooGenericExceptionCaught")
+  private suspend fun processFile(file: File, config: AgentRunConfig, scope: CoroutineScope): FileProcessResult =
+    try {
+      val response =
+        executor(kdocsPrompt(file.canonicalPath), agentId, scope, config)
+          ?: return FileProcessResult(file, false, "No response from agent")
+
+      val revised = stripCodeFences(response)
+
+      if (revised.trim() == NO_CHANGES_SENTINEL) {
+        FileProcessResult(file, false, null)
+      } else {
+        val toWrite = revised.trimEnd() + "\n"
+        file.writeText(toWrite)
+        FileProcessResult(file, true, null)
+      }
+    } catch (e: Exception) {
+      FileProcessResult(file, false, e.message ?: "Could not process file")
+    }
 }
 
 private fun formatKDocsReport(

@@ -1,12 +1,47 @@
 package com.commonsware.koogler.app.subcommands
 
+import com.commonsware.koogler.api.AgentRunConfig
+import com.commonsware.koogler.api.readOnlyToolIds
+import com.commonsware.koogler.app.NoOpSink
 import com.github.ajalt.clikt.command.test
 import de.infix.testBalloon.framework.core.testSuite
+import dev.shivathapaa.logger.formatters.LogEventFormatter
+import dev.shivathapaa.logger.sink.LogSink
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
+
+// ── test helpers ─────────────────────────────────────────────────────────────
+
+/**
+ * Creates a [KDocs] whose executor always returns [response] for every file, and whose sink is a no-op sink. The
+ * default [response] is `"NO_CHANGES"`, the sentinel meaning the file is unchanged.
+ */
+private fun fakeKDocs(
+  response: String? = "NO_CHANGES",
+  capturedPrompts: MutableList<String> = mutableListOf(),
+  capturedAgentIds: MutableList<String> = mutableListOf(),
+  capturedConfigs: MutableList<AgentRunConfig> = mutableListOf(),
+  sinkFactory: (File?, LogEventFormatter) -> LogSink = { _, _ -> NoOpSink() },
+): KDocs =
+  KDocs(
+    sinkFactory = sinkFactory,
+    executor = { prompt, agentId, _: CoroutineScope, config ->
+      capturedPrompts += prompt
+      capturedAgentIds += agentId
+      capturedConfigs += config
+      response
+    },
+  )
+
+// ── tests ─────────────────────────────────────────────────────────────────────
 
 val KDocsCommandTest by testSuite {
+  // ── help ──────────────────────────────────────────────────────────────────
+
   test("kdocs --help exits with code 0") {
     val result = KDocs().test("--help")
 
@@ -43,17 +78,27 @@ val KDocsCommandTest by testSuite {
     result.output shouldContain "--log-level"
   }
 
+  test("kdocs --help lists --parallel option") {
+    val result = KDocs().test("--help")
+
+    result.output shouldContain "--parallel"
+  }
+
+  // ── argument validation ────────────────────────────────────────────────────
+
   test("kdocs with no files exits with non-zero status") {
     val result = KDocs().test("--agentId test-agent")
 
     result.statusCode shouldBe 1
   }
 
+  // ── report structure ──────────────────────────────────────────────────────
+
   test("kdocs with a valid file exits with code 0") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// test")
 
-    val result = KDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
+    val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
@@ -62,7 +107,7 @@ val KDocsCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// test")
 
-    val result = KDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
+    val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.output shouldContain "Modified"
   }
@@ -71,7 +116,7 @@ val KDocsCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// test")
 
-    val result = KDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
+    val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.output shouldContain "Not Modified"
   }
@@ -80,31 +125,32 @@ val KDocsCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// test")
 
-    val result = KDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
+    val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.output shouldContain "Could Not Process"
   }
 
-  test("kdocs with a valid file lists it under Not Modified") {
+  test("kdocs with a valid file lists it under Not Modified when sentinel returned") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// test")
 
-    val result = KDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
+    val result = fakeKDocs(response = "NO_CHANGES").test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.output shouldContain tmp.toAbsolutePath().toString()
+    result.output shouldContain "Not Modified"
   }
 
-  test("kdocs valid file shows none in Modified section") {
+  test("kdocs valid unchanged file shows none in Modified section") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// test")
 
-    val result = KDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
+    val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.output shouldContain "none"
   }
 
   test("kdocs with non-existent file reports it under Could Not Process") {
-    val result = KDocs().test("--agentId test-agent /nonexistent/path/to/file.kt")
+    val result = fakeKDocs().test("--agentId test-agent /nonexistent/path/to/file.kt")
 
     result.statusCode shouldBe 0
     result.output shouldContain "Could Not Process"
@@ -114,7 +160,7 @@ val KDocsCommandTest by testSuite {
   test("kdocs with directory path reports it under Could Not Process") {
     val tmpDir = Files.createTempDirectory("koogler-kdocs-test")
 
-    val result = KDocs().test("--agentId test-agent ${tmpDir.toAbsolutePath()}")
+    val result = fakeKDocs().test("--agentId test-agent ${tmpDir.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
     result.output shouldContain "Could Not Process"
@@ -127,9 +173,8 @@ val KDocsCommandTest by testSuite {
     tmp.toFile().setReadable(false)
 
     try {
-      // Only assert if setReadable actually took effect (not running as root)
       if (!tmp.toFile().canRead()) {
-        val result = KDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
+        val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
         result.output shouldContain "Could Not Process"
       }
@@ -143,10 +188,114 @@ val KDocsCommandTest by testSuite {
     validFile.toFile().writeText("// test")
     val invalidPath = "/nonexistent/file.kt"
 
-    val result = KDocs().test("--agentId test-agent ${validFile.toAbsolutePath()} $invalidPath")
+    val result = fakeKDocs().test("--agentId test-agent ${validFile.toAbsolutePath()} $invalidPath")
 
     result.statusCode shouldBe 0
     result.output shouldContain validFile.toAbsolutePath().toString()
     result.output shouldContain invalidPath
+  }
+
+  // ── executor arguments ────────────────────────────────────────────────────
+
+  test("executor receives a prompt containing the file path") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val prompts = mutableListOf<String>()
+
+    fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    prompts shouldHaveSize 1
+    prompts.first() shouldContain tmp.toAbsolutePath().toString()
+  }
+
+  test("executor receives the agentId") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val ids = mutableListOf<String>()
+
+    fakeKDocs(capturedAgentIds = ids).test("--agentId my-kdocs-agent ${tmp.toAbsolutePath()}")
+
+    ids.first() shouldBe "my-kdocs-agent"
+  }
+
+  test("executor receives allowedToolIds equal to readOnlyToolIds") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val configs = mutableListOf<AgentRunConfig>()
+
+    fakeKDocs(capturedConfigs = configs).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    configs.first().allowedToolIds shouldBe readOnlyToolIds
+  }
+
+  // ── sentinel and file modification behaviour ──────────────────────────────
+
+  @Suppress("detekt:SleepInsteadOfDelay")
+  test("when executor returns NO_CHANGES sentinel the file is not written") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val lastModifiedBefore = tmp.toFile().lastModified()
+    Thread.sleep(10)
+
+    fakeKDocs(response = "NO_CHANGES").test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().lastModified() shouldBe lastModifiedBefore
+  }
+
+  test("when executor returns revised content the file is rewritten and listed under Modified") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+
+    val result = fakeKDocs(response = "// revised").test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Modified"
+    tmp.toFile().readText().trim() shouldBe "// revised"
+  }
+
+  test("when executor returns null the file is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+
+    val result = fakeKDocs(response = null).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
+    result.output shouldContain tmp.toAbsolutePath().toString()
+  }
+
+  // ── code fence stripping ───────────────────────────────────────────────────
+
+  test("response wrapped in kotlin code fences is written without the fences") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val fenced = "```kotlin\n// revised\n```"
+
+    fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().readText().trim() shouldBe "// revised"
+  }
+
+  test("response wrapped in plain code fences is written without the fences") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val fenced = "```\n// revised\n```"
+
+    fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().readText().trim() shouldBe "// revised"
+  }
+
+  // ── parallel flag ─────────────────────────────────────────────────────────
+
+  test("--parallel flag processes all files and reports them") {
+    val tmp1 = Files.createTempFile("koogler-kdocs-parallel-a", ".kt")
+    val tmp2 = Files.createTempFile("koogler-kdocs-parallel-b", ".kt")
+    tmp1.toFile().writeText("// test")
+    tmp2.toFile().writeText("// test")
+
+    val result = fakeKDocs().test("--agentId test-agent --parallel ${tmp1.toAbsolutePath()} ${tmp2.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+    result.output shouldContain tmp1.toAbsolutePath().toString()
+    result.output shouldContain tmp2.toAbsolutePath().toString()
   }
 }

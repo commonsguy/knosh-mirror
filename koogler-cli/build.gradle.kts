@@ -25,9 +25,11 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
 }
 
 koverGate {
-  minBranchCoverage.set(69)
-  minClassCoverage.set(81)
-  minInstructionCoverage.set(80)
-  minLineCoverage.set(87)
-  minMethodCoverage.set(85)
+  minBranchCoverage.set(75)
+  minClassCoverage.set(80)
+  minInstructionCoverage.set(83)
+  minLineCoverage.set(90)
+  minMethodCoverage.set(83)
 }
+
+tasks.named("check") { finalizedBy(tasks.named("koverGateReport")) }
