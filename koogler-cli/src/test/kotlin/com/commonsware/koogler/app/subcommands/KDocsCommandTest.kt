@@ -246,10 +246,10 @@ val KDocsCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// original")
 
-    val result = fakeKDocs(response = "// revised").test("--agentId test-agent ${tmp.toAbsolutePath()}")
+    val result = fakeKDocs(response = "// line 1\n// line 2").test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.output shouldContain "Modified"
-    tmp.toFile().readText().trim() shouldBe "// revised"
+    tmp.toFile().readText().trim() shouldBe "// line 1\n// line 2"
   }
 
   test("when executor returns null the file is listed under Could Not Process") {
@@ -267,21 +267,58 @@ val KDocsCommandTest by testSuite {
   test("response wrapped in kotlin code fences is written without the fences") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// original")
-    val fenced = "```kotlin\n// revised\n```"
+    val fenced = "```kotlin\n// line 1\n// line 2\n```"
 
     fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
-    tmp.toFile().readText().trim() shouldBe "// revised"
+    tmp.toFile().readText().trim() shouldBe "// line 1\n// line 2"
   }
 
   test("response wrapped in plain code fences is written without the fences") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// original")
-    val fenced = "```\n// revised\n```"
+    val fenced = "```\n// line 1\n// line 2\n```"
 
     fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
-    tmp.toFile().readText().trim() shouldBe "// revised"
+    tmp.toFile().readText().trim() shouldBe "// line 1\n// line 2"
+  }
+
+  // ── single-line response ──────────────────────────────────────────────────
+
+  test("when executor returns a single-line response the file is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+
+    val result = fakeKDocs(response = "No route to host").test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
+    result.output shouldContain "No route to host"
+  }
+
+  @Suppress("detekt:SleepInsteadOfDelay")
+  test("when executor returns a single-line response the file is not written") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val lastModifiedBefore = tmp.toFile().lastModified()
+    Thread.sleep(10)
+
+    fakeKDocs(response = "No route to host").test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().lastModified() shouldBe lastModifiedBefore
+  }
+
+  test(
+    "when executor returns a single-line response wrapped in code fences the file is listed under Could Not Process"
+  ) {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val fenced = "```\nNo route to host\n```"
+
+    val result = fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
+    result.output shouldContain "No route to host"
   }
 
   // ── parallel flag ─────────────────────────────────────────────────────────

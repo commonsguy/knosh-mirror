@@ -197,6 +197,8 @@ internal class KDocs(
 
       if (revised.trim() == NO_CHANGES_SENTINEL) {
         FileProcessResult(file, false, null)
+      } else if (revised.trim().lines().size == 1) {
+        FileProcessResult(file, false, revised.trim())
       } else {
         val toWrite = revised.trimEnd() + "\n"
         file.writeText(toWrite)
