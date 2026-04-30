@@ -13,10 +13,15 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
@@ -199,6 +204,17 @@ val AIAgentFactoryTest by testSuite {
     val closeable = AIAgentFactory(CoroutineScope(SupervisorJob()))
 
     closeable.close()
+  }
+
+  test("close() closes the ollama HTTP client") {
+    val scope = CoroutineScope(SupervisorJob())
+    val client = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
+    val factory = AIAgentFactory(scope, ollamaHttpClientFactory = { client })
+
+    factory.close()
+
+    client.coroutineContext[Job]?.isActive shouldBe false
+    scope.cancel()
   }
 
   test("buildAgent() forwards maxIterations to AIAgent config") {

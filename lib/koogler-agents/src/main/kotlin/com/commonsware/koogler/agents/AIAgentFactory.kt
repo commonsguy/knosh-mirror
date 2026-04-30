@@ -11,7 +11,11 @@ import ai.koog.prompt.executor.ollama.client.OllamaClient
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpRequestRetry
 import java.io.Closeable
+import java.net.NoRouteToHostException
 import java.nio.file.Path
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +70,18 @@ internal fun optionalApiKey(
 ): String? = configValue ?: envLookup(envVarName)
 
 /**
+ * Creates an [HttpClient] configured with [HttpRequestRetry] that retries on [NoRouteToHostException] with exponential
+ * back-off. Used as the default [AIAgentFactory.ollamaHttpClientFactory].
+ */
+private fun createDefaultOllamaHttpClient(): HttpClient =
+  HttpClient(CIO) {
+    install(HttpRequestRetry) {
+      retryOnExceptionIf(maxRetries = 5) { _, cause -> cause is NoRouteToHostException }
+      exponentialDelay(base = 2.0, baseDelayMs = 500L, maxDelayMs = 16_000L, randomizationMs = 0L)
+    }
+  }
+
+/**
  * Creates [AIAgent] instances configured with the full Koogler tool set.
  *
  * Reads `~/.config/koogler/koogler.json` eagerly at construction using [scope]. If the file does not exist, built-in
@@ -73,12 +89,20 @@ internal fun optionalApiKey(
  *
  * @param scope the coroutine scope used to launch the config-loading task; must outlive this factory
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
+ * @param ollamaHttpClientFactory factory that produces the [HttpClient] used as the base client for every
+ *   [OllamaClient] created by this factory; the produced client is closed when this factory is closed. Defaults to a
+ *   [CIO]-backed client with [HttpRequestRetry] configured for [NoRouteToHostException].
  */
-public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatcher = Dispatchers.IO) : Closeable {
+public class AIAgentFactory(
+  scope: CoroutineScope,
+  dispatcher: CoroutineDispatcher = Dispatchers.IO,
+  ollamaHttpClientFactory: () -> HttpClient = ::createDefaultOllamaHttpClient,
+) : Closeable {
   private val kooglerConfigDeferred: Deferred<KooglerConfig> = scope.async {
     loadKooglerConfig(dispatcher = dispatcher)
   }
   private val toolSet = KooglerToolSet(dispatcher)
+  private val ollamaHttpClient: HttpClient = ollamaHttpClientFactory()
 
   /**
    * Builds an [AIAgent] ready to run a single prompt.
@@ -116,7 +140,7 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
       testPromptExecutor
         ?: run {
           val entries = buildList {
-            add(LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL))
+            add(LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL, baseClient = ollamaHttpClient))
             optionalApiKey(kooglerConfig.anthropicApiKey, "ANTHROPIC_API_KEY", envLookup)?.let {
               add(LLMProvider.Anthropic to AnthropicLLMClient(it))
             }
@@ -190,5 +214,6 @@ public class AIAgentFactory(scope: CoroutineScope, dispatcher: CoroutineDispatch
 
   override fun close() {
     toolSet.close()
+    ollamaHttpClient.close()
   }
 }
