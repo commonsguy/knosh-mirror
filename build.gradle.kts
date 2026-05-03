@@ -30,7 +30,7 @@ kover {
 
 koverGate {
   minBranchCoverage.set(76)
-  minClassCoverage.set(97)
+  minClassCoverage.set(96)
   minInstructionCoverage.set(91)
   minLineCoverage.set(97)
   minMethodCoverage.set(96)

@@ -251,6 +251,20 @@ val PromptCommandTest by testSuite {
     result.statusCode shouldBe 0
   }
 
+  test("--log-level with invalid value exits with non-zero status") {
+    val result = Prompt().test("--agentId test-agent --log-level INVALID")
+
+    result.statusCode shouldBe 1
+    result.output shouldContain "Invalid log level"
+  }
+
+  test("--log-format with invalid value exits with non-zero status") {
+    val result = Prompt().test("--agentId test-agent --log-format bad-format")
+
+    result.statusCode shouldBe 1
+    result.output shouldContain "Invalid log format"
+  }
+
   test("agent with null response does not crash") {
     val sink = TestSink()
     val tmp = Files.createTempFile("koogler-test", ".txt")

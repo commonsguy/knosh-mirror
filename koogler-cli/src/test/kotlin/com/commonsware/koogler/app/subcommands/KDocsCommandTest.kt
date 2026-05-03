@@ -5,8 +5,10 @@ import com.commonsware.koogler.api.readOnlyToolIds
 import com.commonsware.koogler.app.NoOpSink
 import com.github.ajalt.clikt.command.test
 import de.infix.testBalloon.framework.core.testSuite
+import dev.shivathapaa.logger.api.LogLevel
 import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.sink.LogSink
+import dev.shivathapaa.logger.sink.TestSink
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -15,6 +17,8 @@ import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 
 // ── test helpers ─────────────────────────────────────────────────────────────
+
+private class NetworkException(message: String) : Exception(message)
 
 /**
  * Creates a [KDocs] whose executor always returns [response] for every file, and whose sink is a no-op sink. The
@@ -195,6 +199,26 @@ val KDocsCommandTest by testSuite {
     result.output shouldContain invalidPath
   }
 
+  test("kdocs with --log-dir uses the default sink factory") {
+    val tmpDir = Files.createTempDirectory("koogler-kdocs-logdir")
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+
+    val result =
+      KDocs(executor = { _, _, _, _ -> "NO_CHANGES" })
+        .test("--agentId test-agent --log-dir ${tmpDir.toAbsolutePath()} ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("kdocs with multiple non-existent files lists all of them under Could Not Process") {
+    val result = fakeKDocs().test("--agentId test-agent /no/such/file1.kt /no/such/file2.kt")
+
+    result.statusCode shouldBe 0
+    result.output shouldContain "/no/such/file1.kt"
+    result.output shouldContain "/no/such/file2.kt"
+  }
+
   // ── executor arguments ────────────────────────────────────────────────────
 
   test("executor receives a prompt containing the file path") {
@@ -226,6 +250,20 @@ val KDocsCommandTest by testSuite {
     fakeKDocs(capturedConfigs = configs).test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     configs.first().allowedToolIds shouldBe readOnlyToolIds
+  }
+
+  test("kdocs with --log-level INFO emits an info log entry") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+
+    KDocs(
+        sinkFactory = { _, _ -> sink },
+        executor = { _, _, _, _ -> "NO_CHANGES" },
+      )
+      .test("--agentId test-agent --log-level INFO ${tmp.toAbsolutePath()}")
+
+    sink.hasLevel(LogLevel.INFO) shouldBe true
   }
 
   // ── sentinel and file modification behaviour ──────────────────────────────
@@ -260,6 +298,22 @@ val KDocsCommandTest by testSuite {
 
     result.output shouldContain "Could Not Process"
     result.output shouldContain tmp.toAbsolutePath().toString()
+  }
+
+  test("when executor throws an exception the file is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+
+    val result =
+      KDocs(
+          sinkFactory = { _, _ -> NoOpSink() },
+          executor = { _, _, _, _ -> throw NetworkException("network error") },
+        )
+        .test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+    result.output shouldContain "Could Not Process"
+    result.output shouldContain "network error"
   }
 
   // ── code fence stripping ───────────────────────────────────────────────────
@@ -319,6 +373,15 @@ val KDocsCommandTest by testSuite {
 
     result.output shouldContain "Could Not Process"
     result.output shouldContain "No route to host"
+  }
+
+  test("when executor returns a bare opening fence the file is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+
+    val result = fakeKDocs(response = "```").test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
   }
 
   // ── parallel flag ─────────────────────────────────────────────────────────
