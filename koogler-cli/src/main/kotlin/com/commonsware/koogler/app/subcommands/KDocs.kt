@@ -19,12 +19,14 @@ import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.sink.LogSink
 import java.io.File
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 
 /** Sentinel returned by the agent when a file requires no KDoc changes. */
 private const val NO_CHANGES_SENTINEL = "NO_CHANGES"
@@ -36,26 +38,45 @@ private const val KDOCS_DEFAULT_TEMPERATURE = 0.2
  * Returns the prompt text sent to the agent for a single Kotlin source file.
  *
  * @param filePath the canonical path of the file to process
+ * @param preamble optional text prepended before the standard instructions, separated by a blank line; used by
+ *   [kdocsRetryPrompt] to communicate a prior failure and its reason
  */
-private fun kdocsPrompt(filePath: String): String =
-  """
-  Process the Kotlin source file at: $filePath
+private fun kdocsPrompt(filePath: String, preamble: String? = null): String = buildString {
+  if (preamble != null) {
+    appendLine(preamble)
+    appendLine()
+  }
+  append(
+    """
+      Process the Kotlin source file at: $filePath
 
-  1. Use the text-read tool to read the file contents.
-  2. Review every declaration in the file. For each one:
-     - Add a KDoc comment if it is missing.
-     - Update an existing KDoc comment that is incomplete or out of date.
-     - For public functions, ensure every parameter and the return type are documented.
-  3. You may use the other available tools to examine the rest of the project to understand
-     context that will help you write accurate, useful KDoc comments.
-  4. If changes are needed, return ONLY the complete, revised Kotlin source code. Do NOT
-     include any preamble, explanation, or markdown code fences. The first character of
-     your response must be the first character of the Kotlin source (typically 'p' from
-     'package'). Do not revise or repeat your output; give the final result only.
-  5. If no changes are needed, respond with exactly: NO_CHANGES
-     Do not add backticks, quotes, or any other text — just the literal word NO_CHANGES.
-  """
-    .trimIndent()
+      1. Use the text-read tool to read the file contents.
+      2. Review every declaration in the file. For each one:
+         - Add a KDoc comment if it is missing.
+         - Update an existing KDoc comment that is incomplete or out of date.
+         - For public functions, ensure every parameter and the return type are documented.
+      3. You may use the other available tools to examine the rest of the project to understand
+         context that will help you write accurate, useful KDoc comments.
+      4. If changes are needed, return ONLY the complete, revised Kotlin source code. Do NOT
+         include any preamble, explanation, or markdown code fences. The first line of your
+         response must be identical to the first line of the original file. The first character
+         of your response must be the first character of the Kotlin source (typically 'p' from
+         'package'). Do not revise or repeat your output; give the final result only.
+      5. If no changes are needed, respond with exactly: NO_CHANGES
+         Do not add backticks, quotes, or any other text — just the literal word NO_CHANGES.
+      """
+      .trimIndent()
+  )
+}
+
+/**
+ * Returns the prompt text sent to the agent on a retry attempt after a validation failure.
+ *
+ * @param filePath the canonical path of the file being processed
+ * @param failureReason a human-readable description of why the previous response was rejected
+ */
+private fun kdocsRetryPrompt(filePath: String, failureReason: String): String =
+  kdocsPrompt(filePath, preamble = "Your previous response was rejected.\n\nReason: $failureReason")
 
 /**
  * Strips a single pair of markdown code fences if the entire response is wrapped in them. Returns [response] unchanged
@@ -140,6 +161,42 @@ private fun extractLastCodeBlock(response: String): String? {
     null
   }
 }
+
+/** Returns the first non-blank line of [text], or `null` if [text] contains only blank lines. */
+private fun firstNonBlankLine(text: String): String? = text.lines().firstOrNull { it.isNotBlank() }
+
+/**
+ * Validates a candidate Kotlin response against the expected first line of the source file.
+ *
+ * @param revised the candidate Kotlin source text (already stripped of code fences)
+ * @param expectedFirstLine the first non-blank line of the original file, or `null` if the file was empty
+ * @return `null` when the response is valid; a human-readable failure reason otherwise
+ */
+@Suppress("detekt:ReturnCount")
+private fun validateKotlinResponse(revised: String, expectedFirstLine: String?): String? {
+  if (!looksLikeKotlin(revised)) {
+    return revised.trim().lines().firstOrNull() ?: "Agent response was not valid Kotlin"
+  }
+
+  if (expectedFirstLine != null) {
+    val actualFirstLine = firstNonBlankLine(revised)
+    if (actualFirstLine != expectedFirstLine) {
+      return "Response must begin with: $expectedFirstLine"
+    }
+  }
+
+  return null
+}
+
+/**
+ * Computes the delay in milliseconds before retry attempt [attempt] (1-based) using [retryPolicy].
+ *
+ * @param retryPolicy the configured retry policy
+ * @param attempt the 1-based retry attempt number
+ * @return delay in milliseconds
+ */
+private fun computeKDocsRetryDelay(retryPolicy: RetryPolicy, attempt: Int): Long =
+  if (retryPolicy.exponentialBackoff) retryPolicy.retryDelayMs shl (attempt - 1) else retryPolicy.retryDelayMs
 
 /** Outcome of processing a single valid source file through the agent. */
 private data class FileProcessResult(
@@ -258,35 +315,56 @@ internal class KDocs(
    * @param scope the [CoroutineScope] to pass to the executor
    * @return a [FileProcessResult] describing the outcome
    */
-  @Suppress("detekt:TooGenericExceptionCaught")
-  private suspend fun processFile(file: File, config: AgentRunConfig, scope: CoroutineScope): FileProcessResult =
-    try {
-      val response =
-        executor(kdocsPrompt(file.canonicalPath), agentId, scope, config)
-          ?: return FileProcessResult(file, false, "No response from agent")
+  @Suppress("detekt:TooGenericExceptionCaught", "detekt:LoopWithTooManyJumpStatements", "detekt:NestedBlockDepth")
+  private suspend fun processFile(file: File, config: AgentRunConfig, scope: CoroutineScope): FileProcessResult {
+    val expectedFirstLine = firstNonBlankLine(file.readText())
+    var attempt = 0
+    var prompt = kdocsPrompt(file.canonicalPath)
+    var result: FileProcessResult? = null
 
-      val stripped = stripCodeFences(response)
-      val revised =
-        if (!looksLikeKotlin(stripped) && stripped.trim() != NO_CHANGES_SENTINEL) {
-          extractLastCodeBlock(response) ?: stripped
-        } else {
-          stripped
-        }
+    while (result == null) {
+      result =
+        try {
+          val response = executor(prompt, agentId, scope, config)
 
-      when {
-        revised.trim() == NO_CHANGES_SENTINEL -> FileProcessResult(file, false, null)
-        looksLikeKotlin(revised) -> {
-          file.writeText(revised.trimEnd() + "\n")
-          FileProcessResult(file, true, null)
+          if (response == null) {
+            FileProcessResult(file, false, "No response from agent")
+          } else {
+            val stripped = stripCodeFences(response)
+            val revised =
+              if (!looksLikeKotlin(stripped) && stripped.trim() != NO_CHANGES_SENTINEL) {
+                extractLastCodeBlock(response) ?: stripped
+              } else {
+                stripped
+              }
+
+            if (revised.trim() == NO_CHANGES_SENTINEL) {
+              FileProcessResult(file, false, null)
+            } else {
+              val failureReason = validateKotlinResponse(revised, expectedFirstLine)
+
+              when {
+                failureReason == null -> {
+                  file.writeText(revised.trimEnd() + "\n")
+                  FileProcessResult(file, true, null)
+                }
+                attempt >= config.retryPolicy.maxRetries -> FileProcessResult(file, false, failureReason)
+                else -> {
+                  attempt++
+                  delay(computeKDocsRetryDelay(config.retryPolicy, attempt).milliseconds)
+                  prompt = kdocsRetryPrompt(file.canonicalPath, failureReason)
+                  null
+                }
+              }
+            }
+          }
+        } catch (e: Exception) {
+          FileProcessResult(file, false, e.message ?: "Could not process file")
         }
-        else -> {
-          val msg = revised.trim().lines().firstOrNull() ?: "Agent response was not valid Kotlin"
-          FileProcessResult(file, false, msg)
-        }
-      }
-    } catch (e: Exception) {
-      FileProcessResult(file, false, e.message ?: "Could not process file")
     }
+
+    return result
+  }
 }
 
 private fun formatKDocsReport(

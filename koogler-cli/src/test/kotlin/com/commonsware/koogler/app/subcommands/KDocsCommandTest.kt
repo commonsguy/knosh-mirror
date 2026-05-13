@@ -21,25 +21,33 @@ import kotlinx.coroutines.CoroutineScope
 private class NetworkException(message: String) : Exception(message)
 
 /**
- * Creates a [KDocs] whose executor always returns [response] for every file, and whose sink is a no-op sink. The
- * default [response] is `"NO_CHANGES"`, the sentinel meaning the file is unchanged.
+ * Creates a [KDocs] whose executor returns responses from a queue, and whose sink is a no-op sink. When [responses] is
+ * non-empty, the executor returns one entry per call (repeating the last entry once exhausted). When [responses] is
+ * empty, [response] is used for every call. The default [response] is `"NO_CHANGES"`, the sentinel meaning the file is
+ * unchanged.
  */
 private fun fakeKDocs(
   response: String? = "NO_CHANGES",
+  responses: List<String?> = emptyList(),
   capturedPrompts: MutableList<String> = mutableListOf(),
   capturedAgentIds: MutableList<String> = mutableListOf(),
   capturedConfigs: MutableList<AgentRunConfig> = mutableListOf(),
   sinkFactory: (File?, LogEventFormatter) -> LogSink = { _, _ -> NoOpSink() },
-): KDocs =
-  KDocs(
+): KDocs {
+  val responseList = if (responses.isNotEmpty()) responses else listOf(response)
+  var callIndex = 0
+  return KDocs(
     sinkFactory = sinkFactory,
     executor = { prompt, agentId, _: CoroutineScope, config ->
       capturedPrompts += prompt
       capturedAgentIds += agentId
       capturedConfigs += config
-      response
+      val result = responseList[minOf(callIndex, responseList.size - 1)]
+      callIndex++
+      result
     },
   )
+}
 
 // ── tests ─────────────────────────────────────────────────────────────────────
 
@@ -272,6 +280,118 @@ val KDocsCommandTest by testSuite {
     prompts.first() shouldContain "Do not revise"
   }
 
+  test("prompt instructs agent to preserve the first line of the original file") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val prompts = mutableListOf<String>()
+
+    fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    prompts.first() shouldContain "first line"
+  }
+
+  // ── first-line validation ──────────────────────────────────────────────────
+
+  test("response with wrong first line is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val response = "import com.other.Thing\n\nval x = 1"
+
+    val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
+  }
+
+  @Suppress("detekt:SleepInsteadOfDelay")
+  test("response with wrong first line does not write to disk") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val lastModifiedBefore = tmp.toFile().lastModified()
+    Thread.sleep(10)
+    val response = "import com.other.Thing\n\nval x = 1"
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().lastModified() shouldBe lastModifiedBefore
+  }
+
+  test("response with matching first line is written to disk") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val response = "package com.example\n\nval x = 2 // revised"
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().readText().trim() shouldBe "package com.example\n\nval x = 2 // revised"
+  }
+
+  // ── retry on validation failure ────────────────────────────────────────────
+
+  test("when first-line mismatch and --max-retries 1, executor is called twice") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val badResponse = "import com.other.Thing\n\nval x = 1"
+    val goodResponse = "package com.example\n\nval x = 2"
+    val prompts = mutableListOf<String>()
+
+    fakeKDocs(responses = listOf(badResponse, goodResponse), capturedPrompts = prompts)
+      .test("--agentId test-agent --max-retries 1 ${tmp.toAbsolutePath()}")
+
+    prompts shouldHaveSize 2
+  }
+
+  test("retry prompt includes the expected first line") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val badResponse = "import com.other.Thing\n\nval x = 1"
+    val goodResponse = "NO_CHANGES"
+    val prompts = mutableListOf<String>()
+
+    fakeKDocs(responses = listOf(badResponse, goodResponse), capturedPrompts = prompts)
+      .test("--agentId test-agent --max-retries 1 ${tmp.toAbsolutePath()}")
+
+    prompts[1] shouldContain "package com.example"
+  }
+
+  test("when retry succeeds the file is written and listed under Modified") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val badResponse = "import com.other.Thing\n\nval x = 1"
+    val goodResponse = "package com.example\n\nval x = 2 // revised"
+
+    val result =
+      fakeKDocs(responses = listOf(badResponse, goodResponse))
+        .test("--agentId test-agent --max-retries 1 ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Modified"
+    tmp.toFile().readText().trim() shouldBe "package com.example\n\nval x = 2 // revised"
+  }
+
+  test("when all retries exhausted the file is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val badResponse = "import com.other.Thing\n\nval x = 1"
+
+    val result =
+      fakeKDocs(responses = listOf(badResponse, badResponse))
+        .test("--agentId test-agent --max-retries 1 ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
+  }
+
+  test("when non-Kotlin response occurs and --max-retries 1, executor is called twice") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val badResponse = "I cannot process this file."
+    val goodResponse = "package com.example\n\nval x = 2"
+    val prompts = mutableListOf<String>()
+
+    fakeKDocs(responses = listOf(badResponse, goodResponse), capturedPrompts = prompts)
+      .test("--agentId test-agent --max-retries 1 ${tmp.toAbsolutePath()}")
+
+    prompts shouldHaveSize 2
+  }
+
   test("kdocs with --log-level INFO emits an info log entry") {
     val sink = TestSink()
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
@@ -299,7 +419,7 @@ val KDocsCommandTest by testSuite {
 
   test("when executor returns revised content the file is rewritten and listed under Modified") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    tmp.toFile().writeText("// line 1\n// original line 2")
 
     val result = fakeKDocs(response = "// line 1\n// line 2").test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -334,7 +454,7 @@ val KDocsCommandTest by testSuite {
 
   test("response wrapped in kotlin code fences is written without the fences") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    tmp.toFile().writeText("// line 1\n// original line 2")
     val fenced = "```kotlin\n// line 1\n// line 2\n```"
 
     fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -344,7 +464,7 @@ val KDocsCommandTest by testSuite {
 
   test("response wrapped in plain code fences is written without the fences") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    tmp.toFile().writeText("// line 1\n// original line 2")
     val fenced = "```\n// line 1\n// line 2\n```"
 
     fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -354,7 +474,7 @@ val KDocsCommandTest by testSuite {
 
   test("response wrapped in code fence with trailing content containing backticks is stripped correctly") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    tmp.toFile().writeText("// revised code")
     // After the closing ```, the model appended prose containing ```.
     // lastIndexOf("```") would find the wrong boundary; line-by-line finds the correct one.
     val response = "```kotlin\n// revised code\n```\nSee the ``` example above."
@@ -366,8 +486,8 @@ val KDocsCommandTest by testSuite {
 
   test("code fences wrapping Kotlin with embedded triple-backtick are stripped correctly") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
     val kotlinCode = "package com.example\n\nval FENCE = \"\"\"\n```\nmarkdown\n```\n\"\"\""
+    tmp.toFile().writeText(kotlinCode)
     val response = "```kotlin\n$kotlinCode\n```"
 
     fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -412,7 +532,7 @@ val KDocsCommandTest by testSuite {
 
   test("response starting with 'package' is treated as valid Kotlin and written") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    tmp.toFile().writeText("package com.example\n\n// original")
     val response = "package com.example\n\n// revised"
 
     fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -424,7 +544,7 @@ val KDocsCommandTest by testSuite {
 
   test("response with preamble before code fence extracts and writes the Kotlin code") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    tmp.toFile().writeText("// revised\n// original content")
     val response = "Now I'll write the revised file.\n\n```kotlin\n// revised\n// content\n```"
 
     val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -435,7 +555,7 @@ val KDocsCommandTest by testSuite {
 
   test("response with multiple code blocks uses the last block") {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    tmp.toFile().writeText("// revised\n// original")
     val response = "First attempt:\n\n```kotlin\n// first\n```\n\nRevised:\n\n```kotlin\n// revised\n// better\n```"
 
     fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
