@@ -163,28 +163,6 @@ val PromptCommandTest by testSuite {
     result.output shouldContain "--log-format"
   }
 
-  test("agent logs an INFO event containing the response after executing") {
-    val sink = TestSink()
-    var capturedPrompt = ""
-    val tmp = Files.createTempFile("koogler-test", ".txt")
-    tmp.toFile().writeText("hello")
-
-    KooglerCommand()
-      .subcommands(
-        Prompt(
-          sinkFactory = { _, _ -> sink },
-          executor = { prompt, _, _, _ ->
-            capturedPrompt = prompt
-            "the response"
-          },
-        )
-      )
-      .test("prompt --log-level INFO --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
-
-    capturedPrompt shouldBe "hello"
-    sink.hasLevel(LogLevel.INFO) shouldBe true
-    sink.messagesWithLevel(LogLevel.INFO).first() shouldContain "the response"
-  }
 
   test("--log-level with lowercase value is accepted") {
     val sink = TestSink()
@@ -278,26 +256,6 @@ val PromptCommandTest by testSuite {
     result.statusCode shouldBe 0
   }
 
-  test("agent logs elapsed time in milliseconds") {
-    val sink = TestSink()
-    val tmp = Files.createTempFile("koogler-test", ".txt")
-    tmp.toFile().writeText("test")
-
-    KooglerCommand()
-      .subcommands(
-        Prompt(
-          sinkFactory = { _, _ -> sink },
-          executor = { _, _, _, _ ->
-            Thread.sleep(10)
-            "ok"
-          },
-        )
-      )
-      .test("prompt --log-level INFO --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
-
-    val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
-    infoMessages.isNotEmpty() shouldBe true
-  }
 
   test("agent with log-dir creates sink") {
     val tmpDir = Files.createTempDirectory("koogler-test").toFile()
@@ -309,6 +267,54 @@ val PromptCommandTest by testSuite {
       .test("prompt --log-dir ${tmpDir.absolutePath} --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     ((tmpDir.listFiles()?.size ?: 0) > 0) shouldBe true
+  }
+
+  test("prompt --help lists the log-full-prompts option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--log-full-prompts"
+  }
+
+  test("--log-full-prompts flag is passed to executor as true") {
+    var receivedFlag = false
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KooglerCommand()
+      .subcommands(
+        Prompt(
+          sinkFactory = { _, _ -> sink },
+          executor = { _, _, _, config ->
+            receivedFlag = config.logFullPrompts
+            "ok"
+          },
+        )
+      )
+      .test("prompt --log-full-prompts --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    receivedFlag shouldBe true
+  }
+
+  test("without --log-full-prompts flag executor receives false") {
+    var receivedFlag = true
+    val sink = TestSink()
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KooglerCommand()
+      .subcommands(
+        Prompt(
+          sinkFactory = { _, _ -> sink },
+          executor = { _, _, _, config ->
+            receivedFlag = config.logFullPrompts
+            "ok"
+          },
+        )
+      )
+      .test("prompt --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    receivedFlag shouldBe false
   }
 
   test("prompt --help lists the log-full-tool-calls option") {

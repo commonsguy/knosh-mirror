@@ -247,6 +247,7 @@ val KooglerApiTest by testSuite {
   test("AgentRunConfig has expected defaults") {
     val config = AgentRunConfig()
 
+    config.logFullPrompts shouldBe false
     config.logFullToolCalls shouldBe false
     config.maxIterations shouldBe 50
     config.retryPolicy shouldBe RetryPolicy()
@@ -254,6 +255,124 @@ val KooglerApiTest by testSuite {
   }
 
   test("AgentRunConfig allowedToolIds defaults to null") { AgentRunConfig().allowedToolIds shouldBe null }
+
+  test("runPrompt() logs prompt input at INFO") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+    writeTestAgent("echo-agent")
+
+    testApi.runPrompt("hello world", "echo-agent") { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+    }
+
+    sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("hello world") == true } shouldBe true
+    testApi.close()
+  }
+
+  test("runPrompt() logs response at INFO") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+    writeTestAgent("echo-agent")
+
+    testApi.runPrompt("hello", "echo-agent") { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+    }
+
+    sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("mock response") == true } shouldBe true
+    testApi.close()
+  }
+
+  test("runPrompt() truncates prompt longer than threshold when logFullPrompts is false") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+    val longPrompt = "a".repeat(300)
+    writeTestAgent("echo-agent")
+
+    testApi.runPrompt(longPrompt, "echo-agent") { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+    }
+
+    sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("<redacted:") == true } shouldBe true
+    testApi.close()
+  }
+
+  test("runPrompt() logs full prompt when logFullPrompts is true") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+    val longPrompt = "a".repeat(300)
+    writeTestAgent("echo-agent")
+
+    testApi.runPrompt(longPrompt, "echo-agent", config = AgentRunConfig(logFullPrompts = true)) { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+    }
+
+    sink.messagesWithLevel(LogLevel.INFO).any { it == "prompt: $longPrompt" } shouldBe true
+    testApi.close()
+  }
+
+  test("runPrompt() truncates prompt at first newline when logFullPrompts is false") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+    val multiLinePrompt = "first line\nsecond line\nthird line"
+    writeTestAgent("echo-agent")
+
+    testApi.runPrompt(multiLinePrompt, "echo-agent") { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+    }
+
+    val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
+    infoMessages.any { it?.startsWith("prompt: first line<redacted:") == true } shouldBe true
+    infoMessages.any { it?.contains("second line") == true } shouldBe false
+    testApi.close()
+  }
+
+  test("runPrompt() truncates response at first newline when logFullPrompts is false") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor(response = "first line\nsecond line")
+
+    testApi.runPrompt("hello", "echo-agent") { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = executor, testAgentsDir = agentsDir)
+    }
+
+    val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
+    infoMessages.any { it?.startsWith("response: first line<redacted:") == true } shouldBe true
+    infoMessages.any { it?.contains("second line") == true } shouldBe false
+    testApi.close()
+  }
+
+  test("runPrompt() does not emit a response INFO entry when agent throws KooglerException") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+
+    api.runPrompt("hello", "bad-agent") { throw AgentConfigException("bad config") }
+
+    // The prompt input entry IS emitted; the response entry is NOT (only the error is at ERROR level)
+    sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("mock response") == true } shouldBe false
+  }
+
+  test("runPrompt() truncates long prompt with embedded newline when logFullPrompts is false") {
+    val sink = TestSink()
+    LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
+    val testApi = KooglerApi(scope, factory = factory)
+    val longPromptWithNewline = "a".repeat(100) + "\n" + "b".repeat(100)
+    writeTestAgent("echo-agent")
+
+    testApi.runPrompt(longPromptWithNewline, "echo-agent") { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+    }
+
+    val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
+    infoMessages.any { it?.startsWith("prompt: ") == true && it?.contains("<redacted:") == true } shouldBe true
+    testApi.close()
+  }
 
   test("runPrompt() passes null allowedToolIds to buildAgent") {
     writeTestAgent("echo-agent")

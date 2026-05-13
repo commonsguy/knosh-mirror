@@ -13,6 +13,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 
+private const val LONG_PROMPT_THRESHOLD = 200
+private const val PROMPT_PREFIX_LENGTH = 80
+
+@Suppress("ReturnCount")
+private fun maybeRedact(text: String, full: Boolean): String {
+  if (full) return text
+  val newlineIndex = text.indexOf('\n')
+  val hasNewline = newlineIndex >= 0
+  val isLong = text.length > LONG_PROMPT_THRESHOLD
+  if (!hasNewline && !isLong) return text
+  val cutAt = when {
+    hasNewline && isLong -> minOf(newlineIndex, PROMPT_PREFIX_LENGTH)
+    hasNewline -> newlineIndex
+    else -> PROMPT_PREFIX_LENGTH
+  }
+  return "${text.take(cutAt)}<redacted: ${text.length} chars>"
+}
+
 /**
  * Main entry point for running AI agent prompts via Koog.
  *
@@ -32,9 +50,15 @@ public class KooglerApi(
   private val factory: AIAgentFactory = AIAgentFactory(scope, dispatcher),
 ) : Closeable {
   private val logger = LoggerFactory.get("koogler.api")
+  private val promptLogger = LoggerFactory.get("koogler.prompt")
 
   /**
    * Runs the given [prompt] through an AI agent and returns the result.
+   *
+   * Logs the prompt input at INFO before execution and the response at INFO after successful execution. Each entry
+   * includes the [agentId] as a structured attribute; the response entry also includes `elapsed_ms`. When
+   * [AgentRunConfig.logFullPrompts] is `false` (the default), texts are truncated — at the first newline if one is
+   * present, otherwise at 200 characters (showing only the first 80) — so that each log entry occupies a single line.
    *
    * Catches [KooglerException] and returns the exception message without retrying, because these exceptions indicate
    * problems with Koogler configuration or tool execution that will not resolve on retry. Any other [Throwable] is
@@ -64,6 +88,9 @@ public class KooglerApi(
       )
     },
   ): String {
+    val start = System.currentTimeMillis()
+    promptLogger.info(attrs = { attr("agentId", agentId) }) { "prompt: ${maybeRedact(prompt, config.logFullPrompts)}" }
+
     var attempt = 0
 
     while (true) {
@@ -71,11 +98,19 @@ public class KooglerApi(
       val exc = result.exceptionOrNull()
 
       if (result.isSuccess || exc is KooglerException || attempt >= config.retryPolicy.maxRetries) {
+        val elapsed = System.currentTimeMillis() - start
+
         return result.getOrElse { t ->
           val fallback =
             if (t is KooglerException) "Unexpected error from agent '$agentId'"
             else "Unexpected error running agent '$agentId'"
           logAndReturn(t, fallback)
+        }.also { response ->
+          if (result.isSuccess) {
+            promptLogger.info(attrs = { attr("agentId", agentId); attr("elapsed_ms", elapsed) }) {
+              "response: ${maybeRedact(response, config.logFullPrompts)}"
+            }
+          }
         }
       }
 

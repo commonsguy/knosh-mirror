@@ -19,3 +19,4 @@ out/
 /.ai-jail
 /.claude/agent-memory/
 /.koogler.json
+/logs/

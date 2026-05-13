@@ -17,8 +17,12 @@ import kotlinx.coroutines.flow.Flow
  *
  * Intended for use in tests. [executeStreaming] and [moderate] throw [UnsupportedOperationException] because a simple
  * single-turn agent loop never calls them.
+ *
+ * @param response the assistant reply returned from [execute]; defaults to `"mock response"`
  */
-public class CapturingPromptExecutor : PromptExecutor() {
+public class CapturingPromptExecutor(
+  private val response: String = "mock response",
+) : PromptExecutor() {
   /** Every [Prompt] passed to [execute], in call order. */
   public val capturedPrompts: MutableList<Prompt> = mutableListOf()
 
@@ -29,7 +33,7 @@ public class CapturingPromptExecutor : PromptExecutor() {
     capturedPrompts += prompt
     capturedTools += tools
 
-    return listOf(Message.Assistant("mock response", ResponseMetaInfo(Instant.DISTANT_PAST)))
+    return listOf(Message.Assistant(response, ResponseMetaInfo(Instant.DISTANT_PAST)))
   }
 
   override fun executeStreaming(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Flow<StreamFrame> =

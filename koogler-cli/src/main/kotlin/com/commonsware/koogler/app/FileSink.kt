@@ -15,10 +15,11 @@ import java.time.LocalDate
  * exist, it is created. The file is opened in append mode so multiple runs on the same day accumulate.
  *
  * @param logDir The directory in which the log file is written.
- * @param formatter Converts each [LogEvent] to a single string line.
+ * @param formatter Converts each [LogEvent] to a single string line; a timestamp prefix is prepended automatically.
  */
-internal class FileSink(logDir: File, private val formatter: LogEventFormatter) : LogSink {
+internal class FileSink(logDir: File, formatter: LogEventFormatter) : LogSink {
   private val writer: BufferedWriter
+  private val timestampedFormatter = TimestampedFormatter(formatter)
 
   init {
     logDir.mkdirs()
@@ -28,8 +29,9 @@ internal class FileSink(logDir: File, private val formatter: LogEventFormatter) 
 
   /** Formats [event] and appends it as a single line to the log file. */
   override fun emit(event: LogEvent) {
-    writer.write(formatter.format(event))
+    writer.write(timestampedFormatter.format(event))
     writer.newLine()
+    writer.flush()
   }
 
   /** Flushes buffered data to disk. */

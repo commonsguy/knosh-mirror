@@ -398,4 +398,36 @@ val KDocsCommandTest by testSuite {
     result.output shouldContain tmp1.toAbsolutePath().toString()
     result.output shouldContain tmp2.toAbsolutePath().toString()
   }
+
+  // ── log-full-prompts flag ──────────────────────────────────────────────────
+
+  test("kdocs --help lists the log-full-prompts option") {
+    val result = KDocs().test("--help")
+
+    result.output shouldContain "--log-full-prompts"
+  }
+
+  test("--log-full-prompts flag is passed to executor as true") {
+    var receivedFlag = false
+    val tmp = Files.createTempFile("koogler-test", ".kt")
+    tmp.toFile().writeText("fun hello() {}")
+
+    val capturedConfigs = mutableListOf<AgentRunConfig>()
+    fakeKDocs(capturedConfigs = capturedConfigs).test("kdocs --log-full-prompts --agentId test-agent ${tmp.toAbsolutePath()}")
+
+    receivedFlag = capturedConfigs.first().logFullPrompts
+    receivedFlag shouldBe true
+  }
+
+  test("without --log-full-prompts flag executor receives false") {
+    var receivedFlag = true
+    val tmp = Files.createTempFile("koogler-test", ".kt")
+    tmp.toFile().writeText("fun hello() {}")
+
+    val capturedConfigs = mutableListOf<AgentRunConfig>()
+    fakeKDocs(capturedConfigs = capturedConfigs).test("kdocs --agentId test-agent ${tmp.toAbsolutePath()}")
+
+    receivedFlag = capturedConfigs.first().logFullPrompts
+    receivedFlag shouldBe false
+  }
 }

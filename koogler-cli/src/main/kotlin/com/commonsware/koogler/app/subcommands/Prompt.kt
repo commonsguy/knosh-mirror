@@ -12,7 +12,6 @@ import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.inputStream
-import dev.shivathapaa.logger.api.LoggerFactory
 import dev.shivathapaa.logger.core.LogContext
 import dev.shivathapaa.logger.coroutines.withLogContext
 import dev.shivathapaa.logger.formatters.LogEventFormatter
@@ -54,7 +53,6 @@ internal class Prompt(
   override suspend fun run() {
     super.run()
 
-    val logger = LoggerFactory.get("koogler.agent")
     val scope = CoroutineScope(SupervisorJob())
     val text: String =
       when {
@@ -78,25 +76,23 @@ internal class Prompt(
           System.`in`.bufferedReader().use { it.readText() }.trim()
         }
       }
-    val ctx = LogContext(mapOf("agentId" to agentId, "prompt" to text, "requestId" to UUID.randomUUID().toString()))
+    val ctx = LogContext(mapOf("agentId" to agentId, "requestId" to UUID.randomUUID().toString()))
 
     try {
       withLogContext(ctx) {
-        val start = System.currentTimeMillis()
         val response =
           executor(
             text,
             agentId,
             scope,
             AgentRunConfig(
+              logFullPrompts = logFullPrompts,
               logFullToolCalls = logFullToolCalls,
               maxIterations = maxIterations,
               retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
             ),
           )
-        val elapsed = System.currentTimeMillis() - start
 
-        logger.info(attrs = { attr("elapsed_ms", elapsed) }) { response.orEmpty() }
         echo(response)
       }
     } finally {

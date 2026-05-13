@@ -116,6 +116,18 @@ internal open class PromptedCommand(
       .default(compactLogFormat)
 
   /**
+   * When `true`, prompt input and response are logged in full without truncation. When `false` (default), texts longer
+   * than 200 characters are replaced with a character count.
+   */
+  val logFullPrompts: Boolean by
+    option(
+        "--log-full-prompts",
+        help =
+          "Log prompt input and response in full. By default, long text is replaced with a character count.",
+      )
+      .flag(default = false)
+
+  /**
    * When `true`, tool call arguments and results are logged in full without redaction. When `false` (default), fields
    * that typically hold large amounts of text are replaced with a char-count placeholder.
    */

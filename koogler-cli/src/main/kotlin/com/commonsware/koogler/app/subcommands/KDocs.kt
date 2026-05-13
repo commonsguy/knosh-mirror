@@ -144,6 +144,7 @@ internal class KDocs(
 
         val config =
           AgentRunConfig(
+            logFullPrompts = logFullPrompts,
             logFullToolCalls = logFullToolCalls,
             maxIterations = maxIterations,
             retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
