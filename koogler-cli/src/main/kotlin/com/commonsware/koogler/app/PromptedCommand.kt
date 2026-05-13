@@ -122,8 +122,7 @@ internal open class PromptedCommand(
   val logFullPrompts: Boolean by
     option(
         "--log-full-prompts",
-        help =
-          "Log prompt input and response in full. By default, long text is replaced with a character count.",
+        help = "Log prompt input and response in full. By default, long text is replaced with a character count.",
       )
       .flag(default = false)
 

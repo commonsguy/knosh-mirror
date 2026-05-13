@@ -7,8 +7,24 @@ import com.commonsware.koogler.tools.HasFilesystemPaths
 import com.commonsware.koogler.tools.LoggableContent
 import dev.shivathapaa.logger.api.LoggerFactory
 
-private const val LONG_RESULT_THRESHOLD = 200
-private const val RESULT_PREFIX_LENGTH = 80
+private const val LONG_TOOL_RESULT_THRESHOLD = 200
+private const val TOOL_RESULT_PREFIX_LENGTH = 80
+
+@Suppress("ReturnCount")
+private fun maybeRedact(text: String, full: Boolean): String {
+  if (full) return text
+  val newlineIndex = text.indexOf('\n')
+  val hasNewline = newlineIndex >= 0
+  val isLong = text.length > LONG_TOOL_RESULT_THRESHOLD
+  if (!hasNewline && !isLong) return text
+  val cutAt =
+    when {
+      hasNewline && isLong -> minOf(newlineIndex, TOOL_RESULT_PREFIX_LENGTH)
+      hasNewline -> newlineIndex
+      else -> TOOL_RESULT_PREFIX_LENGTH
+    }
+  return "${text.take(cutAt)}<redacted: ${text.length} chars>"
+}
 
 /**
  * A [Tool] decorator that enforces [AgentConfig] permissions and logs each tool call.
@@ -16,8 +32,8 @@ private const val RESULT_PREFIX_LENGTH = 80
  * Wraps [wrapped] transparently, forwarding all [execute] calls after permission checks pass. On each successful
  * execution, emits an INFO log event with the tool name as the message and `args`/`result` attributes. When
  * [logFullToolCalls] is `false`, long content in args is redacted via [LoggableContent.logContent] and result strings
- * longer than [LONG_RESULT_THRESHOLD] characters are logged as their first [RESULT_PREFIX_LENGTH] characters followed
- * by `<redacted: N chars>`.
+ * that are longer than 200 characters or contain a newline are truncated: the text up to the first newline or first 80
+ * characters (whichever is shorter) is kept, followed by `<redacted: N chars>`.
  */
 internal class AgentToolDecorator<A, B>(
   private val wrapped: Tool<A, B>,
@@ -60,13 +76,7 @@ internal class AgentToolDecorator<A, B>(
       }
     val truncate = !logFullToolCalls
     val argsLog = (args as? LoggableContent)?.logContent(truncate) ?: args.toString()
-    val resultString = result.toString()
-    val resultLog =
-      if (truncate && resultString.length > LONG_RESULT_THRESHOLD) {
-        "${resultString.take(RESULT_PREFIX_LENGTH)}<redacted: ${resultString.length} chars>"
-      } else {
-        resultString
-      }
+    val resultLog = maybeRedact(result.toString(), full = !truncate)
 
     logger.info(
       attrs = {

@@ -20,9 +20,7 @@ import kotlinx.coroutines.flow.Flow
  *
  * @param response the assistant reply returned from [execute]; defaults to `"mock response"`
  */
-public class CapturingPromptExecutor(
-  private val response: String = "mock response",
-) : PromptExecutor() {
+public class CapturingPromptExecutor(private val response: String = "mock response") : PromptExecutor() {
   /** Every [Prompt] passed to [execute], in call order. */
   public val capturedPrompts: MutableList<Prompt> = mutableListOf()
 

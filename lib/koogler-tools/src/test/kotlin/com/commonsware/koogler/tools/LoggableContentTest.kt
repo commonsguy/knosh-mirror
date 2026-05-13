@@ -14,13 +14,43 @@ val LoggableContentTest by testSuite {
     args.logContent(truncateLongFields = false) shouldBe args.toString()
   }
 
-  test("TextWriteTool.Args logContent(truncateLongFields=true) redacts content") {
+  test("TextWriteTool.Args logContent(truncateLongFields=true) shows short content unchanged") {
     val args = TextWriteTool.Args(content = "hello world", filePath = "/tmp/foo.txt")
     val result = args.logContent(truncateLongFields = true)
 
     result shouldContain "/tmp/foo.txt"
-    result shouldContain "<redacted: 11 chars>"
-    result shouldNotContain "hello world"
+    result shouldContain "hello world"
+  }
+
+  test("TextWriteTool.Args logContent(truncateLongFields=true) truncates long content") {
+    val longContent = "a".repeat(300)
+    val args = TextWriteTool.Args(content = longContent, filePath = "/tmp/foo.txt")
+    val result = args.logContent(truncateLongFields = true)
+
+    result shouldContain "/tmp/foo.txt"
+    result shouldContain "a".repeat(80)
+    result shouldContain "<redacted: 300 chars>"
+    result shouldNotContain longContent
+  }
+
+  test("TextWriteTool.Args logContent(truncateLongFields=true) truncates content at first newline") {
+    val args = TextWriteTool.Args(content = "first line\nsecond line", filePath = "/tmp/foo.txt")
+    val result = args.logContent(truncateLongFields = true)
+
+    result shouldContain "/tmp/foo.txt"
+    result shouldContain "first line<redacted: 22 chars>"
+    result shouldNotContain "second line"
+  }
+
+  test(
+    "TextWriteTool.Args logContent(truncateLongFields=true) truncates at min(newline, prefix) when content is long and multiline"
+  ) {
+    val longMultiline = "a".repeat(100) + "\n" + "b".repeat(100)
+    val args = TextWriteTool.Args(content = longMultiline, filePath = "/tmp/foo.txt")
+    val result = args.logContent(truncateLongFields = true)
+
+    result shouldContain "<redacted: 201 chars>"
+    result shouldNotContain "b".repeat(100)
   }
 
   // TextEditTool.Args
@@ -31,15 +61,43 @@ val LoggableContentTest by testSuite {
     args.logContent(truncateLongFields = false) shouldBe args.toString()
   }
 
-  test("TextEditTool.Args logContent(truncateLongFields=true) redacts oldString and newString") {
+  test("TextEditTool.Args logContent(truncateLongFields=true) shows short oldString and newString unchanged") {
     val args =
       TextEditTool.Args(filePath = "/tmp/foo.kt", oldString = "old content here", newString = "new content here")
     val result = args.logContent(truncateLongFields = true)
 
     result shouldContain "/tmp/foo.kt"
-    result shouldContain "<redacted: 16 chars>"
-    result shouldNotContain "old content here"
-    result shouldNotContain "new content here"
+    result shouldContain "old content here"
+    result shouldContain "new content here"
+  }
+
+  test("TextEditTool.Args logContent(truncateLongFields=true) truncates long oldString and newString") {
+    val longOld = "a".repeat(300)
+    val longNew = "b".repeat(300)
+    val args = TextEditTool.Args(filePath = "/tmp/foo.kt", oldString = longOld, newString = longNew)
+    val result = args.logContent(truncateLongFields = true)
+
+    result shouldContain "/tmp/foo.kt"
+    result shouldContain "a".repeat(80)
+    result shouldContain "b".repeat(80)
+    result shouldContain "<redacted: 300 chars>"
+    result shouldNotContain longOld
+    result shouldNotContain longNew
+  }
+
+  test("TextEditTool.Args logContent(truncateLongFields=true) truncates oldString and newString at first newline") {
+    val args =
+      TextEditTool.Args(
+        filePath = "/tmp/foo.kt",
+        oldString = "first line\nsecond line",
+        newString = "new first\nnew second",
+      )
+    val result = args.logContent(truncateLongFields = true)
+
+    result shouldContain "first line<redacted: 22 chars>"
+    result shouldContain "new first<redacted: 20 chars>"
+    result shouldNotContain "second line"
+    result shouldNotContain "new second"
   }
 
   test("TextEditTool.Args logContent(truncateLongFields=true) includes replaceAll flag") {

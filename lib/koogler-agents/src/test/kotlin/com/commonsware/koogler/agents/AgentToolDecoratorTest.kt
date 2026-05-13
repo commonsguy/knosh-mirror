@@ -347,4 +347,32 @@ val AgentToolDecoratorTest by testSuite {
 
     shouldThrow<KooglerToolException> { tool.execute(StubTool.Args("x")) }.message shouldContain "disk full"
   }
+
+  test("execute truncates result at first newline when logFullToolCalls is false") {
+    val sink = installTestSink()
+    val stub = StubTool()
+    stub.returnValue = "first line\nsecond line"
+    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = false)
+
+    tool.execute(StubTool.Args("hello"))
+
+    val event = sink.events.first { it.level == LogLevel.INFO }
+    val resultAttr = event.attributes.get("result")?.toString().orEmpty()
+    resultAttr shouldContain "first line<redacted: 22 chars>"
+    resultAttr shouldNotContain "second line"
+  }
+
+  test("execute truncates result at min(newline, prefix) when result is both long and multiline") {
+    val sink = installTestSink()
+    val stub = StubTool()
+    stub.returnValue = "a".repeat(100) + "\n" + "b".repeat(100)
+    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = false)
+
+    tool.execute(StubTool.Args("hello"))
+
+    val event = sink.events.first { it.level == LogLevel.INFO }
+    val resultAttr = event.attributes.get("result")?.toString().orEmpty()
+    resultAttr shouldContain "<redacted: 201 chars>"
+    resultAttr shouldNotContain "b".repeat(100)
+  }
 }

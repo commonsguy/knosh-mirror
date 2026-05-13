@@ -370,7 +370,7 @@ val KooglerApiTest by testSuite {
     }
 
     val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
-    infoMessages.any { it?.startsWith("prompt: ") == true && it?.contains("<redacted:") == true } shouldBe true
+    infoMessages.filterNotNull().any { it.startsWith("prompt: ") && it.contains("<redacted:") } shouldBe true
     testApi.close()
   }
 

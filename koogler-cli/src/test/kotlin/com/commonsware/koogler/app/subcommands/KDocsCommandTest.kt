@@ -257,10 +257,7 @@ val KDocsCommandTest by testSuite {
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
     tmp.toFile().writeText("// test")
 
-    KDocs(
-        sinkFactory = { _, _ -> sink },
-        executor = { _, _, _, _ -> "NO_CHANGES" },
-      )
+    KDocs(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "NO_CHANGES" })
       .test("--agentId test-agent --log-level INFO ${tmp.toAbsolutePath()}")
 
     sink.hasLevel(LogLevel.INFO) shouldBe true
@@ -305,10 +302,7 @@ val KDocsCommandTest by testSuite {
     tmp.toFile().writeText("// test")
 
     val result =
-      KDocs(
-          sinkFactory = { _, _ -> NoOpSink() },
-          executor = { _, _, _, _ -> throw NetworkException("network error") },
-        )
+      KDocs(sinkFactory = { _, _ -> NoOpSink() }, executor = { _, _, _, _ -> throw NetworkException("network error") })
         .test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -413,7 +407,8 @@ val KDocsCommandTest by testSuite {
     tmp.toFile().writeText("fun hello() {}")
 
     val capturedConfigs = mutableListOf<AgentRunConfig>()
-    fakeKDocs(capturedConfigs = capturedConfigs).test("kdocs --log-full-prompts --agentId test-agent ${tmp.toAbsolutePath()}")
+    fakeKDocs(capturedConfigs = capturedConfigs)
+      .test("kdocs --log-full-prompts --agentId test-agent ${tmp.toAbsolutePath()}")
 
     receivedFlag = capturedConfigs.first().logFullPrompts
     receivedFlag shouldBe true

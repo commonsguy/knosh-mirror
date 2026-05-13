@@ -7,7 +7,6 @@ import com.commonsware.koogler.app.NoOpSink
 import com.github.ajalt.clikt.command.test
 import com.github.ajalt.clikt.core.subcommands
 import de.infix.testBalloon.framework.core.testSuite
-import dev.shivathapaa.logger.api.LogLevel
 import dev.shivathapaa.logger.sink.TestSink
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -163,7 +162,6 @@ val PromptCommandTest by testSuite {
     result.output shouldContain "--log-format"
   }
 
-
   test("--log-level with lowercase value is accepted") {
     val sink = TestSink()
     val tmp = Files.createTempFile("koogler-test", ".txt")
@@ -255,7 +253,6 @@ val PromptCommandTest by testSuite {
 
     result.statusCode shouldBe 0
   }
-
 
   test("agent with log-dir creates sink") {
     val tmpDir = Files.createTempDirectory("koogler-test").toFile()

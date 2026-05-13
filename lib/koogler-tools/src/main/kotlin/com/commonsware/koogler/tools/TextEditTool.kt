@@ -55,6 +55,24 @@ private fun replaceFirst(content: String, search: String, replacement: String): 
   return content.substring(0, index) + replacement + content.substring(index + search.length)
 }
 
+private const val LONG_CONTENT_THRESHOLD = 200
+private const val CONTENT_PREFIX_LENGTH = 80
+
+@Suppress("ReturnCount")
+private fun maybeRedact(text: String): String {
+  val newlineIndex = text.indexOf('\n')
+  val hasNewline = newlineIndex >= 0
+  val isLong = text.length > LONG_CONTENT_THRESHOLD
+  if (!hasNewline && !isLong) return text
+  val cutAt =
+    when {
+      hasNewline && isLong -> minOf(newlineIndex, CONTENT_PREFIX_LENGTH)
+      hasNewline -> newlineIndex
+      else -> CONTENT_PREFIX_LENGTH
+    }
+  return "${text.take(cutAt)}<redacted: ${text.length} chars>"
+}
+
 /**
  * Tool that performs exact-string replacement in a file, following Claude Code's "exact match + fast failure + retry"
  * approach. Line endings are normalised to the file's existing style before matching, so LF-only old_string values
@@ -94,8 +112,8 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
 
     override fun logContent(truncateLongFields: Boolean): String =
       if (truncateLongFields) {
-        "Args(filePath=$filePath, oldString=<redacted: ${oldString.length} chars>," +
-          " newString=<redacted: ${newString.length} chars>, replaceAll=$replaceAll)"
+        "Args(filePath=$filePath, oldString=${maybeRedact(oldString)}," +
+          " newString=${maybeRedact(newString)}, replaceAll=$replaceAll)"
       } else {
         toString()
       }

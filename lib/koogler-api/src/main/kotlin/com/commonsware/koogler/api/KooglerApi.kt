@@ -23,11 +23,12 @@ private fun maybeRedact(text: String, full: Boolean): String {
   val hasNewline = newlineIndex >= 0
   val isLong = text.length > LONG_PROMPT_THRESHOLD
   if (!hasNewline && !isLong) return text
-  val cutAt = when {
-    hasNewline && isLong -> minOf(newlineIndex, PROMPT_PREFIX_LENGTH)
-    hasNewline -> newlineIndex
-    else -> PROMPT_PREFIX_LENGTH
-  }
+  val cutAt =
+    when {
+      hasNewline && isLong -> minOf(newlineIndex, PROMPT_PREFIX_LENGTH)
+      hasNewline -> newlineIndex
+      else -> PROMPT_PREFIX_LENGTH
+    }
   return "${text.take(cutAt)}<redacted: ${text.length} chars>"
 }
 
@@ -100,18 +101,25 @@ public class KooglerApi(
       if (result.isSuccess || exc is KooglerException || attempt >= config.retryPolicy.maxRetries) {
         val elapsed = System.currentTimeMillis() - start
 
-        return result.getOrElse { t ->
-          val fallback =
-            if (t is KooglerException) "Unexpected error from agent '$agentId'"
-            else "Unexpected error running agent '$agentId'"
-          logAndReturn(t, fallback)
-        }.also { response ->
-          if (result.isSuccess) {
-            promptLogger.info(attrs = { attr("agentId", agentId); attr("elapsed_ms", elapsed) }) {
-              "response: ${maybeRedact(response, config.logFullPrompts)}"
+        return result
+          .getOrElse { t ->
+            val fallback =
+              if (t is KooglerException) "Unexpected error from agent '$agentId'"
+              else "Unexpected error running agent '$agentId'"
+            logAndReturn(t, fallback)
+          }
+          .also { response ->
+            if (result.isSuccess) {
+              promptLogger.info(
+                attrs = {
+                  attr("agentId", agentId)
+                  attr("elapsed_ms", elapsed)
+                }
+              ) {
+                "response: ${maybeRedact(response, config.logFullPrompts)}"
+              }
             }
           }
-        }
       }
 
       logger.warn(throwable = exc) { "Agent '$agentId' attempt ${attempt + 1} failed, will retry" }

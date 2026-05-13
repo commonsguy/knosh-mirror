@@ -23,6 +23,24 @@ private val DESCRIPTION =
   """
     .trimIndent()
 
+private const val LONG_CONTENT_THRESHOLD = 200
+private const val CONTENT_PREFIX_LENGTH = 80
+
+@Suppress("ReturnCount")
+private fun maybeRedact(text: String): String {
+  val newlineIndex = text.indexOf('\n')
+  val hasNewline = newlineIndex >= 0
+  val isLong = text.length > LONG_CONTENT_THRESHOLD
+  if (!hasNewline && !isLong) return text
+  val cutAt =
+    when {
+      hasNewline && isLong -> minOf(newlineIndex, CONTENT_PREFIX_LENGTH)
+      hasNewline -> newlineIndex
+      else -> CONTENT_PREFIX_LENGTH
+    }
+  return "${text.take(cutAt)}<redacted: ${text.length} chars>"
+}
+
 public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
   SimpleTool<TextWriteTool.Args>(argsType = typeToken<Args>(), name = "text-write", description = DESCRIPTION) {
   @Serializable
@@ -36,7 +54,7 @@ public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
 
     override fun logContent(truncateLongFields: Boolean): String =
       if (truncateLongFields) {
-        "Args(filePath=$filePath, content=<redacted: ${content.length} chars>)"
+        "Args(filePath=$filePath, content=${maybeRedact(content)})"
       } else {
         toString()
       }
