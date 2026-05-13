@@ -20,3 +20,4 @@ out/
 /.claude/agent-memory/
 /.koogler.json
 /logs/
+/tmp/

@@ -46,8 +46,9 @@ private fun kdocsPrompt(filePath: String): String =
   3. You may use the other available tools to examine the rest of the project to understand
      context that will help you write accurate, useful KDoc comments.
   4. If changes are needed, return ONLY the complete, revised Kotlin source code. Do NOT
-     include any preamble, explanation, or markdown code fences. Return the raw Kotlin
-     source code only.
+     include any preamble, explanation, or markdown code fences. The first character of
+     your response must be the first character of the Kotlin source (typically 'p' from
+     'package'). Do not revise or repeat your output; give the final result only.
   5. If no changes are needed, respond with exactly: NO_CHANGES
      Do not add backticks, quotes, or any other text — just the literal word NO_CHANGES.
   """
@@ -55,19 +56,85 @@ private fun kdocsPrompt(filePath: String): String =
 
 /**
  * Strips a single pair of markdown code fences if the entire response is wrapped in them. Returns [response] unchanged
- * if it does not start with ` ``` `.
+ * if it does not start with ` ``` `. Uses line-by-line boundary detection to avoid false matches from embedded
+ * triple-backticks (e.g., inside triple-quoted strings in Kotlin source).
  *
  * @param response the raw agent response string
  */
 private fun stripCodeFences(response: String): String {
   val trimmed = response.trim()
   if (!trimmed.startsWith("```")) return trimmed
-  val firstNewline = trimmed.indexOf('\n')
-  val lastFence = trimmed.lastIndexOf("```")
-  return if (firstNewline in 1 until lastFence) {
-    trimmed.substring(firstNewline + 1, lastFence).trim()
+
+  val lines = trimmed.lines()
+  val closingIndex = lines.indexOfLast { it.trim() == "```" }
+  return if (closingIndex > 0) {
+    lines.subList(1, closingIndex).joinToString("\n").trim()
   } else {
     trimmed
+  }
+}
+
+/** List of keywords and modifiers that commonly start Kotlin source code. */
+private val KOTLIN_LEADING_TOKENS =
+  listOf(
+    "package ",
+    "import ",
+    "//",
+    "/*",
+    "@",
+    "public ",
+    "internal ",
+    "private ",
+    "protected ",
+    "abstract ",
+    "class ",
+    "data ",
+    "enum ",
+    "fun ",
+    "inline ",
+    "interface ",
+    "object ",
+    "open ",
+    "operator ",
+    "override ",
+    "sealed ",
+    "typealias ",
+    "val ",
+    "var ",
+  )
+
+/**
+ * Checks whether the given text looks like valid Kotlin source code by examining its first non-whitespace token.
+ *
+ * @param text the text to check
+ * @return `true` if the text starts with a recognized Kotlin token
+ */
+private fun looksLikeKotlin(text: String): Boolean = KOTLIN_LEADING_TOKENS.any { text.trimStart().startsWith(it) }
+
+/**
+ * Extracts the last code block from a response that may contain preamble or multiple blocks. The last block is assumed
+ * to be the agent's final attempt and thus most likely to be correct.
+ *
+ * @param response the full agent response
+ * @return the content between the last opening and closing fence (excluding the fences), or `null` if no valid pair is
+ *   found
+ */
+private fun extractLastCodeBlock(response: String): String? {
+  val lines = response.lines()
+  val closingIndex = lines.indexOfLast { it.trim() == "```" }
+  if (closingIndex < 0) return null
+
+  var openingIndex = -1
+  for (i in closingIndex - 1 downTo 0) {
+    if (lines[i].trim().startsWith("```")) {
+      openingIndex = i
+      break
+    }
+  }
+  return if (openingIndex >= 0) {
+    lines.subList(openingIndex + 1, closingIndex).joinToString("\n").trim()
+  } else {
+    null
   }
 }
 
@@ -194,16 +261,24 @@ internal class KDocs(
         executor(kdocsPrompt(file.canonicalPath), agentId, scope, config)
           ?: return FileProcessResult(file, false, "No response from agent")
 
-      val revised = stripCodeFences(response)
+      val stripped = stripCodeFences(response)
+      val revised =
+        if (!looksLikeKotlin(stripped) && stripped.trim() != NO_CHANGES_SENTINEL) {
+          extractLastCodeBlock(response) ?: stripped
+        } else {
+          stripped
+        }
 
-      if (revised.trim() == NO_CHANGES_SENTINEL) {
-        FileProcessResult(file, false, null)
-      } else if (revised.trim().lines().size == 1) {
-        FileProcessResult(file, false, revised.trim())
-      } else {
-        val toWrite = revised.trimEnd() + "\n"
-        file.writeText(toWrite)
-        FileProcessResult(file, true, null)
+      when {
+        revised.trim() == NO_CHANGES_SENTINEL -> FileProcessResult(file, false, null)
+        looksLikeKotlin(revised) -> {
+          file.writeText(revised.trimEnd() + "\n")
+          FileProcessResult(file, true, null)
+        }
+        else -> {
+          val msg = revised.trim().lines().firstOrNull() ?: "Agent response was not valid Kotlin"
+          FileProcessResult(file, false, msg)
+        }
       }
     } catch (e: Exception) {
       FileProcessResult(file, false, e.message ?: "Could not process file")

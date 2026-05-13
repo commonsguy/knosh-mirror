@@ -252,6 +252,26 @@ val KDocsCommandTest by testSuite {
     configs.first().allowedToolIds shouldBe readOnlyToolIds
   }
 
+  test("prompt instructs agent that response must begin with the first character of the Kotlin source") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val prompts = mutableListOf<String>()
+
+    fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    prompts.first() shouldContain "first character"
+  }
+
+  test("prompt instructs agent not to revise or repeat its output") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val prompts = mutableListOf<String>()
+
+    fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    prompts.first() shouldContain "Do not revise"
+  }
+
   test("kdocs with --log-level INFO emits an info log entry") {
     val sink = TestSink()
     val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
@@ -330,6 +350,120 @@ val KDocsCommandTest by testSuite {
     fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     tmp.toFile().readText().trim() shouldBe "// line 1\n// line 2"
+  }
+
+  test("response wrapped in code fence with trailing content containing backticks is stripped correctly") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    // After the closing ```, the model appended prose containing ```.
+    // lastIndexOf("```") would find the wrong boundary; line-by-line finds the correct one.
+    val response = "```kotlin\n// revised code\n```\nSee the ``` example above."
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().readText().trim() shouldBe "// revised code"
+  }
+
+  test("code fences wrapping Kotlin with embedded triple-backtick are stripped correctly") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val kotlinCode = "package com.example\n\nval FENCE = \"\"\"\n```\nmarkdown\n```\n\"\"\""
+    val response = "```kotlin\n$kotlinCode\n```"
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().readText().trim() shouldBe kotlinCode
+  }
+
+  // ── kotlin validity check ────────────────────────────────────────────────
+
+  test("multi-line non-Kotlin response is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val response = "I cannot process this file.\nIt appears to have a syntax error."
+
+    val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
+  }
+
+  @Suppress("detekt:SleepInsteadOfDelay")
+  test("multi-line non-Kotlin response does not write to disk") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val lastModifiedBefore = tmp.toFile().lastModified()
+    Thread.sleep(10)
+    val response = "I cannot process this file.\nIt appears to have a syntax error."
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().lastModified() shouldBe lastModifiedBefore
+  }
+
+  test("multi-line non-Kotlin response reports first line as the error reason") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val response = "I cannot process this file.\nIt appears to have a syntax error."
+
+    val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "I cannot process this file."
+  }
+
+  test("response starting with 'package' is treated as valid Kotlin and written") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val response = "package com.example\n\n// revised"
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().readText().trim() shouldBe "package com.example\n\n// revised"
+  }
+
+  // ── last-block extraction ──────────────────────────────────────────────────
+
+  test("response with preamble before code fence extracts and writes the Kotlin code") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val response = "Now I'll write the revised file.\n\n```kotlin\n// revised\n// content\n```"
+
+    val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Modified"
+    tmp.toFile().readText().trim() shouldBe "// revised\n// content"
+  }
+
+  test("response with multiple code blocks uses the last block") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val response = "First attempt:\n\n```kotlin\n// first\n```\n\nRevised:\n\n```kotlin\n// revised\n// better\n```"
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().readText().trim() shouldBe "// revised\n// better"
+  }
+
+  test("response with preamble and non-Kotlin fenced content is listed under Could Not Process") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val response = "Here is a summary:\n\n```\nNo route to host\n```"
+
+    val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.output shouldContain "Could Not Process"
+  }
+
+  @Suppress("detekt:SleepInsteadOfDelay")
+  test("response with preamble and non-Kotlin fenced content does not write to disk") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// original")
+    val lastModifiedBefore = tmp.toFile().lastModified()
+    Thread.sleep(10)
+    val response = "Here is a summary:\n\n```\nNo route to host\n```"
+
+    fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    tmp.toFile().lastModified() shouldBe lastModifiedBefore
   }
 
   // ── single-line response ──────────────────────────────────────────────────
