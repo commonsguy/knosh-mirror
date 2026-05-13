@@ -83,6 +83,21 @@ internal open class PromptedCommand(
     option("--exponential-backoff", help = "Double the retry delay on each attempt instead of using a fixed delay.")
       .flag(default = false)
 
+  /**
+   * Sampling temperature override in [0.0, 2.0]. When `null` (the default), the agent configuration file's temperature
+   * value is used.
+   */
+  val temperature: Double? by
+    option(
+        "--temperature",
+        help = "Sampling temperature in [0.0, 2.0]. Overrides the agent config value. Default: use agent config.",
+      )
+      .convert { value ->
+        val d = value.toDoubleOrNull() ?: fail("Temperature must be a number, got: $value")
+        if (d !in 0.0..2.0) fail("Temperature must be in [0.0, 2.0], got: $d")
+        d
+      }
+
   /** The directory in which log files are written, or `null` when logging to a file is disabled. */
   val logDir: File? by
     option("--log-dir", help = "Directory to write log files. Each run appends to a YYYY-MM-DD.log file.").convert {

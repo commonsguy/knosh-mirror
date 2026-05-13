@@ -86,6 +86,7 @@ public class KooglerApi(
         logFullToolCalls = config.logFullToolCalls,
         maxIterations = config.maxIterations,
         allowedToolIds = config.allowedToolIds,
+        temperature = config.temperature,
       )
     },
   ): String {

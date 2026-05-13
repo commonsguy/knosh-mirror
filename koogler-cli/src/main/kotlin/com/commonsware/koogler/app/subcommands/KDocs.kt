@@ -29,6 +29,9 @@ import kotlinx.coroutines.coroutineScope
 /** Sentinel returned by the agent when a file requires no KDoc changes. */
 private const val NO_CHANGES_SENTINEL = "NO_CHANGES"
 
+/** Default sampling temperature for KDoc generation — low enough to suppress preamble, high enough to vary phrasing. */
+private const val KDOCS_DEFAULT_TEMPERATURE = 0.2
+
 /**
  * Returns the prompt text sent to the agent for a single Kotlin source file.
  *
@@ -216,6 +219,7 @@ internal class KDocs(
             maxIterations = maxIterations,
             retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
             allowedToolIds = readOnlyToolIds,
+            temperature = temperature ?: KDOCS_DEFAULT_TEMPERATURE,
           )
 
         val results =

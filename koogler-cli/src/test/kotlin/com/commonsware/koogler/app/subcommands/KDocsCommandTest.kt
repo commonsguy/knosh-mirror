@@ -559,4 +559,32 @@ val KDocsCommandTest by testSuite {
     receivedFlag = capturedConfigs.first().logFullPrompts
     receivedFlag shouldBe false
   }
+
+  // ── temperature option ───────────────────────────────────────────────────────
+
+  test("kdocs --help lists the --temperature option") {
+    val result = KDocs().test("--help")
+
+    result.output shouldContain "--temperature"
+  }
+
+  test("kdocs uses 0.2 as default temperature when --temperature is not supplied") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val configs = mutableListOf<AgentRunConfig>()
+
+    fakeKDocs(capturedConfigs = configs).test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    configs.first().temperature shouldBe 0.2
+  }
+
+  test("--temperature overrides the KDocs default") {
+    val tmp = Files.createTempFile("koogler-kdocs-test", ".kt")
+    tmp.toFile().writeText("// test")
+    val configs = mutableListOf<AgentRunConfig>()
+
+    fakeKDocs(capturedConfigs = configs).test("--agentId test-agent --temperature 0.5 ${tmp.toAbsolutePath()}")
+
+    configs.first().temperature shouldBe 0.5
+  }
 }

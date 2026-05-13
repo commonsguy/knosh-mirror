@@ -230,6 +230,50 @@ val AIAgentFactoryTest by testSuite {
     agent.agentConfig.maxAgentIterations shouldBe 7
   }
 
+  test("buildAgent() forwards temperature to AIAgent prompt params") {
+    writeTestAgent("echo-agent")
+    val agent =
+      factory.buildAgent(
+        "echo-agent",
+        testPromptExecutor = CapturingPromptExecutor(),
+        testAgentsDir = agentsDir,
+        temperature = 0.5,
+      )
+
+    agent.agentConfig.prompt.params.temperature shouldBe 0.5
+  }
+
+  test("buildAgent() temperature override takes precedence over agent config temperature") {
+    agentsDir.resolve("temp-agent.md").writeText("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
+
+    val agent =
+      factory.buildAgent(
+        "temp-agent",
+        testPromptExecutor = CapturingPromptExecutor(),
+        testAgentsDir = agentsDir,
+        temperature = 0.2,
+      )
+
+    agent.agentConfig.prompt.params.temperature shouldBe 0.2
+  }
+
+  test("buildAgent() uses agent config temperature when override is null") {
+    agentsDir.resolve("temp-agent.md").writeText("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
+
+    val agent =
+      factory.buildAgent("temp-agent", testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+
+    agent.agentConfig.prompt.params.temperature shouldBe 0.7
+  }
+
+  test("buildAgent() prompt params temperature is null when neither override nor agent config provides one") {
+    writeTestAgent("echo-agent")
+    val agent =
+      factory.buildAgent("echo-agent", testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+
+    agent.agentConfig.prompt.params.temperature shouldBe null
+  }
+
   // ── real executor construction (no testPromptExecutor) ────────────────────
 
   test("buildAgent() without testPromptExecutor constructs agent with ollama executor") {

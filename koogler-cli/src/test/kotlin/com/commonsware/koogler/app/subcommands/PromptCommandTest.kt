@@ -494,4 +494,42 @@ val PromptCommandTest by testSuite {
 
     result.statusCode shouldBe 0
   }
+
+  test("prompt --help lists the --temperature option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--temperature"
+  }
+
+  test("--temperature value is passed to executor as config.temperature") {
+    var capturedTemperature: Double? = null
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    Prompt(
+        executor = { _, _, _, config ->
+          capturedTemperature = config.temperature
+          "ok"
+        }
+      )
+      .test("--agentId test-prompt --temperature 0.3 --promptFile ${tmp.toAbsolutePath()}")
+
+    capturedTemperature shouldBe 0.3
+  }
+
+  test("without --temperature flag executor receives null config.temperature") {
+    var capturedTemperature: Double? = -1.0
+    val tmp = Files.createTempFile("koogler-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    Prompt(
+        executor = { _, _, _, config ->
+          capturedTemperature = config.temperature
+          "ok"
+        }
+      )
+      .test("--agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    capturedTemperature shouldBe null
+  }
 }

@@ -90,6 +90,7 @@ internal class Prompt(
               logFullToolCalls = logFullToolCalls,
               maxIterations = maxIterations,
               retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
+              temperature = temperature,
             ),
           )
 

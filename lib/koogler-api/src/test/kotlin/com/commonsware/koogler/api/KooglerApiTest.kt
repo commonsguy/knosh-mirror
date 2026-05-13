@@ -256,6 +256,26 @@ val KooglerApiTest by testSuite {
 
   test("AgentRunConfig allowedToolIds defaults to null") { AgentRunConfig().allowedToolIds shouldBe null }
 
+  test("AgentRunConfig temperature defaults to null") { AgentRunConfig().temperature shouldBe null }
+
+  test("runPrompt() forwards temperature to buildAgent lambda") {
+    writeTestAgent("echo-agent")
+    var capturedTemperature: Double? = -1.0
+
+    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(temperature = 0.3)) { agentId ->
+      factory
+        .buildAgent(
+          agentId,
+          testPromptExecutor = CapturingPromptExecutor(),
+          testAgentsDir = agentsDir,
+          temperature = 0.3,
+        )
+        .also { capturedTemperature = it.agentConfig.prompt.params.temperature }
+    }
+
+    capturedTemperature shouldBe 0.3
+  }
+
   test("runPrompt() logs prompt input at INFO") {
     val sink = TestSink()
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())

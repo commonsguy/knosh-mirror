@@ -115,6 +115,8 @@ public class AIAgentFactory(
    * @param maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
    * @param allowedToolIds when `null`, all tools are available; when empty, no tools are available; when non-empty,
    *   only the listed tool IDs are offered to the agent; defaults to `null`
+   * @param temperature sampling temperature override in [0.0, 2.0]; when `null` (the default), the agent configuration
+   *   file's temperature value is used; overrides the agent config value when provided
    * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
@@ -130,6 +132,7 @@ public class AIAgentFactory(
     logFullToolCalls: Boolean = false,
     maxIterations: Int = 50,
     allowedToolIds: List<String>? = null,
+    temperature: Double? = null,
     envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> {
     val kooglerConfig = kooglerConfigDeferred.await()
@@ -179,7 +182,7 @@ public class AIAgentFactory(
           contextLength = agentConfig.contextLength,
         ),
       toolRegistry = toolSet.build(agentConfig, logFullToolCalls, allowedToolIds),
-      temperature = agentConfig.temperature,
+      temperature = temperature ?: agentConfig.temperature,
       maxIterations = maxIterations,
       systemPrompt =
         assembleSystemPrompt(
