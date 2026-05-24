@@ -21,3 +21,7 @@ The shared build logic was extracted to a convention plugin located in `buildSrc
 
 This project uses a version catalog (see `gradle/libs.versions.toml`) to declare and version dependencies
 and both a build cache and a configuration cache (see `gradle.properties`).
+
+## Provider Support
+
+Anthropic and OpenAI are supported via stable Koog 1.0.0 releases. Mistral AI support is available through `ai.koog:prompt-executor-mistralai-client-jvm:1.0.0-beta` and should be considered beta quality.

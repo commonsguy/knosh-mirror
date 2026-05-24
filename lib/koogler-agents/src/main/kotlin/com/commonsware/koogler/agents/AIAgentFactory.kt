@@ -2,9 +2,14 @@ package com.commonsware.koogler.agents
 
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.fail
+import ai.koog.http.client.ktor.KtorKoogHttpClient
+import ai.koog.prompt.executor.clients.LLModelDefinitions
 import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
+import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
 import ai.koog.prompt.executor.clients.mistralai.MistralAILLMClient
+import ai.koog.prompt.executor.clients.mistralai.MistralAIModels
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
+import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.executor.ollama.client.OllamaClient
@@ -30,6 +35,40 @@ private val providers =
     "openai" to LLMProvider.OpenAI,
     "ollama" to LLMProvider.Ollama,
   )
+
+private val providerModelDefinitions: Map<LLMProvider, LLModelDefinitions> =
+  mapOf(
+    LLMProvider.Anthropic to AnthropicModels,
+    LLMProvider.MistralAI to MistralAIModels,
+    LLMProvider.OpenAI to OpenAIModels,
+  )
+
+/**
+ * Resolves the canonical [LLModel] for [provider] and [modelId] from the provider's registered model list.
+ *
+ * Returns the exact singleton instance used by the provider's LLM client (required for [AnthropicLLMClient],
+ * [OpenAILLMClient], and [MistralAILLMClient] to resolve the API model string via their internal `modelVersionsMap`).
+ * Falls back to constructing a minimal [LLModel] for Ollama and any unrecognized model ID.
+ *
+ * @param provider the LLM provider
+ * @param modelId the model identifier string from the agent config (e.g. `"claude-sonnet-4-6"`)
+ * @param fallbackContextLength context length to use when falling back to a constructed model
+ * @return the resolved [LLModel]
+ */
+private fun resolveModel(provider: LLMProvider, modelId: String, fallbackContextLength: Long): LLModel =
+  providerModelDefinitions[provider]?.models?.find { it.id == modelId }
+    ?: LLModel(
+      provider = provider,
+      id = modelId,
+      capabilities =
+        listOf(
+          LLMCapability.Completion,
+          LLMCapability.Temperature,
+          LLMCapability.Schema.JSON.Basic,
+          LLMCapability.Tools,
+        ),
+      contextLength = fallbackContextLength,
+    )
 
 /**
  * Resolves an API key from a config-file value or an environment variable.
@@ -89,9 +128,10 @@ private fun createDefaultOllamaHttpClient(): HttpClient =
  *
  * @param scope the coroutine scope used to launch the config-loading task; must outlive this factory
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
- * @param ollamaHttpClientFactory factory that produces the [HttpClient] used as the base client for every
- *   [OllamaClient] created by this factory; the produced client is closed when this factory is closed. Defaults to a
- *   [CIO]-backed client with [HttpRequestRetry] configured for [NoRouteToHostException].
+ * @param ollamaHttpClientFactory factory that produces the Ktor [HttpClient] used as the base client for every
+ *   [OllamaClient] created by this factory; the produced client is wrapped in [KtorKoogHttpClient.Factory] and closed
+ *   when this factory is closed. Defaults to a [CIO]-backed client with [HttpRequestRetry] configured for
+ *   [NoRouteToHostException].
  */
 public class AIAgentFactory(
   scope: CoroutineScope,
@@ -102,7 +142,9 @@ public class AIAgentFactory(
     loadKooglerConfig(dispatcher = dispatcher)
   }
   private val toolSet = KooglerToolSet(dispatcher)
-  private val ollamaHttpClient: HttpClient = ollamaHttpClientFactory()
+  private val ollamaBaseHttpClient: HttpClient = ollamaHttpClientFactory()
+  private val ollamaKoogHttpClientFactory: KtorKoogHttpClient.Factory =
+    KtorKoogHttpClient.Factory(baseClient = ollamaBaseHttpClient)
 
   /**
    * Builds an [AIAgent] ready to run a single prompt.
@@ -167,7 +209,10 @@ public class AIAgentFactory(
       testPromptExecutor
         ?: run {
           val entries = buildList {
-            add(LLMProvider.Ollama to OllamaClient(kooglerConfig.ollamaURL, baseClient = ollamaHttpClient))
+            add(
+              LLMProvider.Ollama to
+                OllamaClient(httpClientFactory = ollamaKoogHttpClientFactory, baseUrl = kooglerConfig.ollamaURL)
+            )
             optionalApiKey(kooglerConfig.anthropicApiKey, "ANTHROPIC_API_KEY", envLookup)?.let {
               add(LLMProvider.Anthropic to AnthropicLLMClient(it))
             }
@@ -198,19 +243,7 @@ public class AIAgentFactory(
 
     return AIAgent(
       promptExecutor = promptExecutor,
-      llmModel =
-        LLModel(
-          provider = llmProvider,
-          id = agentConfig.modelName,
-          capabilities =
-            listOf(
-              LLMCapability.Completion,
-              LLMCapability.Temperature,
-              LLMCapability.Schema.JSON.Basic,
-              LLMCapability.Tools,
-            ),
-          contextLength = agentConfig.contextLength,
-        ),
+      llmModel = resolveModel(llmProvider, agentConfig.modelName, agentConfig.contextLength),
       toolRegistry = toolSet.build(agentConfig, logFullToolCalls, allowedToolIds),
       temperature = temperature ?: agentConfig.temperature,
       maxIterations = maxIterations,
@@ -247,6 +280,6 @@ public class AIAgentFactory(
 
   override fun close() {
     toolSet.close()
-    ollamaHttpClient.close()
+    ollamaBaseHttpClient.close()
   }
 }

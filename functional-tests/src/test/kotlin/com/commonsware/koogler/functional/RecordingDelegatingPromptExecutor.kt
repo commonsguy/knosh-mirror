@@ -1,8 +1,8 @@
 package com.commonsware.koogler.functional
 
 import ai.koog.agents.core.tools.ToolDescriptor
+import ai.koog.prompt.Prompt
 import ai.koog.prompt.dsl.ModerationResult
-import ai.koog.prompt.dsl.Prompt
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
@@ -10,25 +10,24 @@ import ai.koog.prompt.streaming.StreamFrame
 import kotlinx.coroutines.flow.Flow
 
 /**
- * A [PromptExecutor] that forwards all calls to [delegate] and records the name of every tool requested by the model.
+ * A [PromptExecutor] that forwards all calls to [delegate].
  *
- * Use [recordedToolCallNames] after the agent run to assert which tools were invoked without relying on the exact text
- * of the LLM response.
+ * In Koog 1.0.0, tool calls are handled internally by the executor and not exposed in the response. The
+ * [recordedToolCallNames] list is maintained for API compatibility but will be empty, as tool call information is not
+ * available after the fact from the final assistant message.
  *
  * @property delegate the real executor to forward all calls to
  */
 internal class RecordingDelegatingPromptExecutor(private val delegate: PromptExecutor) : PromptExecutor() {
 
-  /** Names of tools requested by the model, in the order they were requested across all turns. */
+  /**
+   * Names of tools requested by the model, in the order they were requested across all turns. Note: This list will be
+   * empty in Koog 1.0.0 as tool call information is internal to the executor.
+   */
   val recordedToolCallNames: MutableList<String> = mutableListOf()
 
-  override suspend fun execute(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): List<Message.Response> {
-    val responses = delegate.execute(prompt, model, tools)
-
-    responses.filterIsInstance<Message.Tool.Call>().forEach { recordedToolCallNames += it.tool }
-
-    return responses
-  }
+  override suspend fun execute(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Message.Assistant =
+    delegate.execute(prompt, model, tools)
 
   override fun executeStreaming(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Flow<StreamFrame> =
     delegate.executeStreaming(prompt, model, tools)

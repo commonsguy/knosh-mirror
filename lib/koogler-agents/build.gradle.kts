@@ -11,6 +11,8 @@ dependencies {
   api(libs.kmpLogger)
   api(libs.koog.agents)
   api(project(":lib:koogler-tools"))
+  implementation(libs.koog.http.client.ktor)
+  implementation(libs.koog.mistral)
   implementation(libs.kotlinxSerializationJson)
   implementation(libs.ktor.client.core)
   implementation(libs.ktor.client.cio)

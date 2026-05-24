@@ -55,7 +55,7 @@ val KooglerApiTest by testSuite {
 
     val userMessages = executor.capturedPrompts.last().messages.filterIsInstance<Message.User>()
     userMessages shouldHaveSize 1
-    userMessages.first().content shouldBe "test input"
+    userMessages.first().textContent() shouldBe "test input"
   }
 
   test("runPrompt() returns error message for unknown agentId") {

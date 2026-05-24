@@ -2,7 +2,7 @@ package com.commonsware.koogler.agents
 
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.ToolException
-import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
+import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
@@ -106,7 +106,7 @@ val AIAgentFactoryTest by testSuite {
   test("system prompt appears in agent messages") {
     val agent =
       AIAgent(
-        promptExecutor = simpleOllamaAIExecutor("http://localhost:11434"),
+        promptExecutor = CapturingPromptExecutor(),
         llmModel =
           LLModel(provider = LLMProvider.Ollama, id = "test-model", capabilities = listOf(), contextLength = 131_072L),
         systemPrompt = "You are a helpful assistant.",
@@ -115,13 +115,13 @@ val AIAgentFactoryTest by testSuite {
     val systemMessages = agent.agentConfig.prompt.messages.filterIsInstance<Message.System>()
 
     systemMessages shouldHaveSize 1
-    systemMessages.first().content shouldBe "You are a helpful assistant."
+    systemMessages.first().textContent() shouldBe "You are a helpful assistant."
   }
 
   test("agent messages contains exactly one system message when system prompt is set") {
     val agent =
       AIAgent(
-        promptExecutor = simpleOllamaAIExecutor("http://localhost:11434"),
+        promptExecutor = CapturingPromptExecutor(),
         llmModel =
           LLModel(provider = LLMProvider.Ollama, id = "test-model", capabilities = listOf(), contextLength = 131_072L),
         systemPrompt = "Be concise.",
@@ -158,7 +158,7 @@ val AIAgentFactoryTest by testSuite {
 
     val userMessages = executor.capturedPrompts.last().messages.filterIsInstance<Message.User>()
     userMessages shouldHaveSize 1
-    userMessages.first().content shouldBe "test input"
+    userMessages.first().textContent() shouldBe "test input"
   }
 
   test("buildAgent() throws AgentConfigException for unknown agentId") {
@@ -265,6 +265,21 @@ val AIAgentFactoryTest by testSuite {
       factory.buildAgent("echo-agent", testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
 
     agent.agentConfig.model.capabilities.orEmpty() shouldContain LLMCapability.Completion
+  }
+
+  test("buildAgent() resolves canonical LLModel for known Anthropic model") {
+    val dir = Files.createTempDirectory("koogler-factory-anthropic-model")
+    dir.resolve("anthropic-agent.md").writeText("---\nmodel: anthropic/claude-sonnet-4-6\n---\nSystem prompt.")
+
+    val agent =
+      factory.buildAgentInternal(
+        "anthropic-agent",
+        testPromptExecutor = CapturingPromptExecutor(),
+        testAgentsDir = dir,
+        testKooglerConfig = KooglerConfig(anthropicApiKey = "test-key"),
+      )
+
+    agent.agentConfig.model shouldBe AnthropicModels.Sonnet_4_6
   }
 
   test("buildAgent() uses agent config temperature when override is null") {

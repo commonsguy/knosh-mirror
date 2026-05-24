@@ -1,8 +1,8 @@
 package com.commonsware.koogler.agents
 
 import ai.koog.agents.core.tools.ToolDescriptor
+import ai.koog.prompt.Prompt
 import ai.koog.prompt.dsl.ModerationResult
-import ai.koog.prompt.dsl.Prompt
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
@@ -27,11 +27,11 @@ public class CapturingPromptExecutor(private val response: String = "mock respon
   /** Every tool descriptor list passed to [execute], in call order. */
   public val capturedTools: MutableList<List<ToolDescriptor>> = mutableListOf()
 
-  override suspend fun execute(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): List<Message.Response> {
+  override suspend fun execute(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Message.Assistant {
     capturedPrompts += prompt
     capturedTools += tools
 
-    return listOf(Message.Assistant(response, ResponseMetaInfo(Instant.DISTANT_PAST)))
+    return Message.Assistant(response, ResponseMetaInfo(Instant.DISTANT_PAST))
   }
 
   override fun executeStreaming(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Flow<StreamFrame> =
