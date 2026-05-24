@@ -134,8 +134,32 @@ public class AIAgentFactory(
     allowedToolIds: List<String>? = null,
     temperature: Double? = null,
     envLookup: (String) -> String? = System::getenv,
+  ): AIAgent<String, String> =
+    buildAgentInternal(
+      agentId = agentId,
+      testPromptExecutor = testPromptExecutor,
+      testAgentsDir = testAgentsDir,
+      testKooglerConfig = null,
+      logFullToolCalls = logFullToolCalls,
+      maxIterations = maxIterations,
+      allowedToolIds = allowedToolIds,
+      temperature = temperature,
+      envLookup = envLookup,
+    )
+
+  @Suppress("detekt:LongParameterList", "detekt:CyclomaticComplexMethod")
+  internal suspend fun buildAgentInternal(
+    agentId: String,
+    testPromptExecutor: PromptExecutor? = null,
+    testAgentsDir: Path? = null,
+    testKooglerConfig: KooglerConfig? = null,
+    logFullToolCalls: Boolean = false,
+    maxIterations: Int = 50,
+    allowedToolIds: List<String>? = null,
+    temperature: Double? = null,
+    envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> {
-    val kooglerConfig = kooglerConfigDeferred.await()
+    val kooglerConfig = testKooglerConfig ?: kooglerConfigDeferred.await()
     val agentsDir = testAgentsDir ?: Path.of(expandHome(kooglerConfig.agentsDir))
     val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir)
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
@@ -178,7 +202,13 @@ public class AIAgentFactory(
         LLModel(
           provider = llmProvider,
           id = agentConfig.modelName,
-          capabilities = listOf(LLMCapability.Temperature, LLMCapability.Schema.JSON.Basic, LLMCapability.Tools),
+          capabilities =
+            listOf(
+              LLMCapability.Completion,
+              LLMCapability.Temperature,
+              LLMCapability.Schema.JSON.Basic,
+              LLMCapability.Tools,
+            ),
           contextLength = agentConfig.contextLength,
         ),
       toolRegistry = toolSet.build(agentConfig, logFullToolCalls, allowedToolIds),

@@ -3,12 +3,14 @@ package com.commonsware.koogler.agents
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.ToolException
 import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
+import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -257,6 +259,14 @@ val AIAgentFactoryTest by testSuite {
     agent.agentConfig.prompt.params.temperature shouldBe 0.2
   }
 
+  test("buildAgent() LLModel includes Completion capability") {
+    writeTestAgent("echo-agent")
+    val agent =
+      factory.buildAgent("echo-agent", testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+
+    agent.agentConfig.model.capabilities.orEmpty() shouldContain LLMCapability.Completion
+  }
+
   test("buildAgent() uses agent config temperature when override is null") {
     agentsDir.resolve("temp-agent.md").writeText("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
 
@@ -304,7 +314,12 @@ val AIAgentFactoryTest by testSuite {
     dir.resolve("anthropic-agent.md").writeText("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
 
     shouldThrow<AgentConfigException> {
-        factory.buildAgent("anthropic-agent", testAgentsDir = dir, envLookup = { null })
+        factory.buildAgentInternal(
+          "anthropic-agent",
+          testAgentsDir = dir,
+          testKooglerConfig = KooglerConfig(),
+          envLookup = { null },
+        )
       }
       .message shouldContain "ANTHROPIC_API_KEY"
   }
@@ -313,7 +328,14 @@ val AIAgentFactoryTest by testSuite {
     val dir = Files.createTempDirectory("koogler-factory-openai-nokey")
     dir.resolve("openai-agent.md").writeText("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.")
 
-    shouldThrow<AgentConfigException> { factory.buildAgent("openai-agent", testAgentsDir = dir, envLookup = { null }) }
+    shouldThrow<AgentConfigException> {
+        factory.buildAgentInternal(
+          "openai-agent",
+          testAgentsDir = dir,
+          testKooglerConfig = KooglerConfig(),
+          envLookup = { null },
+        )
+      }
       .message shouldContain "OPENAI_API_KEY"
   }
 
@@ -321,7 +343,14 @@ val AIAgentFactoryTest by testSuite {
     val dir = Files.createTempDirectory("koogler-factory-mistral-nokey")
     dir.resolve("mistral-agent.md").writeText("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
 
-    shouldThrow<AgentConfigException> { factory.buildAgent("mistral-agent", testAgentsDir = dir, envLookup = { null }) }
+    shouldThrow<AgentConfigException> {
+        factory.buildAgentInternal(
+          "mistral-agent",
+          testAgentsDir = dir,
+          testKooglerConfig = KooglerConfig(),
+          envLookup = { null },
+        )
+      }
       .message shouldContain "MISTRAL_API_KEY"
   }
 
