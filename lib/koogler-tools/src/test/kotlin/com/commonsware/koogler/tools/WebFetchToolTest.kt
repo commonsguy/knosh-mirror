@@ -11,7 +11,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -25,16 +24,13 @@ val WebFetchToolTest by testSuite {
     status: HttpStatusCode = HttpStatusCode.OK,
     contentType: String = "text/html; charset=utf-8",
   ): WebFetchTool {
-    val client =
-      HttpClient(MockEngine { respond(content, status, headersOf(HttpHeaders.ContentType, contentType)) }) {
-        install(HttpTimeout)
-      }
+    val client = HttpClient(MockEngine { respond(content, status, headersOf(HttpHeaders.ContentType, contentType)) })
 
     return WebFetchTool(client)
   }
 
   fun makeTool(handler: MockRequestHandler): WebFetchTool {
-    val client = HttpClient(MockEngine(handler)) { install(HttpTimeout) }
+    val client = HttpClient(MockEngine(handler))
 
     return WebFetchTool(client)
   }

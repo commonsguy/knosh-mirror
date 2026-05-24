@@ -18,13 +18,13 @@ import net.mamoe.yamlkt.YamlMap
  * Files that are disabled, have no frontmatter, or are missing the required `model` field are silently skipped (null
  * from internal parsing). Files whose YAML cannot be decoded are represented as [ParseError].
  */
-public sealed class AgentEntryResult {
+public sealed interface AgentEntryResult {
   /**
    * A successfully parsed, enabled agent with a valid model.
    *
    * @property entry the parsed [AgentEntry]
    */
-  public class Valid(public val entry: AgentEntry) : AgentEntryResult()
+  public class Valid(public val entry: AgentEntry) : AgentEntryResult
 
   /**
    * An agent file whose YAML frontmatter could not be decoded.
@@ -32,7 +32,7 @@ public sealed class AgentEntryResult {
    * @property name the agent identifier derived from the filename (without `.md`)
    * @property message a human-readable description of the parse failure
    */
-  public class ParseError(public val name: String, public val message: String) : AgentEntryResult()
+  public class ParseError(public val name: String, public val message: String) : AgentEntryResult
 }
 
 /**

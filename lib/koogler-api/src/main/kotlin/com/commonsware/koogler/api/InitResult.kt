@@ -10,12 +10,12 @@ import java.nio.file.Path
  *
  * @see initKooglerConfig
  */
-public sealed class InitResult {
+public sealed interface InitResult {
   /** The config file was written successfully. */
-  @Poko public class Success(public val path: Path) : InitResult()
+  @Poko public class Success(public val path: Path) : InitResult
 
   /** The config file could not be written. */
-  @Poko public class Failure(public val message: String) : InitResult()
+  @Poko public class Failure(public val message: String) : InitResult
 }
 
 /**
