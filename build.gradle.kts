@@ -5,24 +5,24 @@ plugins {
 }
 
 dependencies {
-  dokka(project(":koogler-cli"))
-  dokka(project(":lib:koogler-api"))
-  dokka(project(":lib:koogler-tools"))
+  dokka(project(":knosh-cli"))
+  dokka(project(":lib:knosh-api"))
+  dokka(project(":lib:knosh-tools"))
   kover(project(":functional-tests"))
-  kover(project(":koogler-cli"))
-  kover(project(":lib:koogler-agents"))
-  kover(project(":lib:koogler-api"))
-  kover(project(":lib:koogler-tools"))
+  kover(project(":knosh-cli"))
+  kover(project(":lib:knosh-agents"))
+  kover(project(":lib:knosh-api"))
+  kover(project(":lib:knosh-tools"))
 }
 
 dokka {
-  moduleName = "Koogler"
+  moduleName = "Knosh"
 }
 
 kover {
   reports {
     total {
-      html { title = "Koogler Coverage" }
+      html { title = "Knosh Coverage" }
       xml {}
     }
   }

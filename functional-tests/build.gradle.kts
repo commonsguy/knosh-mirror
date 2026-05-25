@@ -7,8 +7,8 @@ dependencies {
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
   testImplementation(libs.slf4jNop)
-  testImplementation(project(":lib:koogler-agents"))
-  testImplementation(project(":lib:koogler-api"))
+  testImplementation(project(":lib:knosh-agents"))
+  testImplementation(project(":lib:knosh-api"))
 }
 
 tasks.named<Test>("test") { workingDir = projectDir }

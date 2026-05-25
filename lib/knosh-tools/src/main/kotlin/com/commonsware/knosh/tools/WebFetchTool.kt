@@ -1,0 +1,168 @@
+package com.commonsware.knosh.tools
+
+import ai.koog.agents.core.tools.SimpleTool
+import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.validate
+import ai.koog.serialization.typeToken
+import com.fleeksoft.ksoup.Ksoup
+import com.mltheuser.khtmlmarkdown.KHtmlToMarkdown
+import dev.drewhamilton.poko.Poko
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readAvailable
+import java.io.ByteArrayOutputStream
+import kotlinx.serialization.Serializable
+
+private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+private const val DEFAULT_TIMEOUT_SECONDS = 30
+private const val MAX_TIMEOUT_SECONDS = 120
+private const val BODY_READ_BUFFER_SIZE = 8192
+private const val MILLIS_PER_SECOND = 1000L
+private const val CF_MITIGATED_HEADER = "cf-mitigated"
+private const val PRIMARY_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+private val STRIP_TAGS = setOf("script", "style", "noscript", "iframe", "object", "embed")
+private val STRIP_SELECTOR = STRIP_TAGS.joinToString(", ")
+private val VALID_FORMATS = setOf("markdown", "html", "text")
+
+// Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
+private val DESCRIPTION =
+  """
+  You MUST use this tool to fetch content from URLs. You do not have access to a shell, Bash, curl, wget, or any command-line tools — do not guess the content of web pages.
+
+  Usage:
+  - url must start with http:// or https://
+  - format: "markdown" (default) converts HTML to Markdown; "html" returns raw HTML; "text" returns plain text
+  - Images are not supported and will return an error
+  - Maximum response size is 5 MB; larger responses are truncated with a note appended
+  - Timeout is configurable from 1 to 120 seconds (default 30)
+  """
+    .trimIndent()
+
+/**
+ * Tool that fetches a URL and returns its content as markdown, plain text, or raw HTML.
+ *
+ * @param client the HTTP client used to perform fetches
+ */
+public class WebFetchTool(private val client: HttpClient) :
+  SimpleTool<WebFetchTool.Args>(argsType = typeToken<Args>(), name = "web-fetch", description = DESCRIPTION) {
+  private val fallbackUserAgent = "knosh-$KNOSH_VERSION"
+
+  /**
+   * Arguments for [WebFetchTool].
+   *
+   * @property url the URL to fetch; must start with `http://` or `https://`
+   * @property format the output format: `markdown`, `html`, or `text`; defaults to `markdown`
+   * @property timeout the request timeout in seconds (1–120, default 30)
+   */
+  @Serializable
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The URL to fetch. Must start with http:// or https://.") public val url: String,
+    @property:LLMDescription(
+      "OPTIONAL. Output format: 'markdown' (default) converts HTML to Markdown, " +
+        "'html' returns raw HTML, 'text' returns plain text stripped of markup."
+    )
+    public val format: String = "markdown",
+    @property:LLMDescription("OPTIONAL. Timeout in seconds (1-120). Defaults to 30.")
+    public val timeout: Int = DEFAULT_TIMEOUT_SECONDS,
+  )
+
+  /**
+   * Fetches the given URL and returns its content in the requested format.
+   *
+   * @param args the URL, format, and timeout for this request
+   * @return the fetched content, or an error message string if the request failed
+   */
+  override suspend fun execute(args: Args): String {
+    validate(args.url.startsWith("http://") || args.url.startsWith("https://")) {
+      "url must start with http:// or https://"
+    }
+    validate(args.format in VALID_FORMATS) { "format must be one of: markdown, html, text" }
+
+    val timeoutSeconds =
+      if (args.timeout == 0) DEFAULT_TIMEOUT_SECONDS else args.timeout.coerceIn(1, MAX_TIMEOUT_SECONDS)
+    val acceptHeader =
+      if (args.format == "text") {
+        "text/plain,text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+      } else {
+        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+      }
+    var response = fetchOnce(args.url, PRIMARY_USER_AGENT, acceptHeader, timeoutSeconds)
+
+    if (response.status == HttpStatusCode.Forbidden && CF_MITIGATED_HEADER in response.headers) {
+      response = fetchOnce(args.url, fallbackUserAgent, acceptHeader, timeoutSeconds)
+    }
+
+    val contentType = response.headers[HttpHeaders.ContentType].orEmpty()
+    val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+    val error = checkResponse(response, contentType, contentLength)
+
+    if (error != null) return error
+
+    val (bodyBytes, truncated) = readBodyBytes(response)
+    val body = String(bodyBytes, Charsets.UTF_8)
+    val content = if (contentType.contains("text/html")) processHtml(body, args.format) else body
+
+    return if (truncated) "$content\n\n(Response truncated at 5 MB)" else content
+  }
+
+  private fun checkResponse(response: HttpResponse, contentType: String, contentLength: Long?): String? =
+    when {
+      !response.status.isSuccess() -> "Error: HTTP ${response.status.value} ${response.status.description}"
+      contentType.startsWith("image/") -> "Error: Image content is not supported"
+      contentLength != null && contentLength > MAX_RESPONSE_BYTES ->
+        "Error: Response too large: $contentLength bytes (limit is 5 MB)"
+      else -> null
+    }
+
+  @Suppress("RedundantSuspendModifier") // suspend inline functions not recognized as suspension points until Detekt 2.x
+  private suspend fun fetchOnce(
+    url: String,
+    userAgent: String,
+    acceptHeader: String,
+    timeoutSeconds: Int,
+  ): HttpResponse =
+    client.get(url) {
+      timeout { requestTimeoutMillis = timeoutSeconds * MILLIS_PER_SECOND }
+      header(HttpHeaders.UserAgent, userAgent)
+      header(HttpHeaders.Accept, acceptHeader)
+    }
+
+  @Suppress("RedundantSuspendModifier") // suspend inline functions not recognized as suspension points until Detekt 2.x
+  private suspend fun readBodyBytes(response: HttpResponse): Pair<ByteArray, Boolean> {
+    val cap = MAX_RESPONSE_BYTES + 1
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(BODY_READ_BUFFER_SIZE)
+    var totalRead = 0
+    val channel = response.bodyAsChannel()
+
+    while (totalRead < cap) {
+      val read = channel.readAvailable(buf, 0, minOf(buf.size, cap - totalRead))
+      if (read < 0) break
+      out.write(buf, 0, read)
+      totalRead += read
+    }
+
+    val truncated = totalRead >= cap
+
+    return Pair(if (truncated) out.toByteArray().copyOf(MAX_RESPONSE_BYTES) else out.toByteArray(), truncated)
+  }
+
+  private fun processHtml(body: String, format: String): String {
+    if (format == "html") return body
+
+    val doc = Ksoup.parse(body)
+
+    doc.select(STRIP_SELECTOR).remove()
+    return if (format == "markdown") KHtmlToMarkdown.Builder().build().convert(doc.html()) else doc.body().text()
+  }
+}

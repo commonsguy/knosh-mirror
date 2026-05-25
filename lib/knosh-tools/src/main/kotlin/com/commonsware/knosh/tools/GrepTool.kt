@@ -1,0 +1,154 @@
+package com.commonsware.knosh.tools
+
+import ai.koog.agents.core.tools.SimpleTool
+import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.fail
+import ai.koog.agents.core.tools.validate
+import ai.koog.serialization.typeToken
+import com.commonsware.knosh.tools.util.resolveSearchRoot
+import com.commonsware.knosh.tools.util.walkMatchingFiles
+import dev.drewhamilton.poko.Poko
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.exists
+import kotlin.io.path.isDirectory
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+
+private const val MATCH_LIMIT = 100
+private const val MAX_LINE_LENGTH = 2000
+
+// Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
+private val DESCRIPTION =
+  """
+  You MUST use this tool to search file contents for text matching a pattern. You do not have access to a shell, Bash, or any command-line tools — do not guess whether files contain specific content.
+
+  Usage:
+  - Results are grouped by file and sorted by modification time (most recent first)
+  - pattern uses Java regex syntax (java.util.regex)
+  - include is an optional Java glob pattern restricting which files are searched (e.g. "*.kt",
+    "**/*.json"); same syntax as the glob tool — **/*.ext requires at least one directory separator
+    before the filename, so use *.ext to match files directly in the search root; if omitted, all
+    files are searched
+  - Returns at most $MATCH_LIMIT matches; if truncated, a note is appended
+  - Returns "No matches found" if nothing matches
+  - Unreadable and binary files are silently skipped
+  """
+    .trimIndent()
+
+/**
+ * Tool that searches files in a directory tree for lines matching a Java regex pattern, returning results grouped by
+ * file and sorted by modification time (most recent first).
+ *
+ * @param dispatcher the coroutine dispatcher used for file I/O
+ */
+public class GrepTool(private val dispatcher: CoroutineDispatcher) :
+  SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = DESCRIPTION) {
+  /**
+   * Arguments for [GrepTool].
+   *
+   * @property pattern the Java regex pattern to search for in file contents
+   * @property path the directory to search; defaults to the current working directory
+   * @property include an optional Java glob pattern restricting which files are searched
+   */
+  @Serializable
+  @Poko
+  public class Args(
+    @property:LLMDescription("REQUIRED. The Java regex pattern to search for in file contents.")
+    public val pattern: String,
+    @property:LLMDescription(
+      "OPTIONAL. The directory to search in. Defaults to the current working directory. " +
+        "IMPORTANT: Omit this field to use the default directory. " +
+        "DO NOT enter \"undefined\" or \"null\" — simply omit it for the default behavior."
+    )
+    public val path: String? = null,
+    @property:LLMDescription(
+      "OPTIONAL. Java glob pattern to restrict which files are searched (e.g. \"*.kt\", \"**/*.json\"). " +
+        "Note: **/*.ext requires at least one directory separator before the filename; " +
+        "use *.ext to match files directly in the search root. If omitted, all files are searched."
+    )
+    public val include: String? = null,
+  ) : HasFilesystemPaths {
+    override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
+  }
+
+  private data class Match(val path: Path, val lineNumber: Int, val lineText: String, val fileMtime: Long)
+
+  /**
+   * Searches files under the search root for lines matching [Args.pattern], returning results grouped by file and
+   * sorted by modification time descending (most recent first).
+   *
+   * @param args the pattern, optional search root, and optional file glob filter
+   * @return formatted match results, or `"No matches found"` if nothing matches
+   */
+  override suspend fun execute(args: Args): String =
+    withContext(dispatcher) {
+      val root = resolveSearchRoot(args.path)
+
+      validate(root.exists()) { "Path does not exist: $root" }
+      validate(root.isDirectory()) { "Path is not a directory: $root" }
+
+      val regex =
+        try {
+          Regex(args.pattern)
+        } catch (e: IllegalArgumentException) {
+          fail("Invalid regex pattern '${args.pattern}': ${e.message}")
+        }
+      val cap = MATCH_LIMIT + 1
+      val collected =
+        walkMatchingFiles(root, args.include).use { stream ->
+          stream.flatMap { file -> findMatchesInFile(file, regex).stream() }.limit(cap.toLong()).toList()
+        }
+      val truncated = collected.size > MATCH_LIMIT
+      val matches = if (truncated) collected.take(MATCH_LIMIT) else collected
+      val sorted = matches.sortedWith(compareByDescending<Match> { it.fileMtime }.thenBy { it.lineNumber })
+
+      if (sorted.isEmpty()) {
+        "No matches found"
+      } else {
+        buildString {
+          append("Found ${matches.size} matches")
+          append("\n")
+          sorted
+            .groupBy { it.path }
+            .forEach { (filePath, fileMatches) ->
+              append("\n")
+              append("$filePath:\n")
+              fileMatches.forEach { match -> append(" Line ${match.lineNumber}: ${match.lineText}\n") }
+            }
+          if (truncated) {
+            append(
+              "\n(Results truncated: showing first $MATCH_LIMIT matches." +
+                " Consider using a more specific path or pattern.)"
+            )
+          }
+        }
+      }
+    }
+
+  // Intentionally swallows IOException: unreadable and binary files are silently skipped,
+  // matching Ripgrep's --no-messages behaviour.
+  @Suppress("SwallowedException")
+  private fun findMatchesInFile(file: Path, regex: Regex): List<Match> =
+    try {
+      val mtime = Files.getLastModifiedTime(file).toMillis()
+
+      Files.newBufferedReader(file, Charsets.UTF_8).use { reader ->
+        reader
+          .lineSequence()
+          .mapIndexedNotNull { index, line ->
+            if (regex.containsMatchIn(line)) {
+              val text = if (line.length > MAX_LINE_LENGTH) line.substring(0, MAX_LINE_LENGTH) + "..." else line
+              Match(path = file, lineNumber = index + 1, lineText = text, fileMtime = mtime)
+            } else {
+              null
+            }
+          }
+          .toList()
+      }
+    } catch (e: IOException) {
+      emptyList()
+    }
+}

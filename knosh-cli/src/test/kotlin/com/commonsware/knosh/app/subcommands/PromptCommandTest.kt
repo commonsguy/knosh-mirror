@@ -1,0 +1,535 @@
+package com.commonsware.knosh.app.subcommands
+
+import com.commonsware.knosh.api.AgentRunConfig
+import com.commonsware.knosh.api.RetryPolicy
+import com.commonsware.knosh.app.KnoshCommand
+import com.commonsware.knosh.app.NoOpSink
+import com.github.ajalt.clikt.command.test
+import com.github.ajalt.clikt.core.subcommands
+import de.infix.testBalloon.framework.core.testSuite
+import dev.shivathapaa.logger.sink.TestSink
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
+
+internal fun testPrompt(captured: (String, String) -> Unit): Prompt {
+  return Prompt(
+    executor = { prompt, agentId, _: CoroutineScope, _ ->
+      captured(prompt, agentId)
+      "ok"
+    }
+  )
+}
+
+val PromptCommandTest by testSuite {
+  test("prompt --help exits with code 0") {
+    val result = Prompt().test("--help")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("prompt --help describes the command") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "Execute a prompt"
+  }
+
+  test("prompt --help describes the id option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "agent ID"
+  }
+
+  test("prompt --help describes the prompt option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "Path to a file"
+  }
+
+  test("prompt --help describes the max-iterations option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "LLM API"
+  }
+
+  test("prompt --help describes the log-level option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "TRACE, DEBUG"
+  }
+
+  test("prompt --help exits with code 0") {
+    val result = Prompt().test("--help")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("prompt --help lists the promptFile option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--promptFile"
+  }
+
+  test("prompt --help lists the agentId option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--agentId"
+  }
+
+  test("missing --agentId exits with non-zero status") {
+    val result = Prompt().test("")
+
+    result.statusCode shouldBe 1
+  }
+
+  test("--id value is passed to executor") {
+    var receivedId = ""
+    val result = testPrompt { _, agentId -> receivedId = agentId }.test("--agentId my-agent")
+
+    result.statusCode shouldBe 0
+    receivedId shouldBe "my-agent"
+  }
+
+  test("default stdin reads from piped stdin") {
+    val original = System.`in`
+    try {
+      System.setIn("hello from stdin".byteInputStream())
+      var received = ""
+      val result = testPrompt { prompt, _ -> received = prompt }.test("--agentId test-agent")
+
+      result.statusCode shouldBe 0
+      received shouldBe "hello from stdin"
+    } finally {
+      System.setIn(original)
+    }
+  }
+
+  test("--prompt with a file path reads from the file") {
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("prompt from file")
+    var received = ""
+
+    val result =
+      testPrompt { prompt, _ -> received = prompt }.test("--agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+    received shouldBe "prompt from file"
+  }
+
+  test("--promptFile - reads from stdin explicitly") {
+    val original = System.`in`
+    try {
+      System.setIn("explicit stdin".byteInputStream())
+      var received = ""
+      val result = testPrompt { prompt, _ -> received = prompt }.test("--agentId test-prompt --promptFile -")
+
+      result.statusCode shouldBe 0
+      received shouldBe "explicit stdin"
+    } finally {
+      System.setIn(original)
+    }
+  }
+
+  test("prompt text is trimmed") {
+    val original = System.`in`
+    try {
+      System.setIn("  trimmed   \n".byteInputStream())
+      var received = ""
+      testPrompt { prompt, _ -> received = prompt }.test("--agentId test-agent")
+
+      received shouldBe "trimmed"
+    } finally {
+      System.setIn(original)
+    }
+  }
+
+  test("prompt --help lists the log-dir option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--log-dir"
+  }
+
+  test("prompt --help lists the log-level option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--log-level"
+  }
+
+  test("prompt --help lists the log-format option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--log-format"
+  }
+
+  test("--log-level with lowercase value is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "ok" }))
+        .test("prompt --log-level debug --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format compact is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "ok" }))
+        .test("prompt --log-format compact --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format default is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "ok" }))
+        .test("prompt --log-format default --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format json is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "ok" }))
+        .test("prompt --log-format json --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-format pretty is accepted") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "ok" }))
+        .test("prompt --log-format pretty --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("--log-level with invalid value exits with non-zero status") {
+    val result = Prompt().test("--agentId test-agent --log-level INVALID")
+
+    result.statusCode shouldBe 1
+    result.output shouldContain "Invalid log level"
+  }
+
+  test("--log-format with invalid value exits with non-zero status") {
+    val result = Prompt().test("--agentId test-agent --log-format bad-format")
+
+    result.statusCode shouldBe 1
+    result.output shouldContain "Invalid log format"
+  }
+
+  test("agent with null response does not crash") {
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> null }))
+        .test("prompt --log-level INFO --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("agent with log-dir creates sink") {
+    val tmpDir = Files.createTempDirectory("knosh-test").toFile()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    KnoshCommand()
+      .subcommands(Prompt(executor = { _, _, _, _ -> "ok" }))
+      .test("prompt --log-dir ${tmpDir.absolutePath} --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    ((tmpDir.listFiles()?.size ?: 0) > 0) shouldBe true
+  }
+
+  test("prompt --help lists the log-full-prompts option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--log-full-prompts"
+  }
+
+  test("--log-full-prompts flag is passed to executor as true") {
+    var receivedFlag = false
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KnoshCommand()
+      .subcommands(
+        Prompt(
+          sinkFactory = { _, _ -> sink },
+          executor = { _, _, _, config ->
+            receivedFlag = config.logFullPrompts
+            "ok"
+          },
+        )
+      )
+      .test("prompt --log-full-prompts --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    receivedFlag shouldBe true
+  }
+
+  test("without --log-full-prompts flag executor receives false") {
+    var receivedFlag = true
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KnoshCommand()
+      .subcommands(
+        Prompt(
+          sinkFactory = { _, _ -> sink },
+          executor = { _, _, _, config ->
+            receivedFlag = config.logFullPrompts
+            "ok"
+          },
+        )
+      )
+      .test("prompt --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    receivedFlag shouldBe false
+  }
+
+  test("prompt --help lists the log-full-tool-calls option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--log-full-tool-calls"
+  }
+
+  test("--log-full-tool-calls flag is passed to executor as true") {
+    var receivedFlag = false
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KnoshCommand()
+      .subcommands(
+        Prompt(
+          sinkFactory = { _, _ -> sink },
+          executor = { _, _, _, config ->
+            receivedFlag = config.logFullToolCalls
+            "ok"
+          },
+        )
+      )
+      .test("prompt --log-level INFO --log-full-tool-calls --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    receivedFlag shouldBe true
+  }
+
+  test("without --log-full-tool-calls flag executor receives false") {
+    var receivedFlag = true
+    val sink = TestSink()
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    KnoshCommand()
+      .subcommands(
+        Prompt(
+          sinkFactory = { _, _ -> sink },
+          executor = { _, _, _, config ->
+            receivedFlag = config.logFullToolCalls
+            "ok"
+          },
+        )
+      )
+      .test("prompt --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    receivedFlag shouldBe false
+  }
+
+  test("prompt --help lists the max-iterations option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--max-iterations"
+  }
+
+  test("default max-iterations is 50 when option is not supplied") {
+    var receivedIterations = -1
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    testPrompt { _, _ -> }
+      .also { agent ->
+        Prompt(
+            executor = { _, _, _, config ->
+              receivedIterations = config.maxIterations
+              "ok"
+            }
+          )
+          .test("--agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+      }
+
+    receivedIterations shouldBe 50
+  }
+
+  test("--max-iterations value is passed to executor") {
+    var receivedIterations = -1
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    Prompt(
+        executor = { _, _, _, config ->
+          receivedIterations = config.maxIterations
+          "ok"
+        }
+      )
+      .test("--agentId test-prompt --max-iterations 3 --promptFile ${tmp.toAbsolutePath()}")
+
+    receivedIterations shouldBe 3
+  }
+
+  test("prompt --help lists the max-retries option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--max-retries"
+  }
+
+  test("prompt --help lists the retry-delay-ms option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--retry-delay-ms"
+  }
+
+  test("prompt --help lists the exponential-backoff option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--exponential-backoff"
+  }
+
+  test("retry options are passed to executor as RetryPolicy") {
+    var capturedConfig: AgentRunConfig? = null
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    Prompt(
+        executor = { _, _, _, config ->
+          capturedConfig = config
+          "ok"
+        }
+      )
+      .test(
+        "--agentId test-prompt --max-retries 3 --retry-delay-ms 500 --exponential-backoff --promptFile ${tmp.toAbsolutePath()}"
+      )
+
+    capturedConfig?.retryPolicy shouldBe RetryPolicy(maxRetries = 3, retryDelayMs = 500, exponentialBackoff = true)
+  }
+
+  test("trailing prompt argument is used when --promptFile is absent") {
+    var received = ""
+    val result = testPrompt { prompt, _ -> received = prompt }.test("--agentId test-agent the prompt text")
+
+    result.statusCode shouldBe 0
+    received shouldBe "the prompt text"
+  }
+
+  test("trailing prompt argument is trimmed") {
+    var received = ""
+    testPrompt { prompt, _ -> received = prompt }.test("--agentId test-agent   trimmed text   ")
+
+    received shouldBe "trimmed text"
+  }
+
+  test("providing both --promptFile and trailing argument exits with non-zero status") {
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("file content")
+
+    val result = testPrompt { _, _ -> }.test("--agentId test-agent --promptFile ${tmp.toAbsolutePath()} some text")
+
+    result.statusCode shouldBe 1
+  }
+
+  test("stdin fallback does not print hint when not in interactive terminal") {
+    val original = System.`in`
+    try {
+      System.setIn("piped input".byteInputStream())
+      var received = ""
+      val result = testPrompt { prompt, _ -> received = prompt }.test("--agentId test-agent")
+
+      result.statusCode shouldBe 0
+      received shouldBe "piped input"
+      result.output.contains("Ctrl") shouldBe false
+    } finally {
+      System.setIn(original)
+    }
+  }
+
+  test("PromptedCommand uses NoOpSink when --log-dir is not supplied") {
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("test")
+
+    val result =
+      KnoshCommand()
+        .subcommands(
+          Prompt(
+            sinkFactory = { logDir, _ -> if (logDir != null) TestSink() else NoOpSink() },
+            executor = { _, _, _, _ -> "ok" },
+          )
+        )
+        .test("prompt --agentId test-agent --promptFile ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+  }
+
+  test("prompt --help lists the --temperature option") {
+    val result = Prompt().test("--help")
+
+    result.output shouldContain "--temperature"
+  }
+
+  test("--temperature value is passed to executor as config.temperature") {
+    var capturedTemperature: Double? = null
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    Prompt(
+        executor = { _, _, _, config ->
+          capturedTemperature = config.temperature
+          "ok"
+        }
+      )
+      .test("--agentId test-prompt --temperature 0.3 --promptFile ${tmp.toAbsolutePath()}")
+
+    capturedTemperature shouldBe 0.3
+  }
+
+  test("without --temperature flag executor receives null config.temperature") {
+    var capturedTemperature: Double? = -1.0
+    val tmp = Files.createTempFile("knosh-test", ".txt")
+    tmp.toFile().writeText("hello")
+
+    Prompt(
+        executor = { _, _, _, config ->
+          capturedTemperature = config.temperature
+          "ok"
+        }
+      )
+      .test("--agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+
+    capturedTemperature shouldBe null
+  }
+}

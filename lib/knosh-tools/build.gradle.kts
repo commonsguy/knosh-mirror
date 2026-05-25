@@ -1,0 +1,44 @@
+import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
+
+plugins {
+  id("buildsrc.convention.kotlin-jvm-library")
+  alias(libs.plugins.kotlinPluginSerialization)
+  alias(libs.plugins.testBalloon)
+}
+
+val generateBuildConfig by tasks.registering {
+  val knoshVersion = libs.versions.knosh.get()
+  val outputDir = layout.buildDirectory.dir("generated/knosh/kotlin")
+  inputs.property("knoshVersion", knoshVersion)
+  outputs.dir(outputDir)
+  doLast {
+    val dir = outputDir.get().asFile.resolve("com/commonsware/knosh/tools")
+    dir.mkdirs()
+    dir
+      .resolve("GeneratedConfig.kt")
+      .writeText("package com.commonsware.knosh.tools\n\ninternal const val KNOSH_VERSION = \"$knoshVersion\"\n")
+  }
+}
+
+kotlin.sourceSets["main"].kotlin.srcDir(tasks.named("generateBuildConfig"))
+
+dependencies {
+  api(libs.koog.agents)
+  api(libs.kotlinxSerializationCore)
+  implementation(libs.ktor.client.core)
+  implementation(libs.khtmltomarkdown)
+  implementation(libs.ksoup)
+  testImplementation(libs.ktor.client.mock)
+  testImplementation(libs.testBalloon.core)
+  testImplementation(libs.testBalloon.kotest)
+}
+
+kotlin { explicitApi = ExplicitApiMode.Strict }
+
+koverGate {
+  minBranchCoverage.set(68)
+  minClassCoverage.set(100)
+  minInstructionCoverage.set(91)
+  minLineCoverage.set(99)
+  minMethodCoverage.set(100)
+}

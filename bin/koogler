@@ -1,3 +1,0 @@
-#!/usr/bin/env sh
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-exec java -jar "$SCRIPT_DIR/../koogler-cli/build/libs/koogler-all.jar" "$@"

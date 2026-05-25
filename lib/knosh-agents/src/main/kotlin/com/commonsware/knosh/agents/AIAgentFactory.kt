@@ -1,0 +1,283 @@
+package com.commonsware.knosh.agents
+
+import ai.koog.agents.core.agent.AIAgent
+import ai.koog.agents.core.tools.fail
+import ai.koog.http.client.ktor.KtorKoogHttpClient
+import ai.koog.prompt.executor.clients.LLModelDefinitions
+import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
+import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
+import ai.koog.prompt.executor.clients.mistralai.MistralAILLMClient
+import ai.koog.prompt.executor.clients.mistralai.MistralAIModels
+import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
+import ai.koog.prompt.executor.clients.openai.OpenAIModels
+import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
+import ai.koog.prompt.executor.model.PromptExecutor
+import ai.koog.prompt.executor.ollama.client.OllamaClient
+import ai.koog.prompt.llm.LLMCapability
+import ai.koog.prompt.llm.LLMProvider
+import ai.koog.prompt.llm.LLModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpRequestRetry
+import java.io.Closeable
+import java.net.NoRouteToHostException
+import java.nio.file.Path
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+
+private val providers =
+  mapOf(
+    "anthropic" to LLMProvider.Anthropic,
+    "mistral" to LLMProvider.MistralAI,
+    "openai" to LLMProvider.OpenAI,
+    "ollama" to LLMProvider.Ollama,
+  )
+
+private val providerModelDefinitions: Map<LLMProvider, LLModelDefinitions> =
+  mapOf(
+    LLMProvider.Anthropic to AnthropicModels,
+    LLMProvider.MistralAI to MistralAIModels,
+    LLMProvider.OpenAI to OpenAIModels,
+  )
+
+/**
+ * Resolves the canonical [LLModel] for [provider] and [modelId] from the provider's registered model list.
+ *
+ * Returns the exact singleton instance used by the provider's LLM client (required for [AnthropicLLMClient],
+ * [OpenAILLMClient], and [MistralAILLMClient] to resolve the API model string via their internal `modelVersionsMap`).
+ * Falls back to constructing a minimal [LLModel] for Ollama and any unrecognized model ID.
+ *
+ * @param provider the LLM provider
+ * @param modelId the model identifier string from the agent config (e.g. `"claude-sonnet-4-6"`)
+ * @param fallbackContextLength context length to use when falling back to a constructed model
+ * @return the resolved [LLModel]
+ */
+private fun resolveModel(provider: LLMProvider, modelId: String, fallbackContextLength: Long): LLModel =
+  providerModelDefinitions[provider]?.models?.find { it.id == modelId }
+    ?: LLModel(
+      provider = provider,
+      id = modelId,
+      capabilities =
+        listOf(
+          LLMCapability.Completion,
+          LLMCapability.Temperature,
+          LLMCapability.Schema.JSON.Basic,
+          LLMCapability.Tools,
+        ),
+      contextLength = fallbackContextLength,
+    )
+
+/**
+ * Resolves an API key from a config-file value or an environment variable.
+ *
+ * @param configValue the API key from the config file, or `null` if not set
+ * @param envVarName the name of the environment variable to check as a fallback
+ * @param providerName the human-readable provider name, used in error messages
+ * @param envLookup a function that reads environment variables; defaults to [System.getenv]
+ * @return the resolved API key
+ * @throws AgentConfigException if neither the config value nor the environment variable is set
+ */
+internal fun requireApiKey(
+  configValue: String?,
+  envVarName: String,
+  providerName: String,
+  envLookup: (String) -> String? = System::getenv,
+): String =
+  configValue
+    ?: envLookup(envVarName)
+    ?: throw AgentConfigException(
+      "No API key found for provider '$providerName': set '$envVarName' env var or " +
+        "'anthropicApiKey'/'mistralApiKey'/'openAiApiKey' in ~/.config/knosh/knosh.json"
+    )
+
+/**
+ * Resolves an API key from a config-file value or an environment variable, returning `null` when neither source
+ * provides a value.
+ *
+ * @param configValue the API key from the config file, or `null` if not set
+ * @param envVarName the name of the environment variable to check as a fallback
+ * @param envLookup a function that reads environment variables; defaults to [System.getenv]
+ * @return the resolved API key, or `null` if unavailable
+ */
+internal fun optionalApiKey(
+  configValue: String?,
+  envVarName: String,
+  envLookup: (String) -> String? = System::getenv,
+): String? = configValue ?: envLookup(envVarName)
+
+/**
+ * Creates an [HttpClient] configured with [HttpRequestRetry] that retries on [NoRouteToHostException] with exponential
+ * back-off. Used as the default [AIAgentFactory.ollamaHttpClientFactory].
+ */
+private fun createDefaultOllamaHttpClient(): HttpClient =
+  HttpClient(CIO) {
+    install(HttpRequestRetry) {
+      retryOnExceptionIf(maxRetries = 5) { _, cause -> cause is NoRouteToHostException }
+      exponentialDelay(base = 2.0, baseDelayMs = 500L, maxDelayMs = 16_000L, randomizationMs = 0L)
+    }
+  }
+
+/**
+ * Creates [AIAgent] instances configured with the full Knosh tool set.
+ *
+ * Reads `~/.config/knosh/knosh.json` eagerly at construction using [scope]. If the file does not exist, built-in
+ * defaults are used. I/O errors or invalid JSON cause [KnoshConfigException] to propagate from [buildAgent].
+ *
+ * @param scope the coroutine scope used to launch the config-loading task; must outlive this factory
+ * @param dispatcher the coroutine dispatcher used for tool I/O operations
+ * @param ollamaHttpClientFactory factory that produces the Ktor [HttpClient] used as the base client for every
+ *   [OllamaClient] created by this factory; the produced client is wrapped in [KtorKoogHttpClient.Factory] and closed
+ *   when this factory is closed. Defaults to a [CIO]-backed client with [HttpRequestRetry] configured for
+ *   [NoRouteToHostException].
+ */
+public class AIAgentFactory(
+  scope: CoroutineScope,
+  dispatcher: CoroutineDispatcher = Dispatchers.IO,
+  ollamaHttpClientFactory: () -> HttpClient = ::createDefaultOllamaHttpClient,
+) : Closeable {
+  private val knoshConfigDeferred: Deferred<KnoshConfig> = scope.async { loadKnoshConfig(dispatcher = dispatcher) }
+  private val toolSet = KnoshToolSet(dispatcher)
+  private val ollamaBaseHttpClient: HttpClient = ollamaHttpClientFactory()
+  private val ollamaHttpClientFactory: KtorKoogHttpClient.Factory =
+    KtorKoogHttpClient.Factory(baseClient = ollamaBaseHttpClient)
+
+  /**
+   * Builds an [AIAgent] ready to run a single prompt.
+   *
+   * @param agentId the identifier of the agent configuration to use
+   * @param testPromptExecutor a [PromptExecutor] to override standard one for testing; defaults to `null`
+   * @param testAgentsDir a [Path] to override the config-derived agents directory; used in tests only; defaults to
+   *   `null`
+   * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
+   * @param maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
+   * @param allowedToolIds when `null`, all tools are available; when empty, no tools are available; when non-empty,
+   *   only the listed tool IDs are offered to the agent; defaults to `null`
+   * @param temperature sampling temperature override in [0.0, 2.0]; when `null` (the default), the agent configuration
+   *   file's temperature value is used; overrides the agent config value when provided
+   * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
+   * @return a configured [AIAgent] instance
+   * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
+   *   required API key
+   * @throws KnoshConfigException if the global config file exists but cannot be read or parsed
+   */
+  @Suppress("detekt:LongParameterList") // test-injection params (testPromptExecutor, testAgentsDir,
+  // envLookup) cannot be grouped with functional params without a circular dependency
+  public suspend fun buildAgent(
+    agentId: String,
+    testPromptExecutor: PromptExecutor? = null,
+    testAgentsDir: Path? = null,
+    logFullToolCalls: Boolean = false,
+    maxIterations: Int = 50,
+    allowedToolIds: List<String>? = null,
+    temperature: Double? = null,
+    envLookup: (String) -> String? = System::getenv,
+  ): AIAgent<String, String> =
+    buildAgentInternal(
+      agentId = agentId,
+      testPromptExecutor = testPromptExecutor,
+      testAgentsDir = testAgentsDir,
+      testKnoshConfig = null,
+      logFullToolCalls = logFullToolCalls,
+      maxIterations = maxIterations,
+      allowedToolIds = allowedToolIds,
+      temperature = temperature,
+      envLookup = envLookup,
+    )
+
+  @Suppress("detekt:LongParameterList", "detekt:CyclomaticComplexMethod")
+  internal suspend fun buildAgentInternal(
+    agentId: String,
+    testPromptExecutor: PromptExecutor? = null,
+    testAgentsDir: Path? = null,
+    testKnoshConfig: KnoshConfig? = null,
+    logFullToolCalls: Boolean = false,
+    maxIterations: Int = 50,
+    allowedToolIds: List<String>? = null,
+    temperature: Double? = null,
+    envLookup: (String) -> String? = System::getenv,
+  ): AIAgent<String, String> {
+    val knoshConfig = testKnoshConfig ?: knoshConfigDeferred.await()
+    val agentsDir = testAgentsDir ?: Path.of(expandHome(knoshConfig.agentsDir))
+    val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir)
+    val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
+    val promptExecutor =
+      testPromptExecutor
+        ?: run {
+          val entries = buildList {
+            add(
+              LLMProvider.Ollama to
+                OllamaClient(httpClientFactory = ollamaHttpClientFactory, baseUrl = knoshConfig.ollamaURL)
+            )
+            optionalApiKey(knoshConfig.anthropicApiKey, "ANTHROPIC_API_KEY", envLookup)?.let {
+              add(LLMProvider.Anthropic to AnthropicLLMClient(it))
+            }
+            optionalApiKey(knoshConfig.mistralApiKey, "MISTRAL_API_KEY", envLookup)?.let {
+              add(LLMProvider.MistralAI to MistralAILLMClient(it))
+            }
+            optionalApiKey(knoshConfig.openAiApiKey, "OPENAI_API_KEY", envLookup)?.let {
+              add(LLMProvider.OpenAI to OpenAILLMClient(it))
+            }
+          }
+
+          if (entries.none { it.first == llmProvider }) {
+            val (envVarName, providerName) =
+              when (llmProvider) {
+                LLMProvider.Anthropic -> "ANTHROPIC_API_KEY" to "anthropic"
+                LLMProvider.MistralAI -> "MISTRAL_API_KEY" to "mistral"
+                LLMProvider.OpenAI -> "OPENAI_API_KEY" to "openai"
+                // Unreachable: all keyless providers (Ollama) are always added to entries above.
+                // Any new provider added to the `providers` map must be handled in one of the
+                // named when() branches above; do not add it here.
+                else -> error("Unreachable: provider $llmProvider is keyless but not in entries")
+              }
+            requireApiKey(null, envVarName, providerName, envLookup)
+          }
+
+          MultiLLMPromptExecutor(entries.toMap())
+        }
+
+    return AIAgent(
+      promptExecutor = promptExecutor,
+      llmModel = resolveModel(llmProvider, agentConfig.modelName, agentConfig.contextLength),
+      toolRegistry = toolSet.build(agentConfig, logFullToolCalls, allowedToolIds),
+      temperature = temperature ?: agentConfig.temperature,
+      maxIterations = maxIterations,
+      systemPrompt =
+        assembleSystemPrompt(
+          listOf(agentConfig.systemPrompt) +
+            loadAgentsMarkdown(
+              configDir = Path.of(System.getProperty("user.home"), ".config", "knosh"),
+              workingDir = Path.of(System.getProperty("user.dir")),
+            )
+        ),
+    )
+  }
+
+  /**
+   * Lists all valid, enabled agents in the configured agents directory.
+   *
+   * Returns the agents directory path string (as configured, e.g. `~/.config/knosh/agents`) and a list of
+   * [AgentEntryResult] values parsed from `*.md` files in that directory. Files that are disabled, missing a model, or
+   * have no frontmatter are silently skipped; files with unparseable YAML are returned as
+   * [AgentEntryResult.ParseError].
+   *
+   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
+   * @return a [Pair] of the agents directory string and the list of [AgentEntryResult] values
+   */
+  public suspend fun listAgents(testAgentsDir: Path? = null): Pair<String, List<AgentEntryResult>> {
+    val knoshConfig = knoshConfigDeferred.await()
+    val agentsDirStr = knoshConfig.agentsDir
+    val agentsDir = testAgentsDir ?: Path.of(expandHome(agentsDirStr))
+    val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
+
+    return Pair(resolvedDirStr, listAgentEntries(agentsDir))
+  }
+
+  override fun close() {
+    toolSet.close()
+    ollamaBaseHttpClient.close()
+  }
+}

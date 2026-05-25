@@ -2,7 +2,7 @@
 clikt = "5.1.0"
 khtmltomarkdown = "1.0.1"
 kmpLogger = "1.4.0"
-koogler = "0.1.0"
+knosh = "0.1.0"
 ksoup = "0.2.6"
 ktor = "3.5.0"
 detekt = "2.0.0-alpha.3"
