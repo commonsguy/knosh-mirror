@@ -9,7 +9,12 @@ plugins {
 
 dependencies {
   api(libs.kmpLogger)
-  api(libs.koog.agents.core)
+  api(libs.koog.agents.core) {
+    exclude(group = "ai.koog", module = "agents-utils")
+    exclude(group = "ai.koog", module = "prompt-markdown")
+    exclude(group = "io.ktor", module = "ktor-server-cio")
+    exclude(group = "io.ktor", module = "ktor-server-sse")
+  }
   api(project(":lib:knosh-tools"))
   implementation(libs.koog.anthropic)
   implementation(libs.koog.http.client.ktor)
