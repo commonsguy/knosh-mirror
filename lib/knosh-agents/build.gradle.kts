@@ -9,13 +9,15 @@ plugins {
 
 dependencies {
   api(libs.kmpLogger)
-  api(libs.koog.agents)
+  api(libs.koog.agents.core)
   api(project(":lib:knosh-tools"))
+  implementation(libs.koog.anthropic)
   implementation(libs.koog.http.client.ktor)
   implementation(libs.koog.mistral)
+  implementation(libs.koog.ollama)
   implementation(libs.kotlinxSerializationJson)
-  implementation(libs.ktor.client.core)
   implementation(libs.ktor.client.cio)
+  implementation(libs.ktor.client.core)
   implementation(libs.yamlkt)
   testImplementation(libs.ktor.client.mock)
   testImplementation(libs.testBalloon.core)

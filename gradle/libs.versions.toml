@@ -33,9 +33,11 @@ dokkaGradlePlugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", versio
 khtmltomarkdown = { module = "io.github.mltheuser:khtmltomarkdown", version.ref = "khtmltomarkdown" }
 kmpLogger = { module = "io.github.shivathapaa:logger", version.ref = "kmpLogger" }
 kmpLoggerCoroutines = { module = "io.github.shivathapaa:logger-coroutines", version.ref = "kmpLogger" }
-koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
+koog-agents-core = { module = "ai.koog:agents-core", version.ref = "koog" }
+koog-anthropic = { module = "ai.koog:prompt-executor-anthropic-client", version.ref = "koog" }
 koog-http-client-ktor = { module = "ai.koog:http-client-ktor", version.ref = "koog" }
 koog-mistral = { module = "ai.koog:prompt-executor-mistralai-client-jvm", version.ref = "koogMistral" }
+koog-ollama = { module = "ai.koog:prompt-executor-ollama-client", version.ref = "koog" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }

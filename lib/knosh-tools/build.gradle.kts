@@ -23,7 +23,7 @@ val generateBuildConfig by tasks.registering {
 kotlin.sourceSets["main"].kotlin.srcDir(tasks.named("generateBuildConfig"))
 
 dependencies {
-  api(libs.koog.agents)
+  api(libs.koog.agents.core)
   api(libs.kotlinxSerializationCore)
   implementation(libs.ktor.client.core)
   implementation(libs.khtmltomarkdown)
