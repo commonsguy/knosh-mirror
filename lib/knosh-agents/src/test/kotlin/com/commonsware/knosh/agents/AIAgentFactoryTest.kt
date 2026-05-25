@@ -66,7 +66,7 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("requireApiKey throws via default System::getenv when env var is absent") {
-    shouldThrow<AgentConfigException> { requireApiKey(null, "KOOGLER_TEST_API_KEY_NONEXISTENT_XYZ", "test-provider") }
+    shouldThrow<AgentConfigException> { requireApiKey(null, "KNOSH_TEST_API_KEY_NONEXISTENT_XYZ", "test-provider") }
   }
 
   // ── optionalApiKey ────────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("optionalApiKey returns null via default System::getenv when env var is absent") {
-    val result = optionalApiKey(null, "KOOGLER_TEST_OPTIONALKEY_NONEXISTENT_XYZ")
+    val result = optionalApiKey(null, "KNOSH_TEST_OPTIONALKEY_NONEXISTENT_XYZ")
 
     result.shouldBeNull()
   }

@@ -11,7 +11,7 @@ val TextReadFunctionalTest by testSuite {
     try {
       val testFile = workDir.resolve("secret.txt")
 
-      testFile.writeText("The secret word is: KOOGLER")
+      testFile.writeText("The secret word is: KNOSH")
 
       val (toolCalls, response) =
         runFunctionalTest("Read the file at ${testFile.toAbsolutePath()} and tell me the secret word.")

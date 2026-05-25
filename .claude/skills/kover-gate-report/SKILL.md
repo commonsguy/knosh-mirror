@@ -10,7 +10,7 @@ Run the coverage gate task for the target module:
 ```
 ./gradlew :<module>:koverGateReport
 ```
-For the root aggregate (all modules except `koogler-agents`):
+For the root aggregate (all modules except `knosh-agents`):
 ```
 ./gradlew koverGateReport
 ```
