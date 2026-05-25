@@ -2,13 +2,20 @@
 icon: lucide/rocket
 ---
 
+# Introducing Knosh
+
 Knosh is an LLM agent for "one-shot" prompts and structured software development activities. While it has a robust
 suite of tools, it specifically excludes any sort of arbitrary shell access (e.g., a Bash tool). It is written in
 Kotlin, and so it is a Kotlin no-shell (Knosh) agent.
 
+Right now, you can use Knosh to:
+
+- Execute an arbitrary one-shot [prompt](/commands/prompt/)
+- Help maintain [KDocs](/commands/kdocs/)
+
 The current version of Knosh is `0.1.0`. These are early days, and Knosh is largely a proof-of-concept at this point.
 
-# Supported Model Providers
+## Supported Model Providers
 
 The primary use of Knosh will be with [Ollama](https://ollama.com/), for models hosted on your development machine or
 another local machine.
@@ -23,7 +30,9 @@ All of these are through [Koog](https://docs.koog.ai). If there are additional K
 to support, either [file an issue](https://codeberg.org/commonsguy/knosh/issues) or otherwise
 [reach out](mailto:knosh@commonsware.com).
 
-# Installation
+Knosh supports [the models supported by Koog](/models) for the supported providers.
+
+## Installation
 
 Knosh is a CLI tool. For macOS and Linux users, it is distributed through Homebrew:
 
@@ -33,9 +42,9 @@ brew install commonsguy/knosh/knosh
 
 Users of other operating systems... you're on your own.
 
-# Using Knosh
+## Using Knosh
 
-## Initialization
+### Initialization
 
 After installing Knosh, it is simplest if you use the [`init`](commands/init.md) command to initialize your configuration options:
 
@@ -43,7 +52,7 @@ After installing Knosh, it is simplest if you use the [`init`](commands/init.md)
 knosh init --global
 ```
 
-## Configuration
+### Configuration
 
 This will create a `~/.config/knosh/` directory. In there will be a `knosh.json` file and an `agents/` subdirectory.
 
@@ -78,7 +87,7 @@ referred to as the "agent ID", and it will be used with the `--agentId` option w
 save the file as `general.md`, `--agentId=general` says to use that particular agent (instead of others that you may
 have defined).
 
-## Running Commands
+### Running Commands
 
 At this point, you can run Knosh commands that use your agent:
 
@@ -86,13 +95,13 @@ At this point, you can run Knosh commands that use your agent:
 knosh prompt --agentId general "What model is this, and what can you do for me?"
 ```
 
-## Tools
+### Tools
 
 Agents can have access to tools to perform operations on the machine where Knosh runs. By default, agents have access
 to [the full roster of tools](tools/index.md). You can [set up permissions](reference/agents.md#permission) to control which
 tools an agent can access and, in some cases, what those tools are allowed to do.
 
-# Open Source
+## Open Source
 
 The source code to Knosh is [on Codeberg](https://codeberg.org/commonsguy/knosh) and is licensed under
 [the Apache Software License 2.0](https://codeberg.org/commonsguy/knosh/src/branch/main/LICENSE).
