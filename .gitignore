@@ -22,3 +22,6 @@ out/
 /logs/
 /tmp/
 /bin/
+/scripts/
+/site/site/
+/site/.cache/
