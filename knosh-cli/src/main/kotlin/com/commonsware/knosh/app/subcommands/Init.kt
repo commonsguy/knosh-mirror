@@ -36,7 +36,10 @@ internal class Init(private val executor: (Boolean) -> InitResult = { global -> 
   /** Executes the command. */
   override suspend fun run() {
     when (val result = executor(global)) {
-      is InitResult.Success -> echo("Config written to ${result.path}")
+      is InitResult.Success -> {
+        echo("Config written to ${result.path}")
+        result.agentsDir?.let { echo("Agents directory created at $it") }
+      }
       is InitResult.Failure -> throw UsageError(result.message)
     }
   }

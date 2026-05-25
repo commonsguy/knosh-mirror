@@ -71,4 +71,36 @@ val ConfigInitializerTest by testSuite {
       ex.message shouldContain "knosh.json"
     }
   }
+
+  test("createGlobalAgentsDir creates the directory when it does not exist") {
+    val dir = Files.createTempDirectory("knosh-agents-dir-test")
+    val target = dir.resolve("agents")
+
+    val result = createGlobalAgentsDir(agentsDirOverride = target)
+
+    result shouldBe target
+    target.exists() shouldBe true
+  }
+
+  test("createGlobalAgentsDir is idempotent when directory already exists") {
+    val dir = Files.createTempDirectory("knosh-agents-dir-test")
+    val target = dir.resolve("agents")
+    Files.createDirectories(target)
+
+    val result = createGlobalAgentsDir(agentsDirOverride = target)
+
+    result shouldBe target
+    target.exists() shouldBe true
+  }
+
+  test("createGlobalAgentsDir creates nested parent directories") {
+    val dir = Files.createTempDirectory("knosh-agents-dir-test")
+    val target = dir.resolve("deep/nested/agents")
+
+    createGlobalAgentsDir(agentsDirOverride = target)
+
+    target.exists() shouldBe true
+  }
+
+  test("defaultGlobalAgentsDir path contains 'agents'") { defaultGlobalAgentsDir.toString() shouldContain "agents" }
 }

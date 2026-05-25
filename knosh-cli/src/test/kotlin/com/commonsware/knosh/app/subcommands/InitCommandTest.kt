@@ -5,6 +5,7 @@ import com.github.ajalt.clikt.command.test
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
 
 internal fun testInit(executor: (Boolean) -> InitResult): Init = Init(executor = executor)
@@ -78,5 +79,24 @@ val InitCommandTest by testSuite {
     val result = testInit { InitResult.Failure("Config file already exists: /foo/knosh.json") }.test("")
 
     result.output shouldContain "already exists"
+  }
+
+  test("init --global prints agents directory path on success") {
+    val dir = Files.createTempDirectory("knosh-init-cli-test")
+    val path = dir.resolve("knosh.json")
+    val agentsDir = dir.resolve("agents")
+
+    val result = testInit { InitResult.Success(path, agentsDir) }.test("--global")
+
+    result.output shouldContain agentsDir.toString()
+  }
+
+  test("init without --global does not print agents directory") {
+    val dir = Files.createTempDirectory("knosh-init-cli-test")
+    val path = dir.resolve("knosh.json")
+
+    val result = testInit { InitResult.Success(path, agentsDir = null) }.test("")
+
+    result.output shouldNotContain "Agents directory"
   }
 }

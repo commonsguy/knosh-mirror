@@ -1,6 +1,7 @@
 package com.commonsware.knosh.api
 
 import com.commonsware.knosh.agents.ConfigInitException
+import com.commonsware.knosh.agents.createGlobalAgentsDir
 import com.commonsware.knosh.agents.writeDefaultConfig
 import dev.drewhamilton.poko.Poko
 import java.nio.file.Path
@@ -12,7 +13,7 @@ import java.nio.file.Path
  */
 public sealed interface InitResult {
   /** The config file was written successfully. */
-  @Poko public class Success(public val path: Path) : InitResult
+  @Poko public class Success(public val path: Path, public val agentsDir: Path? = null) : InitResult
 
   /** The config file could not be written. */
   @Poko public class Failure(public val message: String) : InitResult
@@ -21,15 +22,20 @@ public sealed interface InitResult {
 /**
  * Writes a JSON file containing all Knosh config defaults to the appropriate location.
  *
- * @param global when `true` writes to the global config location; when `false` writes to the local (project-level)
- *   config location
- * @param configFile overrides the resolved path; used in tests only
- * @return [InitResult.Success] with the written [Path], or [InitResult.Failure] with a human-readable message if the
- *   file already exists or a disk error occurs
+ * When [global] is `true`, also creates the default agents directory (`~/.config/knosh/agents/`).
+ *
+ * @param global when `true` writes to the global config location and creates the agents directory; when `false` writes
+ *   to the local (project-level) config location only
+ * @param configFile overrides the resolved config path; used in tests only
+ * @param agentsDirOverride overrides the resolved agents directory path; used in tests only
+ * @return [InitResult.Success] with the written [Path] and, when [global] is `true`, the agents directory [Path]; or
+ *   [InitResult.Failure] with a human-readable message if any disk operation fails
  */
-public fun initKnoshConfig(global: Boolean, configFile: Path? = null): InitResult =
+public fun initKnoshConfig(global: Boolean, configFile: Path? = null, agentsDirOverride: Path? = null): InitResult =
   try {
-    InitResult.Success(writeDefaultConfig(global, configFile))
+    val path = writeDefaultConfig(global, configFile)
+    val agentsDir = if (global) createGlobalAgentsDir(agentsDirOverride) else null
+    InitResult.Success(path, agentsDir)
   } catch (e: ConfigInitException) {
     @Suppress("UnsafeCallOnNullableType") InitResult.Failure(e.message!!)
   }

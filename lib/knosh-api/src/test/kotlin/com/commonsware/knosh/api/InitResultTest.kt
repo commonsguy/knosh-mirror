@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.nio.file.Files
+import kotlin.io.path.exists
 import kotlin.io.path.writeText
 
 val InitResultTest by testSuite {
@@ -53,5 +54,35 @@ val InitResultTest by testSuite {
     val result = initKnoshConfig(global = true)
 
     (result is InitResult.Success || result is InitResult.Failure) shouldBe true
+  }
+
+  test("initKnoshConfig with global=true sets agentsDir in Success result") {
+    val dir = Files.createTempDirectory("knosh-api-agents-test")
+    val configTarget = dir.resolve("knosh.json")
+    val agentsTarget = dir.resolve("agents")
+
+    val result = initKnoshConfig(global = true, configFile = configTarget, agentsDirOverride = agentsTarget)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    (result as InitResult.Success).agentsDir shouldBe agentsTarget
+  }
+
+  test("initKnoshConfig with global=true creates the agents directory") {
+    val dir = Files.createTempDirectory("knosh-api-agents-test")
+    val configTarget = dir.resolve("knosh.json")
+    val agentsTarget = dir.resolve("agents")
+
+    initKnoshConfig(global = true, configFile = configTarget, agentsDirOverride = agentsTarget)
+
+    agentsTarget.exists() shouldBe true
+  }
+
+  test("initKnoshConfig with global=false leaves agentsDir null") {
+    val dir = Files.createTempDirectory("knosh-api-agents-test")
+    val configTarget = dir.resolve("knosh.json")
+
+    val result = initKnoshConfig(global = false, configFile = configTarget) as InitResult.Success
+
+    result.agentsDir shouldBe null
   }
 }
