@@ -72,7 +72,6 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
   val (modelProvider, modelName) = parseModel(agentId, yamlMap)
   val contextLength = parseContextLength(agentId, yamlMap)
   val temperature = (yamlMap["temperature"] as? YamlLiteral)?.content?.toDoubleOrNull()
-  val steps = (yamlMap["steps"] as? YamlLiteral)?.content?.toIntOrNull()
   val description = (yamlMap["description"] as? YamlLiteral)?.content
   val permissionsResult = parsePermissions(agentId, knownToolNames, yamlMap)
 
@@ -81,7 +80,6 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
     modelName = modelName,
     contextLength = contextLength,
     temperature = temperature,
-    steps = steps,
     disable = disable,
     permissions = permissionsResult.permissions,
     externalDirectories = permissionsResult.externalDirectories,

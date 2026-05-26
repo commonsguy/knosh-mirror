@@ -132,7 +132,6 @@ val AgentConfigLoaderTest by testSuite {
     config.modelProvider shouldBe "ollama"
     config.modelName shouldBe "nemotron-3-nano"
     config.temperature.shouldBeNull()
-    config.steps.shouldBeNull()
     config.disable shouldBe false
     config.permissions shouldBe emptyMap()
     config.systemPrompt shouldBe ""
@@ -157,7 +156,6 @@ val AgentConfigLoaderTest by testSuite {
     config.modelProvider shouldBe "ollama"
     config.modelName shouldBe "nemotron-3-nano"
     config.temperature shouldBe 0.7
-    config.steps shouldBe 20
     config.disable shouldBe false
   }
 
@@ -590,24 +588,6 @@ val AgentConfigLoaderTest by testSuite {
     config.temperature shouldBe 0.7
   }
 
-  test("agent with steps in frontmatter parses steps correctly") {
-    writeAgent(
-      "steps-agent",
-      """
-      ---
-      model: ollama/test-model
-      steps: 10
-      ---
-      System prompt.
-      """
-        .trimIndent(),
-    )
-
-    val config = loadAgentConfig("steps-agent", allToolNames, agentsDir)
-
-    config.steps shouldBe 10
-  }
-
   test("agent with contextLength in frontmatter parses contextLength correctly") {
     writeAgent(
       "ctx-agent",
@@ -700,23 +680,5 @@ val AgentConfigLoaderTest by testSuite {
     val config = loadAgentConfig("invalid-temp", allToolNames, agentsDir)
 
     config.temperature.shouldBeNull()
-  }
-
-  test("agent with invalid steps value parses it as null") {
-    writeAgent(
-      "invalid-steps",
-      """
-      ---
-      model: ollama/test-model
-      steps: not-a-number
-      ---
-      System prompt.
-      """
-        .trimIndent(),
-    )
-
-    val config = loadAgentConfig("invalid-steps", allToolNames, agentsDir)
-
-    config.steps.shouldBeNull()
   }
 }

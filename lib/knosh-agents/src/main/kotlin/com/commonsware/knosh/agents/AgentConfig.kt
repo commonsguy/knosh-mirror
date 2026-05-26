@@ -17,7 +17,6 @@ import dev.drewhamilton.poko.Poko
  * @property modelName the model name within the provider (e.g. `"nemotron-3-nano:latest"`)
  * @property contextLength the maximum context length in tokens; defaults to `131_072L`
  * @property temperature optional sampling temperature override
- * @property steps optional maximum number of agent steps
  * @property disable whether the agent is disabled
  * @property permissions per-tool permission rules, keyed by tool name; each list is ordered by evaluation priority;
  *   only tools offered by this application are present
@@ -31,7 +30,6 @@ internal data class AgentConfig(
   val modelName: String,
   val contextLength: Long,
   val temperature: Double?,
-  val steps: Int?,
   val disable: Boolean,
   val permissions: Map<String, List<ToolPermission>>,
   val externalDirectories: Map<String, Boolean>,
