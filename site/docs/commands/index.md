@@ -4,7 +4,7 @@ icon: lucide/terminal
 
 # Commands
 
-Knosh provides four subcommands. Run any command with `--help` for a quick reference.
+Knosh provides five subcommands. Run any command with `--help` for a quick reference.
 
 ## Action Commands
 
@@ -23,6 +23,7 @@ These commands either configure Knosh or provide information to you about your K
 |---------|-------------|
 | [`init`](init.md) | Write a default configuration file |
 | [`list-agents`](list-agents.md) | List all defined agents |
+| [`list-tools`](list-tools.md) | List all registered tools |
 
 ## Action Command Common Options
 

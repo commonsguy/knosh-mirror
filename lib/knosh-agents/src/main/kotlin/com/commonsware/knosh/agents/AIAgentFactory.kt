@@ -276,6 +276,23 @@ public class AIAgentFactory(
     return Pair(resolvedDirStr, listAgentEntries(agentsDir))
   }
 
+  /**
+   * Lists all valid, enabled agents in the configured agents directory along with their tool permissions.
+   *
+   * Files that are disabled, missing a model, have no frontmatter, or have unparseable YAML are silently skipped.
+   *
+   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
+   * @return a [Pair] of the agents directory string and the list of [AgentPermissionsEntry] values
+   */
+  public suspend fun listAgentPermissions(testAgentsDir: Path? = null): Pair<String, List<AgentPermissionsEntry>> {
+    val knoshConfig = knoshConfigDeferred.await()
+    val agentsDirStr = knoshConfig.agentsDir
+    val agentsDir = testAgentsDir ?: Path.of(expandHome(agentsDirStr))
+    val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
+
+    return Pair(resolvedDirStr, listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames))
+  }
+
   override fun close() {
     toolSet.close()
     ollamaBaseHttpClient.close()

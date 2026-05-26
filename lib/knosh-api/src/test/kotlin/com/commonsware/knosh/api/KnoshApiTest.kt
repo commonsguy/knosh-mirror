@@ -574,4 +574,26 @@ val KnoshApiTest by testSuite {
     testScope.cancel()
     testApi.close()
   }
+
+  // ── listTools ─────────────────────────────────────────────────────────────
+
+  test("listTools() returns a ToolListing with all registered tools") {
+    val result = api.listTools(testAgentsDir = agentsDir)
+
+    result.tools shouldHaveSize allToolIds.size
+  }
+
+  test("listTools() returns AllAgentsFullAccess when no agents are defined") {
+    val emptyDir = Files.createTempDirectory("knosh-list-tools-empty")
+
+    val result = api.listTools(testAgentsDir = emptyDir)
+
+    result.tools.forEach { tool -> tool.access shouldBe ToolAccessSummary.AllAgentsFullAccess }
+  }
+
+  test("listTools() can be called without testAgentsDir parameter") {
+    val result = api.listTools()
+
+    result.tools shouldHaveSize allToolIds.size
+  }
 }

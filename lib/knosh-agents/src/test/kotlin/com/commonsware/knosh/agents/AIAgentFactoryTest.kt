@@ -506,4 +506,43 @@ val AIAgentFactoryTest by testSuite {
 
     executor.capturedTools.first().map { it.name }.toSet() shouldBe setOf("text-read", "glob")
   }
+
+  // ── listAgentPermissions ──────────────────────────────────────────────────
+
+  test("listAgentPermissions returns configured agentsDir string") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("knosh-perms-dir")
+
+    val (dirStr, _) = factory.listAgentPermissions(testAgentsDir = testDir)
+
+    dirStr shouldBe testDir.toString()
+
+    scope.cancel()
+  }
+
+  test("listAgentPermissions returns entries for valid agents") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("knosh-factory-perms")
+    testDir.resolve("my-agent.md").writeText("---\nmodel: ollama/llama3.2\n---\nSystem prompt.")
+
+    val (_, entries) = factory.listAgentPermissions(testAgentsDir = testDir)
+
+    entries shouldHaveSize 1
+    entries[0].agentName shouldBe "my-agent"
+
+    scope.cancel()
+  }
+
+  test("listAgentPermissions without testAgentsDir uses factory default agentsDir") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+
+    val (dirStr, _) = factory.listAgentPermissions()
+
+    dirStr.isNotEmpty() shouldBe true
+
+    scope.cancel()
+  }
 }

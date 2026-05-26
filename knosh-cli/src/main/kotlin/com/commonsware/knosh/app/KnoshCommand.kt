@@ -3,6 +3,7 @@ package com.commonsware.knosh.app
 import com.commonsware.knosh.app.subcommands.Init
 import com.commonsware.knosh.app.subcommands.KDocs
 import com.commonsware.knosh.app.subcommands.ListAgents
+import com.commonsware.knosh.app.subcommands.ListTools
 import com.commonsware.knosh.app.subcommands.Prompt
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
@@ -20,9 +21,7 @@ class KnoshCommand : SuspendingCliktCommand(name = "knosh") {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Run prompts against AI agents configured in the Knosh agents directory. " +
-      "Use **prompt** to execute a prompt, **list-agents** to see available agents, " +
-      "and **init** to create a configuration file. Use **--help** for any command to " +
-      "get help in using that command, such as **knosh prompt --help**."
+      "Use **--help** on any subcommand for details, for example **knosh prompt --help**."
 
   /** No-op; logging is configured by each subcommand via [PromptedCommand.run]. */
   override suspend fun run() = Unit
@@ -42,5 +41,5 @@ suspend fun main(args: Array<String>) {
   }
 
   // keep subcommands in alphabetical order, for the benefit of generated help
-  command.subcommands(Init(), ListAgents(), KDocs(), Prompt()).main(args)
+  command.subcommands(Init(), KDocs(), ListAgents(), ListTools(), Prompt()).main(args)
 }

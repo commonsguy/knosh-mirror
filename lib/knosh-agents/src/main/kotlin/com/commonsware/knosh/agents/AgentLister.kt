@@ -95,3 +95,34 @@ private fun buildAgentEntry(file: Path, yamlMap: YamlMap): AgentEntry? {
  * @property model the full model identifier in `provider/name` format (e.g. `anthropic/claude-sonnet-4-5`)
  */
 @Poko public class AgentEntry(public val name: String, public val description: String?, public val model: String)
+
+/**
+ * The permissions extracted from one agent configuration file.
+ *
+ * @property agentName the agent identifier (filename without `.md`)
+ * @property toolPermissions per-tool permission rules, keyed by tool name; only tools present in the agent config's
+ *   `permission` block appear as keys
+ */
+@Poko
+public class AgentPermissionsEntry(
+  public val agentName: String,
+  public val toolPermissions: Map<String, List<ToolPermission>>,
+)
+
+/**
+ * Scans [agentsDir] for `*.md` files and returns an [AgentPermissionsEntry] for each valid, enabled agent.
+ *
+ * Files that are disabled, missing a `model` key, have no frontmatter, or have unparseable YAML are silently skipped.
+ * Results are sorted by agent name.
+ *
+ * @param agentsDir the directory to scan; if it does not exist an empty list is returned
+ * @param knownToolNames the set of tool names registered in the application; permission entries for unknown tool names
+ *   are silently ignored (delegated to [loadAgentConfig])
+ * @return a list of [AgentPermissionsEntry] values sorted by agent name
+ */
+internal fun listAgentPermissionsEntries(agentsDir: Path, knownToolNames: Set<String>): List<AgentPermissionsEntry> =
+  listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().mapNotNull { result ->
+    runCatching { loadAgentConfig(result.entry.name, knownToolNames, agentsDir) }
+      .getOrNull()
+      ?.let { config -> AgentPermissionsEntry(result.entry.name, config.permissions) }
+  }

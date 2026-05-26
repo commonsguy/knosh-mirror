@@ -1,0 +1,48 @@
+---
+icon: lucide/wrench
+---
+
+# `knosh list-tools`
+
+List all tools registered in the application.
+
+## Synopsis
+
+```sh
+knosh list-tools
+```
+
+## Description
+
+`list-tools` displays all registered tools with their names, write-capabilities, and a summary of which agents can access them. This command is useful for understanding tool availability and the permission rules configured for each agent.
+
+The tool names shown in the output are the exact identifiers to use when configuring **permission** blocks in agent Markdown files.
+
+## Output
+
+The output includes an entry for each tool, showing its name, whether it performs write operations, and per-agent access rules:
+
+```
+## create-directory
+- **Write capable:** yes
+- **Agent access:** All agents can access this tool with no restrictions.
+
+## text-read
+- **Write capable:** no
+- **Agent access:**
+  - code-reviewer: allowed
+  - sandboxed-agent: restricted
+    - /home/user/projects: allow
+    - *: deny
+```
+
+Each agent's access is one of:
+
+- **allowed** — the agent can use this tool without restrictions
+- **denied** — the agent cannot use this tool
+- **restricted** — the agent has pattern-based rules limiting tool access, followed by the rule list
+
+Each rule shows the glob pattern and whether it allows (`allow`) or denies (`deny`) access.
+
+!!! tip
+    If no tools are defined (which is unusual), `list-tools` prints `*No tools defined.*` — this typically indicates a misconfiguration.

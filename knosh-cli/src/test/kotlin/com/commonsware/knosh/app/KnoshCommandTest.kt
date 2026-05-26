@@ -5,6 +5,7 @@ import com.commonsware.knosh.api.AgentSummary
 import com.commonsware.knosh.app.subcommands.Init
 import com.commonsware.knosh.app.subcommands.KDocs
 import com.commonsware.knosh.app.subcommands.ListAgents
+import com.commonsware.knosh.app.subcommands.ListTools
 import com.commonsware.knosh.app.subcommands.Prompt
 import com.github.ajalt.clikt.command.test
 import com.github.ajalt.clikt.core.subcommands
@@ -112,5 +113,11 @@ val KnoshCommandTest by testSuite {
       .test("prompt --agentId test-agent test-input")
 
     mainExecuted shouldBe true
+  }
+
+  test("root --help output lists list-tools subcommand") {
+    val result = KnoshCommand().subcommands(ListTools()).test("--help")
+
+    result.output shouldContain "list-tools"
   }
 }

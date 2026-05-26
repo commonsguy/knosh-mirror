@@ -154,6 +154,17 @@ public class KnoshApi(
       )
     }
 
+  /**
+   * Lists all tools registered in the application, with per-agent access summaries.
+   *
+   * @param testAgentsDir overrides the configured agents directory; used in tests only; defaults to `null`
+   * @return a [ToolListing] containing a [ToolSummary] for each registered tool, sorted by ID
+   */
+  public suspend fun listTools(testAgentsDir: java.nio.file.Path? = null): ToolListing {
+    val (_, agentPermissions) = factory.listAgentPermissions(testAgentsDir)
+    return buildToolListing(agentPermissions)
+  }
+
   private fun logAndReturn(t: Throwable, fallback: String): String {
     val msg = t.message ?: fallback
     logger.error(throwable = t) { msg }
