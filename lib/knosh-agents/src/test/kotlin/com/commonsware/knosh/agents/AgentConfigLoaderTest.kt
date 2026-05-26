@@ -144,7 +144,6 @@ val AgentConfigLoaderTest by testSuite {
       ---
       model: ollama/nemotron-3-nano
       temperature: 0.7
-      steps: 20
       disable: false
       ---
       """
