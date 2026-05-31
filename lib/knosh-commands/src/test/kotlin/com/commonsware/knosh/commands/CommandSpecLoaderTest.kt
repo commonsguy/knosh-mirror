@@ -156,4 +156,46 @@ val CommandSpecLoaderTest by testSuite {
 
     cmds[0].promptBody shouldBe "body text"
   }
+
+  test("throws ReadFailed when a command file is not readable") {
+    val dir = Files.createTempDirectory("k-cmd-unreadable")
+    val file = dir.resolve("locked.md").also { it.writeText("---\nagent: a\n---\nbody") }
+    file.toFile().setReadable(false)
+
+    try {
+      if (!file.toFile().canRead()) {
+        val ex =
+          shouldThrow<CommandLoadException> {
+            loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns)
+          }
+
+        ex.errors shouldHaveSize 1
+        ex.errors[0] shouldBe instanceOf<CommandLoadError.ReadFailed>()
+        ex.errors[0].commandName shouldBe "locked"
+      }
+    } finally {
+      file.toFile().setReadable(true)
+    }
+  }
+
+  test("empty-string description is treated as absent") {
+    val dir = Files.createTempDirectory("k-cmd")
+    dir.resolve("empty-desc.md").writeText("---\nagent: a\ndescription: \"\"\n---\nbody")
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns)
+
+    cmds shouldHaveSize 1
+    cmds[0].description shouldBe null
+  }
+
+  test("agent with YAML null value throws a load error") {
+    val dir = Files.createTempDirectory("k-cmd")
+    dir.resolve("null-agent.md").writeText("---\nagent: ~\n---\nbody")
+
+    val ex =
+      shouldThrow<CommandLoadException> { loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns) }
+
+    ex.errors shouldHaveSize 1
+    ex.errors[0].commandName shouldBe "null-agent"
+  }
 }

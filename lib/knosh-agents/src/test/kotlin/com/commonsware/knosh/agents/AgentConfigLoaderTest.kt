@@ -680,4 +680,22 @@ val AgentConfigLoaderTest by testSuite {
 
     config.temperature.shouldBeNull()
   }
+
+  test("agent with non-boolean-string disable value treats agent as not disabled") {
+    writeAgent(
+      "maybe-disabled",
+      """
+      ---
+      model: ollama/test-model
+      disable: maybe
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("maybe-disabled", allToolNames, agentsDir)
+
+    config.disable shouldBe false
+  }
 }

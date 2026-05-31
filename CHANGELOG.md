@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - New `commandsDir` field in `knosh.json` to relocate the commands directory.
 - `list-tools` command to list all registered tools, their write-capability, and per-agent access rules
 
+### Changed
+
+- Test coverage improved and koverGate thresholds raised
+
 ## [0.1.0] - 2026-05-25
 
 ### Added

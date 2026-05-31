@@ -17,10 +17,10 @@ dependencies {
 kotlin { explicitApi = ExplicitApiMode.Strict }
 
 koverGate {
-  minBranchCoverage.set(71)
+  minBranchCoverage.set(81)
   minClassCoverage.set(100)
-  minInstructionCoverage.set(90)
-  minLineCoverage.set(98)
+  minInstructionCoverage.set(95)
+  minLineCoverage.set(100)
   minMethodCoverage.set(100)
 }
 

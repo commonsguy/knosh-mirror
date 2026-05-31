@@ -622,4 +622,20 @@ val AIAgentFactoryTest by testSuite {
 
     scope.cancel()
   }
+
+  test("buildAgent() with known provider and unregistered model ID uses fallback LLModel") {
+    val dir = Files.createTempDirectory("knosh-factory-fallback-model")
+    dir.resolve("custom-anthropic.md").writeText("---\nmodel: anthropic/claude-custom-9999\n---\nSystem prompt.")
+
+    val agent =
+      factory.buildAgentInternal(
+        "custom-anthropic",
+        testPromptExecutor = CapturingPromptExecutor(),
+        testAgentsDir = dir,
+        testKnoshConfig = KnoshConfig(anthropicApiKey = "test-key"),
+      )
+
+    agent.agentConfig.model.id shouldBe "claude-custom-9999"
+    agent.agentConfig.model.capabilities.orEmpty() shouldContain LLMCapability.Completion
+  }
 }

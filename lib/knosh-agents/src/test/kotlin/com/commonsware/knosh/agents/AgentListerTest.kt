@@ -372,4 +372,14 @@ val AgentListerTest by testSuite {
 
     entries.shouldBeEmpty()
   }
+
+  test("listAgentEntries includes agent with non-boolean-string disable value") {
+    val dir = Files.createTempDirectory("knosh-lister-maybe-disable")
+    dir.resolve("maybe-disabled.md").writeText("---\nmodel: ollama/test-model\ndisable: maybe\n---\nSystem prompt.")
+
+    val results = listAgentEntries(dir)
+
+    results shouldHaveSize 1
+    (results[0] as AgentEntryResult.Valid).entry.name shouldBe "maybe-disabled"
+  }
 }

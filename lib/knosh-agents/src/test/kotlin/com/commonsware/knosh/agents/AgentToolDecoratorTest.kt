@@ -20,6 +20,8 @@ import kotlinx.serialization.Serializable
 // Custom exception to avoid detekt's TooGenericExceptionThrown violation
 private class DiskFullException(message: String) : Exception(message)
 
+private class NullMessageException : Exception(null as String?)
+
 // StubTool extends SimpleTool (which is Tool<Args, String>) so it can be
 // passed to AgentToolDecorator<Args, String> without an explicit type argument.
 private open class StubTool :
@@ -367,5 +369,17 @@ val AgentToolDecoratorTest by testSuite {
     val resultAttr = event.attributes.get("result")?.toString().orEmpty()
     resultAttr shouldContain "<redacted: 201 chars>"
     resultAttr shouldNotContain "b".repeat(100)
+  }
+
+  test("execute wraps exception with null message using class simpleName in KnoshToolException") {
+    val stub =
+      object : StubTool() {
+        override suspend fun execute(args: Args): String = throw NullMessageException()
+      }
+    val tool = AgentToolDecorator(stub, minimalConfig())
+
+    val ex = shouldThrow<KnoshToolException> { tool.execute(StubTool.Args("hello")) }
+
+    ex.message shouldContain "NullMessageException"
   }
 }
