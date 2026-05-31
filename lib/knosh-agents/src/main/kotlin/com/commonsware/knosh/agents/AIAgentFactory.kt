@@ -277,6 +277,40 @@ public class AIAgentFactory(
   }
 
   /**
+   * Returns the set of valid agent IDs in the configured agents directory.
+   *
+   * IDs are the filenames of valid `*.md` agent files (without the `.md` extension). Files that are disabled, missing a
+   * model, have no frontmatter, or have unparseable YAML are excluded.
+   *
+   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
+   * @return a [Pair] of the agents directory string and the set of agent IDs
+   */
+  public suspend fun listKnownAgentIds(testAgentsDir: Path? = null): Pair<String, Set<String>> {
+    val knoshConfig = knoshConfigDeferred.await()
+    val agentsDirStr = knoshConfig.agentsDir
+    val agentsDir = testAgentsDir ?: Path.of(expandHome(agentsDirStr))
+    val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
+    val ids = listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }.toSet()
+
+    return Pair(resolvedDirStr, ids)
+  }
+
+  /**
+   * Resolves the commands directory from the configuration.
+   *
+   * @param testCommandsDir overrides the configured directory; used in tests only; defaults to `null`
+   * @return a [Pair] of the commands directory string (as configured) and the resolved [Path]
+   */
+  public suspend fun resolveCommandsDir(testCommandsDir: Path? = null): Pair<String, Path> {
+    val knoshConfig = knoshConfigDeferred.await()
+    val dirStr = knoshConfig.commandsDir
+    val dir = testCommandsDir ?: Path.of(expandHome(dirStr))
+    val resolvedStr = testCommandsDir?.toString() ?: dirStr
+
+    return Pair(resolvedStr, dir)
+  }
+
+  /**
    * Lists all valid, enabled agents in the configured agents directory along with their tool permissions.
    *
    * Files that are disabled, missing a model, have no frontmatter, or have unparseable YAML are silently skipped.

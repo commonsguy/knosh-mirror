@@ -16,10 +16,11 @@ knosh init [--global]
 
 `init` writes a JSON file containing all configuration defaults. Run it once to create a starting point before customizing Knosh's settings.
 
-Without `--global`, the file is written to `.knosh.json` in the current directory, which applies only to that project. With `--global`, two things happen:
+Without `--global`, the file is written to `.knosh.json` in the current directory, which applies only to that project. With `--global`, three things happen:
 
 - The global config file is written to `~/.config/knosh/knosh.json` and applies to all projects that do not have a local config.
 - The default agents directory (`~/.config/knosh/agents/`) is created so you can immediately add agent files.
+- The default commands directory (`~/.config/knosh/commands/`) is created so you can immediately add [file-defined command](file-defined-commands.md) files.
 
 ## Options
 
@@ -34,6 +35,7 @@ Create a global config:
 knosh init --global
 # Config written to /Users/alice/.config/knosh/knosh.json
 # Agents directory created at /Users/alice/.config/knosh/agents
+# Commands directory created at /Users/alice/.config/knosh/commands
 ```
 
 Create a project-local config:

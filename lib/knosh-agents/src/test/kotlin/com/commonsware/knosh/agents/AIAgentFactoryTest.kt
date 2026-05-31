@@ -545,4 +545,81 @@ val AIAgentFactoryTest by testSuite {
 
     scope.cancel()
   }
+
+  // ── listKnownAgentIds ─────────────────────────────────────────────────────
+
+  test("listKnownAgentIds returns names from the agents dir") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("knosh-known-ids")
+    testDir.resolve("alpha.md").writeText("---\nmodel: ollama/test-model\n---\nAgent alpha.")
+    testDir.resolve("beta.md").writeText("---\nmodel: ollama/test-model\n---\nAgent beta.")
+
+    val (_, ids) = factory.listKnownAgentIds(testAgentsDir = testDir)
+
+    ids shouldBe setOf("alpha", "beta")
+
+    scope.cancel()
+  }
+
+  test("listKnownAgentIds returns empty set when agents dir is empty") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("knosh-known-ids-empty")
+
+    val (_, ids) = factory.listKnownAgentIds(testAgentsDir = testDir)
+
+    ids.shouldBeEmpty()
+
+    scope.cancel()
+  }
+
+  test("listKnownAgentIds dir string is the testDir string when testAgentsDir is provided") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("knosh-known-ids-dir")
+
+    val (dirStr, _) = factory.listKnownAgentIds(testAgentsDir = testDir)
+
+    dirStr shouldBe testDir.toString()
+
+    scope.cancel()
+  }
+
+  test("listKnownAgentIds without testAgentsDir returns non-empty dir string") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+
+    val (dirStr, _) = factory.listKnownAgentIds()
+
+    dirStr.isNotEmpty() shouldBe true
+
+    scope.cancel()
+  }
+
+  // ── resolveCommandsDir ────────────────────────────────────────────────────
+
+  test("resolveCommandsDir dir string is testCommandsDir string when provided") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+    val testDir = Files.createTempDirectory("knosh-cmds-dir")
+
+    val (dirStr, dir) = factory.resolveCommandsDir(testCommandsDir = testDir)
+
+    dirStr shouldBe testDir.toString()
+    dir shouldBe testDir
+
+    scope.cancel()
+  }
+
+  test("resolveCommandsDir without testCommandsDir returns non-empty dir string") {
+    val scope = CoroutineScope(SupervisorJob())
+    val factory = AIAgentFactory(scope)
+
+    val (dirStr, _) = factory.resolveCommandsDir()
+
+    dirStr.isNotEmpty() shouldBe true
+
+    scope.cancel()
+  }
 }

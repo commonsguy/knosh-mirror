@@ -85,4 +85,45 @@ val InitResultTest by testSuite {
 
     result.agentsDir shouldBe null
   }
+
+  test("initKnoshConfig with global=true sets commandsDir in Success result") {
+    val configTarget = Files.createTempDirectory("init").resolve("knosh.json")
+    val agentsTarget = Files.createTempDirectory("init").resolve("agents")
+    val commandsTarget = Files.createTempDirectory("init").resolve("commands")
+
+    val result =
+      initKnoshConfig(
+        global = true,
+        configFile = configTarget,
+        agentsDirOverride = agentsTarget,
+        commandsDirOverride = commandsTarget,
+      )
+
+    (result as InitResult.Success).commandsDir shouldBe commandsTarget
+  }
+
+  test("initKnoshConfig with global=true creates the commands directory") {
+    val dir = Files.createTempDirectory("knosh-api-commands-test")
+    val configTarget = dir.resolve("knosh.json")
+    val agentsTarget = dir.resolve("agents")
+    val commandsTarget = dir.resolve("commands")
+
+    initKnoshConfig(
+      global = true,
+      configFile = configTarget,
+      agentsDirOverride = agentsTarget,
+      commandsDirOverride = commandsTarget,
+    )
+
+    commandsTarget.exists() shouldBe true
+  }
+
+  test("initKnoshConfig with global=false leaves commandsDir null") {
+    val dir = Files.createTempDirectory("knosh-api-commands-test")
+    val configTarget = dir.resolve("knosh.json")
+
+    val result = initKnoshConfig(global = false, configFile = configTarget) as InitResult.Success
+
+    result.commandsDir shouldBe null
+  }
 }

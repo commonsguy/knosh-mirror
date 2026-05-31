@@ -63,3 +63,30 @@ public fun createGlobalAgentsDir(agentsDirOverride: Path? = null): Path {
     throw ConfigInitException("Failed to create agents directory '$target': ${e.message}", e)
   }
 }
+
+/**
+ * The default commands directory for the global configuration: `~/.config/knosh/commands/`.
+ *
+ * @see createGlobalCommandsDir
+ */
+public val defaultGlobalCommandsDir: Path = Path.of(System.getProperty("user.home"), ".config", "knosh", "commands")
+
+/**
+ * Creates the global commands directory, creating any missing parent directories.
+ *
+ * This operation is idempotent: if the directory already exists the function succeeds silently.
+ *
+ * @param override overrides the resolved path; used in tests only
+ * @return the [Path] of the created (or already-existing) directory
+ * @throws ConfigInitException if a disk I/O error prevents directory creation
+ */
+public fun createGlobalCommandsDir(override: Path? = null): Path {
+  val target = override ?: defaultGlobalCommandsDir
+
+  return try {
+    Files.createDirectories(target)
+    target
+  } catch (e: IOException) {
+    throw ConfigInitException("Failed to create commands directory '$target': ${e.message}", e)
+  }
+}

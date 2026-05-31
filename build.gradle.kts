@@ -7,11 +7,15 @@ plugins {
 dependencies {
   dokka(project(":knosh-cli"))
   dokka(project(":lib:knosh-api"))
+  dokka(project(":lib:knosh-commands"))
+  dokka(project(":lib:knosh-common"))
   dokka(project(":lib:knosh-tools"))
   kover(project(":functional-tests"))
   kover(project(":knosh-cli"))
   kover(project(":lib:knosh-agents"))
   kover(project(":lib:knosh-api"))
+  kover(project(":lib:knosh-commands"))
+  kover(project(":lib:knosh-common"))
   kover(project(":lib:knosh-tools"))
 }
 

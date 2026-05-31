@@ -189,4 +189,23 @@ val KnoshConfigTest by testSuite {
 
     shouldThrow<KnoshConfigException> { loadKnoshConfig(globalConfigFile = dir, localConfigFile = noLocalConfig) }
   }
+
+  test("KnoshConfig default commandsDir is ~/.config/knosh/commands") {
+    val config =
+      loadKnoshConfig(
+        globalConfigFile = Files.createTempDirectory("k").resolve("missing.json"),
+        localConfigFile = Files.createTempDirectory("k").resolve("missing.json"),
+      )
+
+    config.commandsDir shouldBe "~/.config/knosh/commands"
+  }
+
+  test("KnoshConfig honors commandsDir override from JSON") {
+    val dir = Files.createTempDirectory("k-cfg")
+    val configFile = dir.resolve("knosh.json").also { it.writeText("""{"commandsDir": "/custom/commands"}""") }
+
+    val config = loadKnoshConfig(globalConfigFile = configFile, localConfigFile = dir.resolve("missing.json"))
+
+    config.commandsDir shouldBe "/custom/commands"
+  }
 }

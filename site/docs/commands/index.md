@@ -4,7 +4,7 @@ icon: lucide/terminal
 
 # Commands
 
-Knosh provides five subcommands. Run any command with `--help` for a quick reference.
+Knosh provides six built-in subcommands, plus any [file-defined commands](file-defined-commands.md) you add. Run any command with `--help` for a quick reference.
 
 ## Action Commands
 
@@ -23,7 +23,14 @@ These commands either configure Knosh or provide information to you about your K
 |---------|-------------|
 | [`init`](init.md) | Write a default configuration file |
 | [`list-agents`](list-agents.md) | List all defined agents |
+| [`list-commands`](list-commands.md) | List all file-defined commands |
 | [`list-tools`](list-tools.md) | List all registered tools |
+
+## File-Defined Commands
+
+You can add your own subcommands by dropping Markdown files into the commands directory (`~/.config/knosh/commands/` by default). Each file's body is the prompt; YAML frontmatter selects the agent and provides an optional description.
+
+See [File-Defined Commands](file-defined-commands.md) for the full authoring guide.
 
 ## Action Command Common Options
 
@@ -32,7 +39,7 @@ All of the action commands share a set of options for controlling agent executio
 ### Execution
 
 `--agentId <id>`
-:   **Required.** The agent to use, identified by its filename (without the `.md` extension) in the agents directory. Use [`list-agents`](list-agents.md) to see available agents.
+:   The agent to use, identified by its filename (without the `.md` extension) in the agents directory. **Required** for [`prompt`](prompt.md) and [`kdocs`](kdocs.md). For file-defined commands this defaults to the agent specified in the command file's frontmatter. Use [`list-agents`](list-agents.md) to see available agents.
 
 `--max-iterations <n>`
 :   Maximum number of LLM API calls the agent may make in a single run. Default: `50`. Increase for complex multi-step tasks.

@@ -5,8 +5,8 @@ import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.api.readOnlyToolIds
 import com.commonsware.knosh.app.FileSink
+import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
-import com.commonsware.knosh.app.PromptedCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.multiple
@@ -224,7 +224,7 @@ internal class KDocs(
     { prompt, agentId, scope, config ->
       KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
     },
-) : PromptedCommand(name = "kdocs", sinkFactory = sinkFactory) {
+) : InternalPromptedCommand(name = "kdocs", sinkFactory = sinkFactory) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Add and update KDoc comments in the listed Kotlin source files. " +

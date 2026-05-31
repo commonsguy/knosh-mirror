@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
+import java.nio.file.Path
 
 internal fun testInit(executor: (Boolean) -> InitResult): Init = Init(executor = executor)
 
@@ -98,5 +99,28 @@ val InitCommandTest by testSuite {
     val result = testInit { InitResult.Success(path, agentsDir = null) }.test("")
 
     result.output shouldNotContain "Agents directory"
+  }
+
+  test("init --global echoes commands directory path") {
+    val result =
+      Init { _ ->
+          InitResult.Success(
+            Path.of("/tmp/cfg"),
+            agentsDir = Path.of("/tmp/agents"),
+            commandsDir = Path.of("/tmp/commands"),
+          )
+        }
+        .test("--global")
+
+    result.output shouldContain "Commands directory created at /tmp/commands"
+  }
+
+  test("init without --global does not print commands directory") {
+    val dir = Files.createTempDirectory("knosh-init-cli-test")
+    val path = dir.resolve("knosh.json")
+
+    val result = testInit { InitResult.Success(path, commandsDir = null) }.test("")
+
+    result.output shouldNotContain "Commands directory"
   }
 }

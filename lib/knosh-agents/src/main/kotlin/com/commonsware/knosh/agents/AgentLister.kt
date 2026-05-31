@@ -2,6 +2,7 @@
 
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.extractFrontmatter
 import dev.drewhamilton.poko.Poko
 import java.nio.file.Path
 import kotlin.io.path.exists

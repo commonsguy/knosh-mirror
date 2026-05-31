@@ -1,0 +1,27 @@
+import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
+
+plugins {
+  id("buildsrc.convention.kotlin-jvm-library")
+  alias(libs.plugins.kotlinPluginSerialization)
+  alias(libs.plugins.testBalloon)
+}
+
+dependencies {
+  api(project(":lib:knosh-common"))
+  implementation(libs.kotlinxSerializationJson)
+  implementation(libs.yamlkt)
+  testImplementation(libs.testBalloon.core)
+  testImplementation(libs.testBalloon.kotest)
+}
+
+kotlin { explicitApi = ExplicitApiMode.Strict }
+
+koverGate {
+  minBranchCoverage.set(71)
+  minClassCoverage.set(100)
+  minInstructionCoverage.set(90)
+  minLineCoverage.set(98)
+  minMethodCoverage.set(100)
+}
+
+tasks.named("check") { finalizedBy(tasks.named("koverGateReport")) }

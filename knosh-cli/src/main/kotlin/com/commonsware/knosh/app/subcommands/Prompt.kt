@@ -4,8 +4,8 @@ import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.app.FileSink
+import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
-import com.commonsware.knosh.app.PromptedCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.arguments.argument
@@ -31,7 +31,7 @@ internal class Prompt(
     { prompt, agentId, scope, config ->
       KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
     },
-) : PromptedCommand(sinkFactory = sinkFactory) {
+) : InternalPromptedCommand(sinkFactory = sinkFactory) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Execute a prompt using a named agent and print the response to stdout. " +

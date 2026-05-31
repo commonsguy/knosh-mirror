@@ -49,9 +49,12 @@ nav = [
   { "Home" = "index.md" },
   { "Commands" = [
     { "Commands" = "commands/index.md" },
+    { "File-Defined Commands" = "commands/file-defined-commands.md" },
     { "init" = "commands/init.md" },
     { "kdocs" = "commands/kdocs.md" },
     { "list-agents" = "commands/list-agents.md" },
+    { "list-commands" = "commands/list-commands.md" },
+    { "list-tools" = "commands/list-tools.md" },
     { "prompt" = "commands/prompt.md" },
   ]},
   { "Tools" = [

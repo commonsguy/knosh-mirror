@@ -23,6 +23,8 @@ include(":functional-tests")
 include(":knosh-cli")
 include(":lib:knosh-api")
 include(":lib:knosh-agents")
+include(":lib:knosh-commands")
+include(":lib:knosh-common")
 include(":lib:knosh-tools")
 
 rootProject.name = "knosh"

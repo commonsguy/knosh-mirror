@@ -103,4 +103,26 @@ val ConfigInitializerTest by testSuite {
   }
 
   test("defaultGlobalAgentsDir path contains 'agents'") { defaultGlobalAgentsDir.toString() shouldContain "agents" }
+
+  test("createGlobalCommandsDir creates the directory") {
+    val tmp = Files.createTempDirectory("ci").resolve("commands")
+
+    val path = createGlobalCommandsDir(override = tmp)
+
+    path.exists() shouldBe true
+  }
+
+  test("createGlobalCommandsDir is idempotent when directory already exists") {
+    val tmp = Files.createTempDirectory("ci").resolve("commands")
+    Files.createDirectories(tmp)
+
+    val path = createGlobalCommandsDir(override = tmp)
+
+    path shouldBe tmp
+    tmp.exists() shouldBe true
+  }
+
+  test("defaultGlobalCommandsDir path contains 'commands'") {
+    defaultGlobalCommandsDir.toString() shouldContain "commands"
+  }
 }

@@ -1,17 +1,23 @@
 package com.commonsware.knosh.app
 
 import com.commonsware.knosh.api.AgentListing
+import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.AgentSummary
 import com.commonsware.knosh.app.subcommands.Init
 import com.commonsware.knosh.app.subcommands.KDocs
 import com.commonsware.knosh.app.subcommands.ListAgents
 import com.commonsware.knosh.app.subcommands.ListTools
 import com.commonsware.knosh.app.subcommands.Prompt
+import com.commonsware.knosh.commands.CommandLoadException
 import com.github.ajalt.clikt.command.test
 import com.github.ajalt.clikt.core.subcommands
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import java.nio.file.Files
+import kotlin.io.path.writeText
+import kotlinx.coroutines.CoroutineScope
 
 val KnoshCommandTest by testSuite {
   test("root --help exits with code 0") {
@@ -119,5 +125,72 @@ val KnoshCommandTest by testSuite {
     val result = KnoshCommand().subcommands(ListTools()).test("--help")
 
     result.output shouldContain "list-tools"
+  }
+
+  // ── buildRootCommand wiring ───────────────────────────────────────────────
+
+  fun makeCommandsDir(vararg files: Pair<String, String>): java.nio.file.Path {
+    val dir = Files.createTempDirectory("knosh-cli-cmds")
+    files.forEach { (name, content) -> dir.resolve(name).writeText(content) }
+    return dir
+  }
+
+  fun makeAgentsDir(vararg ids: String): java.nio.file.Path {
+    val dir = Files.createTempDirectory("knosh-cli-agents")
+    ids.forEach { id -> dir.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\nAgent $id.") }
+    return dir
+  }
+
+  test("buildRootCommand throws CommandLoadException when a command references an unknown agent") {
+    val cmdsDir = makeCommandsDir("bad.md" to "---\nagent: ghost\n---\nbody")
+    val agentsDir = makeAgentsDir()
+
+    shouldThrow<CommandLoadException> { buildRootCommand(testCommandsDir = cmdsDir, testAgentsDir = agentsDir) }
+  }
+
+  test("file-defined command appears in --help when valid") {
+    val cmdsDir = makeCommandsDir("review.md" to "---\ndescription: Review changes\nagent: code-reviewer\n---\nbody")
+    val agentsDir = makeAgentsDir("code-reviewer")
+
+    val command = buildRootCommand(testCommandsDir = cmdsDir, testAgentsDir = agentsDir)
+    val result = command.test("--help")
+
+    result.output shouldContain "review"
+  }
+
+  test("file-defined command can be invoked") {
+    val cmdsDir = makeCommandsDir("review.md" to "---\nagent: code-reviewer\n---\nPlease review.")
+    val agentsDir = makeAgentsDir("code-reviewer")
+    var executed = false
+
+    val command =
+      buildRootCommand(
+        testCommandsDir = cmdsDir,
+        testAgentsDir = agentsDir,
+        fileCommandFactory = { spec ->
+          FilePromptedCommand(
+            command = spec,
+            executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+              executed = true
+              "done"
+            },
+          )
+        },
+      )
+    command.test("review")
+
+    executed shouldBe true
+  }
+
+  test("built-in and file commands are interleaved alphabetically in --help") {
+    val cmdsDir = makeCommandsDir("aaa-cmd.md" to "---\nagent: a\n---\nbody")
+    val agentsDir = makeAgentsDir("a")
+
+    val command = buildRootCommand(testCommandsDir = cmdsDir, testAgentsDir = agentsDir)
+    val result = command.test("--help")
+
+    val initIdx = result.output.indexOf("init")
+    val aaaCmdIdx = result.output.indexOf("aaa-cmd")
+    aaaCmdIdx shouldBe (aaaCmdIdx.coerceAtMost(initIdx))
   }
 }

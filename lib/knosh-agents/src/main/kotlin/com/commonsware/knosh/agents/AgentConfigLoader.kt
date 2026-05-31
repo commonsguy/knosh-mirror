@@ -1,5 +1,6 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.extractFrontmatter
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -7,11 +8,6 @@ import net.mamoe.yamlkt.Yaml
 import net.mamoe.yamlkt.YamlDecodingException
 import net.mamoe.yamlkt.YamlLiteral
 import net.mamoe.yamlkt.YamlMap
-
-// Offsets within the frontmatter delimiters ("---" / "\n---").
-private const val FRONTMATTER_SEARCH_START = 3 // skip past opening "---"
-private const val FRONTMATTER_CONTENT_START = 4 // skip "---\n"
-private const val FRONTMATTER_END_LENGTH = 4 // length of "\n---"
 
 private const val DEFAULT_CONTEXT_LENGTH = 131_072L
 
@@ -109,20 +105,6 @@ private fun parseContextLength(agentId: String, yamlMap: YamlMap): Long {
 
   return raw.toLongOrNull()
     ?: throw AgentConfigException("Agent '$agentId' has invalid 'contextLength' value '$raw': expected an integer")
-}
-
-/** Returns the frontmatter YAML and body pair, or null if no frontmatter is present. */
-internal fun extractFrontmatter(content: String): Pair<String, String>? {
-  if (!content.startsWith("---")) return null
-
-  return content
-    .indexOf("\n---", FRONTMATTER_SEARCH_START)
-    .takeIf { it != -1 }
-    ?.let { endIndex ->
-      val yaml = content.substring(FRONTMATTER_CONTENT_START, endIndex).trim()
-      val body = content.substring(endIndex + FRONTMATTER_END_LENGTH).trimStart('\n', '\r')
-      Pair(yaml, body)
-    }
 }
 
 private data class PermissionsResult(

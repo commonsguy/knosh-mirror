@@ -4,6 +4,10 @@ import ai.koog.agents.core.agent.AIAgent
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentEntryResult
 import com.commonsware.knosh.agents.KnoshException
+import com.commonsware.knosh.commands.CommandListing
+import com.commonsware.knosh.commands.CommandListingEntry
+import com.commonsware.knosh.commands.CommandSpec
+import com.commonsware.knosh.commands.loadCommandSpecs
 import dev.shivathapaa.logger.api.LoggerFactory
 import java.io.Closeable
 import java.nio.file.Path
@@ -163,6 +167,51 @@ public class KnoshApi(
   public suspend fun listTools(testAgentsDir: java.nio.file.Path? = null): ToolListing {
     val (_, agentPermissions) = factory.listAgentPermissions(testAgentsDir)
     return buildToolListing(agentPermissions)
+  }
+
+  /**
+   * Loads file-defined command specs from the configured commands directory.
+   *
+   * Validates each command's `agent` frontmatter value against the set of known agent IDs discovered in the configured
+   * agents directory. Returns a sorted list when all files are valid; throws
+   * [com.commonsware.knosh.commands.CommandLoadException] aggregating every error when any file is invalid.
+   *
+   * @param reservedNames command names that must not be used by file-defined commands (e.g. built-in command names)
+   * @param testCommandsDir overrides the configured commands directory; used in tests only; defaults to `null`
+   * @param testAgentsDir overrides the configured agents directory; used in tests only; defaults to `null`
+   * @return the sorted list of [CommandSpec] objects
+   */
+  public suspend fun loadCommandSpecs(
+    reservedNames: Set<String>,
+    testCommandsDir: Path? = null,
+    testAgentsDir: Path? = null,
+  ): List<CommandSpec> {
+    val (_, agentIds) = factory.listKnownAgentIds(testAgentsDir)
+    val (_, commandsDir) = factory.resolveCommandsDir(testCommandsDir)
+
+    return loadCommandSpecs(commandsDir, agentIds, reservedNames)
+  }
+
+  /**
+   * Lists file-defined commands and returns a [CommandListing] with the resolved commands directory and all entries.
+   *
+   * @param reservedNames command names that must not be used by file-defined commands (e.g. built-in command names)
+   * @param testCommandsDir overrides the configured commands directory; used in tests only; defaults to `null`
+   * @param testAgentsDir overrides the configured agents directory; used in tests only; defaults to `null`
+   * @return a [CommandListing] containing the resolved directory path and the sorted list of command entries
+   */
+  public suspend fun listCommandSpecs(
+    reservedNames: Set<String>,
+    testCommandsDir: Path? = null,
+    testAgentsDir: Path? = null,
+  ): CommandListing {
+    val (resolvedDir, _) = factory.resolveCommandsDir(testCommandsDir)
+    val cmds = loadCommandSpecs(reservedNames, testCommandsDir, testAgentsDir)
+
+    return CommandListing(
+      commandsDir = resolvedDir,
+      commands = cmds.map { CommandListingEntry(it.name, it.description, it.agentId) },
+    )
   }
 
   private fun logAndReturn(t: Throwable, fallback: String): String {

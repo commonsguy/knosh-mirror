@@ -39,6 +39,7 @@ internal class Init(private val executor: (Boolean) -> InitResult = { global -> 
       is InitResult.Success -> {
         echo("Config written to ${result.path}")
         result.agentsDir?.let { echo("Agents directory created at $it") }
+        result.commandsDir?.let { echo("Commands directory created at $it") }
       }
       is InitResult.Failure -> throw UsageError(result.message)
     }

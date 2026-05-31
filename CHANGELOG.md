@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- File-defined commands: drop Markdown files into `~/.config/knosh/commands/` to add new subcommands. Each file's body is the prompt; frontmatter selects the agent.
+- `list-commands` subcommand to list file-defined commands.
+- `init --global` now creates an empty `commands/` directory at `~/.config/knosh/commands/`.
+- New `commandsDir` field in `knosh.json` to relocate the commands directory.
 - `list-tools` command to list all registered tools, their write-capability, and per-agent access rules
 
 ## [0.1.0] - 2026-05-25
