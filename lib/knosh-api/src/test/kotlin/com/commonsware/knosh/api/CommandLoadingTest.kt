@@ -12,20 +12,22 @@ import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import okio.Path
+import okio.Path.Companion.toPath
 
 val CommandLoadingTest by testSuite {
   val builtIns = setOf("init", "kdocs", "list-agents", "list-tools", "prompt")
 
-  fun makeCommandsDir(vararg files: Pair<String, String>): java.nio.file.Path {
+  fun makeCommandsDir(vararg files: Pair<String, String>): Path {
     val dir = Files.createTempDirectory("knosh-api-cmds")
     files.forEach { (name, content) -> dir.resolve(name).writeText(content) }
-    return dir
+    return dir.toString().toPath()
   }
 
-  fun makeAgentsDir(vararg ids: String): java.nio.file.Path {
+  fun makeAgentsDir(vararg ids: String): Path {
     val dir = Files.createTempDirectory("knosh-api-agents")
     ids.forEach { id -> dir.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\nAgent $id.") }
-    return dir
+    return dir.toString().toPath()
   }
 
   test("loadCommandSpecs returns commands from configured commandsDir") {
@@ -64,7 +66,8 @@ val CommandLoadingTest by testSuite {
     val missingDir = Files.createTempDirectory("knosh-api-missing").resolve("nope")
     val agentsDir = makeAgentsDir()
 
-    val cmds = api.loadCommandSpecs(builtIns, testCommandsDir = missingDir, testAgentsDir = agentsDir)
+    val cmds =
+      api.loadCommandSpecs(builtIns, testCommandsDir = missingDir.toString().toPath(), testAgentsDir = agentsDir)
 
     cmds.shouldBeEmpty()
 

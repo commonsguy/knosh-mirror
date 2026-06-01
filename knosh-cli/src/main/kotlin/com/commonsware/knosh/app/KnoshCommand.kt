@@ -15,10 +15,10 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.installMordantMarkdown
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.options.versionOption
-import java.nio.file.Path
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import okio.Path.Companion.toPath
 
 /** The root CLI command for the Knosh application. */
 class KnoshCommand : SuspendingCliktCommand(name = "knosh") {
@@ -47,8 +47,8 @@ class KnoshCommand : SuspendingCliktCommand(name = "knosh") {
  *   a test executor
  */
 internal suspend fun buildRootCommand(
-  testCommandsDir: Path? = null,
-  testAgentsDir: Path? = null,
+  testCommandsDir: java.nio.file.Path? = null,
+  testAgentsDir: java.nio.file.Path? = null,
   fileCommandFactory: (CommandSpec) -> FilePromptedCommand = { FilePromptedCommand(it) },
 ): KnoshCommand {
   val command = KnoshCommand()
@@ -67,8 +67,8 @@ internal suspend fun buildRootCommand(
       KnoshApi(scope).use { api ->
         api.loadCommandSpecs(
           reservedNames = reservedNames,
-          testCommandsDir = testCommandsDir,
-          testAgentsDir = testAgentsDir,
+          testCommandsDir = testCommandsDir?.toString()?.toPath(),
+          testAgentsDir = testAgentsDir?.toString()?.toPath(),
         )
       }
     } finally {

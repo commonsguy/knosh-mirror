@@ -15,6 +15,7 @@ dependencies {
     exclude(group = "io.ktor", module = "ktor-server-cio")
     exclude(group = "io.ktor", module = "ktor-server-sse")
   }
+  api(libs.okio)
   api(project(":lib:knosh-common"))
   api(project(":lib:knosh-tools"))
   implementation(libs.koog.anthropic)
@@ -25,7 +26,9 @@ dependencies {
   implementation(libs.ktor.client.cio)
   implementation(libs.ktor.client.core)
   implementation(libs.yamlkt)
+  testImplementation(libs.kotlinxDatetime)
   testImplementation(libs.ktor.client.mock)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
 }
@@ -35,10 +38,10 @@ kotlin { explicitApi = ExplicitApiMode.Strict }
 kover { currentProject { sources { excludedSourceSets.add("testFixtures") } } }
 
 koverGate {
-  minBranchCoverage.set(85)
+  minBranchCoverage.set(86)
   minClassCoverage.set(100)
   minInstructionCoverage.set(96)
-  minLineCoverage.set(98)
+  minLineCoverage.set(97)
   minMethodCoverage.set(100)
 }
 

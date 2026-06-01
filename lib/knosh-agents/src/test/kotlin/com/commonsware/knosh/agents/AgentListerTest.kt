@@ -7,34 +7,37 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.instanceOf
-import java.nio.file.Files
-import kotlin.io.path.writeText
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val AgentListerTest by testSuite {
-  val agentsDir = Files.createTempDirectory("knosh-lister-test")
+  val agentsDir = "/test/agents".toPath()
 
-  fun writeAgent(id: String, content: String) {
-    agentsDir.resolve("$id.md").writeText(content)
+  fun FakeFileSystem.writeAgent(id: String, content: String, dir: okio.Path = agentsDir) {
+    createDirectories(dir)
+    write(dir / "$id.md") { writeUtf8(content) }
   }
 
   test("returns empty list when agents dir does not exist") {
-    val missing = agentsDir.resolve("nonexistent-subdir")
-
-    val entries = listAgentEntries(missing)
+    val fs = FakeFileSystem()
+    val entries = listAgentEntries("/missing/agents".toPath(), fs)
 
     entries.shouldBeEmpty()
   }
 
   test("returns empty list when agents dir has no .md files") {
-    agentsDir.resolve("readme.txt").writeText("not an agent")
+    val fs = FakeFileSystem()
+    fs.createDirectories(agentsDir)
+    fs.write(agentsDir / "readme.txt") { writeUtf8("not an agent") }
 
-    val entries = listAgentEntries(agentsDir)
+    val entries = listAgentEntries(agentsDir, fs)
 
     entries.shouldBeEmpty()
   }
 
   test("returns entry for valid agent with model and description") {
-    writeAgent(
+    val fs = FakeFileSystem()
+    fs.writeAgent(
       "my-agent",
       """
       ---
@@ -46,7 +49,7 @@ val AgentListerTest by testSuite {
         .trimIndent(),
     )
 
-    val entries = listAgentEntries(agentsDir)
+    val entries = listAgentEntries(agentsDir, fs)
     val result = entries.first { it is AgentEntryResult.Valid && it.entry.name == "my-agent" }
     val entry = (result as AgentEntryResult.Valid).entry
 
@@ -55,7 +58,8 @@ val AgentListerTest by testSuite {
   }
 
   test("description is null when not present in frontmatter") {
-    writeAgent(
+    val fs = FakeFileSystem()
+    fs.writeAgent(
       "no-desc-agent",
       """
       ---
@@ -66,22 +70,25 @@ val AgentListerTest by testSuite {
         .trimIndent(),
     )
 
-    val result = listAgentEntries(agentsDir).first { it is AgentEntryResult.Valid && it.entry.name == "no-desc-agent" }
+    val result =
+      listAgentEntries(agentsDir, fs).first { it is AgentEntryResult.Valid && it.entry.name == "no-desc-agent" }
     val entry = (result as AgentEntryResult.Valid).entry
 
     entry.description.shouldBeNull()
   }
 
   test("skips file with no frontmatter") {
-    writeAgent("no-frontmatter", "Just prose, no YAML.")
+    val fs = FakeFileSystem()
+    fs.writeAgent("no-frontmatter", "Just prose, no YAML.")
 
-    val names = listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
+    val names = listAgentEntries(agentsDir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
 
     names.none { it == "no-frontmatter" } shouldBe true
   }
 
   test("skips file with missing model") {
-    writeAgent(
+    val fs = FakeFileSystem()
+    fs.writeAgent(
       "no-model",
       """
       ---
@@ -92,13 +99,14 @@ val AgentListerTest by testSuite {
         .trimIndent(),
     )
 
-    val names = listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
+    val names = listAgentEntries(agentsDir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
 
     names.none { it == "no-model" } shouldBe true
   }
 
   test("skips disabled agent") {
-    writeAgent(
+    val fs = FakeFileSystem()
+    fs.writeAgent(
       "disabled-agent",
       """
       ---
@@ -110,25 +118,17 @@ val AgentListerTest by testSuite {
         .trimIndent(),
     )
 
-    val names = listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
+    val names = listAgentEntries(agentsDir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
 
     names.none { it == "disabled-agent" } shouldBe true
   }
 
   test("returns ParseError for file with malformed frontmatter YAML") {
-    val dir = Files.createTempDirectory("knosh-bad-yaml-test")
-    dir
-      .resolve("bad-yaml.md")
-      .writeText(
-        """
-        ---
-        model: ollama/name:tag
-        ---
-        """
-          .trimIndent()
-      )
+    val fs = FakeFileSystem()
+    val dir = "/test/bad-yaml".toPath()
+    fs.writeAgent("bad-yaml", "---\nmodel: ollama/name:tag\n---\n", dir)
 
-    val results = listAgentEntries(dir)
+    val results = listAgentEntries(dir, fs)
     val errors = results.filterIsInstance<AgentEntryResult.ParseError>()
 
     errors shouldHaveSize 1
@@ -136,26 +136,11 @@ val AgentListerTest by testSuite {
   }
 
   test("entries are sorted by name") {
-    writeAgent(
-      "zebra",
-      """
-      ---
-      model: ollama/llama3.2
-      ---
-      """
-        .trimIndent(),
-    )
-    writeAgent(
-      "alpha",
-      """
-      ---
-      model: ollama/llama3.2
-      ---
-      """
-        .trimIndent(),
-    )
+    val fs = FakeFileSystem()
+    fs.writeAgent("zebra", "---\nmodel: ollama/llama3.2\n---\n")
+    fs.writeAgent("alpha", "---\nmodel: ollama/llama3.2\n---\n")
 
-    val names = listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
+    val names = listAgentEntries(agentsDir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
     val alphaIndex = names.indexOf("alpha")
     val zebraIndex = names.indexOf("zebra")
 
@@ -163,37 +148,31 @@ val AgentListerTest by testSuite {
   }
 
   test("name is derived from filename without .md extension") {
-    writeAgent(
-      "my-cool-agent",
-      """
-      ---
-      model: ollama/llama3.2
-      ---
-      """
-        .trimIndent(),
-    )
+    val fs = FakeFileSystem()
+    fs.writeAgent("my-cool-agent", "---\nmodel: ollama/llama3.2\n---\n")
 
-    val names = listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
+    val names = listAgentEntries(agentsDir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
 
     names.any { it == "my-cool-agent" } shouldBe true
   }
 
   test("agent with unquoted colon in model value returns ParseError result") {
-    val dir = Files.createTempDirectory("knosh-colon-error")
-    dir
-      .resolve("general.md")
-      .writeText(
-        """
-        ---
-        model: ollama/qwen3.6:35b-a3b-nvfp4
-        description: a general-purpose agent
-        ---
-        You are a helpful assistant.
-        """
-          .trimIndent()
-      )
+    val fs = FakeFileSystem()
+    val dir = "/test/colon-error".toPath()
+    fs.writeAgent(
+      "general",
+      """
+      ---
+      model: ollama/qwen3.6:35b-a3b-nvfp4
+      description: a general-purpose agent
+      ---
+      You are a helpful assistant.
+      """
+        .trimIndent(),
+      dir,
+    )
 
-    val results = listAgentEntries(dir)
+    val results = listAgentEntries(dir, fs)
 
     results shouldHaveSize 1
     val result = results[0]
@@ -204,58 +183,24 @@ val AgentListerTest by testSuite {
   }
 
   test("valid agents and parse errors are both returned from the same directory") {
-    val dir = Files.createTempDirectory("knosh-mixed-results")
-    dir
-      .resolve("good.md")
-      .writeText(
-        """
-        ---
-        model: ollama/llama3.2
-        ---
-        Good agent.
-        """
-          .trimIndent()
-      )
-    dir
-      .resolve("bad.md")
-      .writeText(
-        """
-        ---
-        model: ollama/name:tag
-        ---
-        Bad agent.
-        """
-          .trimIndent()
-      )
+    val fs = FakeFileSystem()
+    val dir = "/test/mixed".toPath()
+    fs.writeAgent("good", "---\nmodel: ollama/llama3.2\n---\nGood agent.", dir)
+    fs.writeAgent("bad", "---\nmodel: ollama/name:tag\n---\nBad agent.", dir)
 
-    val results = listAgentEntries(dir)
+    val results = listAgentEntries(dir, fs)
 
     results shouldHaveSize 2
     results.filterIsInstance<AgentEntryResult.Valid>() shouldHaveSize 1
     results.filterIsInstance<AgentEntryResult.ParseError>() shouldHaveSize 1
   }
 
-  test("listAgentEntries silently skips files that throw IOException") {
-    val dir = Files.createTempDirectory("knosh-list-ioerror")
-    val unreadable = dir.resolve("bad.md")
-    unreadable.writeText("---\nmodel: ollama/test\n---\n")
-    unreadable.toFile().setReadable(false)
-
-    try {
-      if (!unreadable.toFile().canRead()) {
-        val results = listAgentEntries(dir)
-        results.shouldBeEmpty()
-      }
-    } finally {
-      unreadable.toFile().setReadable(true)
-    }
-  }
-
   test("listAgentEntries includes agent with non-literal disable field") {
-    val dir = Files.createTempDirectory("knosh-lister-nondisable")
-    dir.resolve("agent.md").writeText("---\nmodel: ollama/test-model\ndisable:\n  key: value\n---\n")
+    val fs = FakeFileSystem()
+    val dir = "/test/nondisable".toPath()
+    fs.writeAgent("agent", "---\nmodel: ollama/test-model\ndisable:\n  key: value\n---\n", dir)
 
-    val results = listAgentEntries(dir)
+    val results = listAgentEntries(dir, fs)
 
     results shouldHaveSize 1
     (results[0] as AgentEntryResult.Valid).entry.name shouldBe "agent"
@@ -264,18 +209,21 @@ val AgentListerTest by testSuite {
   // ── listAgentPermissionsEntries ──────────────────────────────────────────
 
   test("listAgentPermissionsEntries returns empty list when agents dir is empty") {
-    val dir = Files.createTempDirectory("knosh-perms-empty")
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-empty".toPath()
+    fs.createDirectories(dir)
 
-    val entries = listAgentPermissionsEntries(dir, setOf("text-read", "text-write"))
+    val entries = listAgentPermissionsEntries(dir, setOf("text-read", "text-write"), fs)
 
     entries.shouldBeEmpty()
   }
 
   test("listAgentPermissionsEntries returns empty permissions for agent without permission block") {
-    val dir = Files.createTempDirectory("knosh-perms-no-perms")
-    dir.resolve("simple.md").writeText("---\nmodel: ollama/llama3.2\n---\nSystem prompt.")
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-no-perms".toPath()
+    fs.writeAgent("simple", "---\nmodel: ollama/llama3.2\n---\nSystem prompt.", dir)
 
-    val entries = listAgentPermissionsEntries(dir, setOf("text-read", "text-write"))
+    val entries = listAgentPermissionsEntries(dir, setOf("text-read", "text-write"), fs)
 
     entries shouldHaveSize 1
     entries[0].agentName shouldBe "simple"
@@ -283,21 +231,22 @@ val AgentListerTest by testSuite {
   }
 
   test("listAgentPermissionsEntries captures allow:* rule") {
-    val dir = Files.createTempDirectory("knosh-perms-allow")
-    dir
-      .resolve("permissioned.md")
-      .writeText(
-        """
-        ---
-        model: ollama/llama3.2
-        permission:
-          text-write: allow
-        ---
-        """
-          .trimIndent()
-      )
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-allow".toPath()
+    fs.writeAgent(
+      "permissioned",
+      """
+      ---
+      model: ollama/llama3.2
+      permission:
+        text-write: allow
+      ---
+      """
+        .trimIndent(),
+      dir,
+    )
 
-    val entries = listAgentPermissionsEntries(dir, setOf("text-write"))
+    val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
 
     entries shouldHaveSize 1
     val rules = entries[0].toolPermissions.getValue("text-write")
@@ -307,21 +256,22 @@ val AgentListerTest by testSuite {
   }
 
   test("listAgentPermissionsEntries captures deny:* rule") {
-    val dir = Files.createTempDirectory("knosh-perms-deny")
-    dir
-      .resolve("restricted.md")
-      .writeText(
-        """
-        ---
-        model: ollama/llama3.2
-        permission:
-          text-write: deny
-        ---
-        """
-          .trimIndent()
-      )
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-deny".toPath()
+    fs.writeAgent(
+      "restricted",
+      """
+      ---
+      model: ollama/llama3.2
+      permission:
+        text-write: deny
+      ---
+      """
+        .trimIndent(),
+      dir,
+    )
 
-    val entries = listAgentPermissionsEntries(dir, setOf("text-write"))
+    val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
 
     val rules = entries[0].toolPermissions.getValue("text-write")
     rules[0].pattern shouldBe "*"
@@ -329,23 +279,24 @@ val AgentListerTest by testSuite {
   }
 
   test("listAgentPermissionsEntries captures pattern-based rules") {
-    val dir = Files.createTempDirectory("knosh-perms-patterns")
-    dir
-      .resolve("pattern-agent.md")
-      .writeText(
-        """
-        ---
-        model: ollama/llama3.2
-        permission:
-          text-write:
-            "/home/user/**": allow
-            "*": deny
-        ---
-        """
-          .trimIndent()
-      )
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-patterns".toPath()
+    fs.writeAgent(
+      "pattern-agent",
+      """
+      ---
+      model: ollama/llama3.2
+      permission:
+        text-write:
+          "/home/user/**": allow
+          "*": deny
+      ---
+      """
+        .trimIndent(),
+      dir,
+    )
 
-    val entries = listAgentPermissionsEntries(dir, setOf("text-write"))
+    val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
 
     val rules = entries[0].toolPermissions.getValue("text-write")
     rules shouldHaveSize 2
@@ -356,30 +307,55 @@ val AgentListerTest by testSuite {
   }
 
   test("listAgentPermissionsEntries skips agents with YAML parse errors") {
-    val dir = Files.createTempDirectory("knosh-perms-skip-error")
-    dir.resolve("bad.md").writeText("---\nmodel: ollama/bad:name\n---\n")
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-skip-error".toPath()
+    fs.writeAgent("bad", "---\nmodel: ollama/bad:name\n---\n", dir)
 
-    val entries = listAgentPermissionsEntries(dir, setOf("text-write"))
+    val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
 
     entries.shouldBeEmpty()
   }
 
   test("listAgentPermissionsEntries skips disabled agents") {
-    val dir = Files.createTempDirectory("knosh-perms-disabled")
-    dir.resolve("disabled.md").writeText("---\nmodel: ollama/llama3.2\ndisable: true\n---\n")
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-disabled".toPath()
+    fs.writeAgent("disabled", "---\nmodel: ollama/llama3.2\ndisable: true\n---\n", dir)
 
-    val entries = listAgentPermissionsEntries(dir, setOf("text-write"))
+    val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
 
     entries.shouldBeEmpty()
   }
 
   test("listAgentEntries includes agent with non-boolean-string disable value") {
-    val dir = Files.createTempDirectory("knosh-lister-maybe-disable")
-    dir.resolve("maybe-disabled.md").writeText("---\nmodel: ollama/test-model\ndisable: maybe\n---\nSystem prompt.")
+    val fs = FakeFileSystem()
+    val dir = "/test/maybe-disable".toPath()
+    fs.writeAgent("maybe-disabled", "---\nmodel: ollama/test-model\ndisable: maybe\n---\nSystem prompt.", dir)
 
-    val results = listAgentEntries(dir)
+    val results = listAgentEntries(dir, fs)
 
     results shouldHaveSize 1
     (results[0] as AgentEntryResult.Valid).entry.name shouldBe "maybe-disabled"
+  }
+
+  test("listAgentPermissionsEntries skips agent when loadAgentConfig throws due to invalid permission") {
+    val fs = FakeFileSystem()
+    val dir = "/test/perms-ask".toPath()
+    fs.writeAgent(
+      "agent-with-ask",
+      """
+      ---
+      model: ollama/llama3.2
+      permission:
+        text-write: ask
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+      dir,
+    )
+
+    val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
+
+    entries.shouldBeEmpty()
   }
 }

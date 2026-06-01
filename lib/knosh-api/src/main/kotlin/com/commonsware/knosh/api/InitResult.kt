@@ -5,7 +5,8 @@ import com.commonsware.knosh.agents.createGlobalAgentsDir
 import com.commonsware.knosh.agents.createGlobalCommandsDir
 import com.commonsware.knosh.agents.writeDefaultConfig
 import dev.drewhamilton.poko.Poko
-import java.nio.file.Path
+import okio.FileSystem
+import okio.Path
 
 /**
  * The result of attempting to initialise a Knosh config file.
@@ -32,22 +33,15 @@ public sealed interface InitResult {
  *
  * @param global when `true` writes to the global config location and creates the agents and commands directories; when
  *   `false` writes to the local (project-level) config location only
- * @param configFile overrides the resolved config path; used in tests only
- * @param agentsDirOverride overrides the resolved agents directory path; used in tests only
- * @param commandsDirOverride overrides the resolved commands directory path; used in tests only
+ * @param fileSystem the [FileSystem] to use for all I/O; defaults to [FileSystem.SYSTEM]
  * @return [InitResult.Success] with the written [Path] and, when [global] is `true`, the agents and commands directory
  *   paths; or [InitResult.Failure] with a human-readable message if any disk operation fails
  */
-public fun initKnoshConfig(
-  global: Boolean,
-  configFile: Path? = null,
-  agentsDirOverride: Path? = null,
-  commandsDirOverride: Path? = null,
-): InitResult =
+public fun initKnoshConfig(global: Boolean, fileSystem: FileSystem = FileSystem.SYSTEM): InitResult =
   try {
-    val path = writeDefaultConfig(global, configFile)
-    val agentsDir = if (global) createGlobalAgentsDir(agentsDirOverride) else null
-    val commandsDir = if (global) createGlobalCommandsDir(commandsDirOverride) else null
+    val path = writeDefaultConfig(global, fileSystem)
+    val agentsDir = if (global) createGlobalAgentsDir(fileSystem) else null
+    val commandsDir = if (global) createGlobalCommandsDir(fileSystem) else null
     InitResult.Success(path, agentsDir, commandsDir)
   } catch (e: ConfigInitException) {
     @Suppress("UnsafeCallOnNullableType") InitResult.Failure(e.message!!)

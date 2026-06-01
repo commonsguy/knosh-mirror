@@ -1,9 +1,8 @@
 package com.commonsware.knosh.agents
 
 import com.commonsware.knosh.common.extractFrontmatter
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.readText
+import okio.FileSystem
+import okio.Path
 
 private const val AGENTS_MARKDOWN_FILENAME = "AGENTS.md"
 private const val SYSTEM_PROMPT_SEPARATOR = "\n---\n"
@@ -14,17 +13,22 @@ private const val SYSTEM_PROMPT_SEPARATOR = "\n---\n"
  *
  * @param configDir the global Knosh config directory (e.g. `~/.config/knosh`)
  * @param workingDir the current working directory
+ * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
  * @return a list of non-blank `AGENTS.md` bodies, global first then local; may be empty
  */
-internal fun loadAgentsMarkdown(configDir: Path, workingDir: Path): List<String> {
+internal fun loadAgentsMarkdown(
+  configDir: Path,
+  workingDir: Path,
+  fileSystem: FileSystem = FileSystem.SYSTEM,
+): List<String> {
   val candidates = listOf(configDir, workingDir)
 
   return candidates.mapNotNull { dir ->
-    val file = dir.resolve(AGENTS_MARKDOWN_FILENAME)
+    val file = dir / AGENTS_MARKDOWN_FILENAME
 
-    if (!file.exists()) return@mapNotNull null
+    if (!fileSystem.exists(file)) return@mapNotNull null
 
-    val content = file.readText()
+    val content = fileSystem.read(file) { readUtf8() }
     val body = extractFrontmatter(content)?.second ?: content
 
     body.trim().takeIf { it.isNotBlank() }

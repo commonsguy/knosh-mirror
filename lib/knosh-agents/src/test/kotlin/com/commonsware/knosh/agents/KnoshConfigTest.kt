@@ -4,90 +4,116 @@ import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.nio.file.Files
-import kotlin.io.path.writeText
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val KnoshConfigTest by testSuite {
-  val noLocalConfig = Files.createTempDirectory("knosh-no-local").resolve(".knosh.json")
-
   test("missing file returns all defaults") {
-    val file = Files.createTempDirectory("knosh-config-test").resolve("nonexistent.json")
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/nonexistent.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://localhost:11434"
     config.agentsDir shouldBe "~/.config/knosh/agents"
   }
 
   test("empty object returns all defaults") {
-    val file = Files.createTempFile("knosh-config-test", ".json").also { it.writeText("{}") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/empty.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("{}") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://localhost:11434"
     config.agentsDir shouldBe "~/.config/knosh/agents"
   }
 
   test("ollamaURL is read from file") {
-    val file =
-      Files.createTempFile("knosh-config-test", ".json").also {
-        it.writeText("""{"ollamaURL": "http://192.168.1.100:11434"}""")
-      }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/ollama.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"ollamaURL": "http://192.168.1.100:11434"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://192.168.1.100:11434"
   }
 
   test("agentsDir is read from file") {
-    val file =
-      Files.createTempFile("knosh-config-test", ".json").also { it.writeText("""{"agentsDir": "/custom/agents"}""") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/agents.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"agentsDir": "/custom/agents"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.agentsDir shouldBe "/custom/agents"
   }
 
   test("both fields overridden") {
-    val file =
-      Files.createTempFile("knosh-config-test", ".json").also {
-        it.writeText("""{"ollamaURL": "http://10.0.0.1:11434", "agentsDir": "/my/agents"}""")
-      }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/both.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434", "agentsDir": "/my/agents"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://10.0.0.1:11434"
     config.agentsDir shouldBe "/my/agents"
   }
 
   test("unknown keys are ignored") {
-    val file =
-      Files.createTempFile("knosh-config-test", ".json").also {
-        it.writeText("""{"ollamaURL": "http://10.0.0.1:11434", "unknownKey": "value"}""")
-      }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/unknown.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434", "unknownKey": "value"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://10.0.0.1:11434"
   }
 
   test("invalid JSON throws KnoshConfigException") {
-    val file = Files.createTempFile("knosh-config-test", ".json").also { it.writeText("not json {{{") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/invalid.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("not json {{{") }
 
-    shouldThrow<KnoshConfigException> { loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig) }
+    shouldThrow<KnoshConfigException> {
+      loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
+    }
   }
 
   test("KnoshConfigException message identifies the file") {
-    val file = Files.createTempFile("knosh-config-test", ".json").also { it.writeText("not json {{{") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/invalid2.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("not json {{{") }
 
-    shouldThrow<KnoshConfigException> { loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig) }
+    shouldThrow<KnoshConfigException> {
+        loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
+      }
       .message shouldContain file.toString()
   }
 
   test("API key fields default to null") {
-    val file = Files.createTempFile("knosh-config-test", ".json").also { it.writeText("{}") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/apikeys.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("{}") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.anthropicApiKey shouldBe null
     config.mistralApiKey shouldBe null
@@ -95,116 +121,136 @@ val KnoshConfigTest by testSuite {
   }
 
   test("anthropicApiKey is read from file") {
-    val file =
-      Files.createTempFile("knosh-config-test", ".json").also { it.writeText("""{"anthropicApiKey": "sk-ant-test"}""") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/anthropic.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"anthropicApiKey": "sk-ant-test"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.anthropicApiKey shouldBe "sk-ant-test"
   }
 
   test("mistralApiKey is read from file") {
-    val file =
-      Files.createTempFile("knosh-config-test", ".json").also { it.writeText("""{"mistralApiKey": "mk-test"}""") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/mistral.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"mistralApiKey": "mk-test"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.mistralApiKey shouldBe "mk-test"
   }
 
   test("openAiApiKey is read from file") {
-    val file =
-      Files.createTempFile("knosh-config-test", ".json").also { it.writeText("""{"openAiApiKey": "sk-test"}""") }
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/openai.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"openAiApiKey": "sk-test"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig)
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.openAiApiKey shouldBe "sk-test"
   }
 
   test("local value overrides global value") {
-    val globalFile =
-      Files.createTempFile("knosh-config-global", ".json").also {
-        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
-      }
-    val localFile =
-      Files.createTempFile("knosh-config-local", ".json").also {
-        it.writeText("""{"ollamaURL": "http://10.0.0.1:11434"}""")
-      }
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global.json".toPath()
+    val localFile = "/knosh-config-test/local.json".toPath()
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
+    fs.write(localFile) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://10.0.0.1:11434"
   }
 
   test("global value preserved when key absent from local") {
-    val globalFile =
-      Files.createTempFile("knosh-config-global", ".json").also {
-        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
-      }
-    val localFile = Files.createTempFile("knosh-config-local", ".json").also { it.writeText("{}") }
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global2.json".toPath()
+    val localFile = "/knosh-config-test/local2.json".toPath()
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
+    fs.write(localFile) { writeUtf8("{}") }
 
-    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://192.168.1.1:11434"
   }
 
   test("local key absent from global uses local value") {
-    val globalFile = Files.createTempFile("knosh-config-global", ".json").also { it.writeText("{}") }
-    val localFile =
-      Files.createTempFile("knosh-config-local", ".json").also {
-        it.writeText("""{"ollamaURL": "http://10.0.0.1:11434"}""")
-      }
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global3.json".toPath()
+    val localFile = "/knosh-config-test/local3.json".toPath()
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("{}") }
+    fs.write(localFile) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://10.0.0.1:11434"
   }
 
   test("malformed local file falls back to global") {
-    val globalFile =
-      Files.createTempFile("knosh-config-global", ".json").also {
-        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
-      }
-    val localFile = Files.createTempFile("knosh-config-local", ".json").also { it.writeText("not json {{{") }
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global4.json".toPath()
+    val localFile = "/knosh-config-test/local4.json".toPath()
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
+    fs.write(localFile) { writeUtf8("not json {{{") }
 
-    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile)
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://192.168.1.1:11434"
   }
 
   test("missing local file uses global only") {
-    val globalFile =
-      Files.createTempFile("knosh-config-global", ".json").also {
-        it.writeText("""{"ollamaURL": "http://192.168.1.1:11434"}""")
-      }
-    val noLocal = Files.createTempDirectory("knosh-config-test").resolve(".knosh.json")
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global5.json".toPath()
+    val noLocal = "/knosh-config-test/missing.json".toPath()
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = noLocal)
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = noLocal, fileSystem = fs)
 
     config.ollamaURL shouldBe "http://192.168.1.1:11434"
   }
 
   test("global config path that is a directory throws KnoshConfigException") {
-    val dir = Files.createTempDirectory("knosh-config-dir-test")
+    val fs = FakeFileSystem()
+    val dir = "/knosh-config-dir-test".toPath()
+    val noLocal = "/knosh-no-local/.knosh.json".toPath()
+    fs.createDirectories(dir)
 
-    shouldThrow<KnoshConfigException> { loadKnoshConfig(globalConfigFile = dir, localConfigFile = noLocalConfig) }
+    shouldThrow<KnoshConfigException> {
+      loadKnoshConfig(globalConfigFile = dir, localConfigFile = noLocal, fileSystem = fs)
+    }
   }
 
   test("KnoshConfig default commandsDir is ~/.config/knosh/commands") {
+    val fs = FakeFileSystem()
     val config =
       loadKnoshConfig(
-        globalConfigFile = Files.createTempDirectory("k").resolve("missing.json"),
-        localConfigFile = Files.createTempDirectory("k").resolve("missing.json"),
+        globalConfigFile = "/k/missing.json".toPath(),
+        localConfigFile = "/k/missing2.json".toPath(),
+        fileSystem = fs,
       )
 
     config.commandsDir shouldBe "~/.config/knosh/commands"
   }
 
   test("KnoshConfig honors commandsDir override from JSON") {
-    val dir = Files.createTempDirectory("k-cfg")
-    val configFile = dir.resolve("knosh.json").also { it.writeText("""{"commandsDir": "/custom/commands"}""") }
+    val fs = FakeFileSystem()
+    val globalFile = "/k-cfg/knosh.json".toPath()
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"commandsDir": "/custom/commands"}""") }
 
-    val config = loadKnoshConfig(globalConfigFile = configFile, localConfigFile = dir.resolve("missing.json"))
+    val config =
+      loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = "/k-cfg/missing.json".toPath(), fileSystem = fs)
 
     config.commandsDir shouldBe "/custom/commands"
   }

@@ -21,12 +21,14 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpRequestRetry
 import java.io.Closeable
 import java.net.NoRouteToHostException
-import java.nio.file.Path
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
 
 private val providers =
   mapOf(
@@ -132,13 +134,17 @@ private fun createDefaultOllamaHttpClient(): HttpClient =
  *   [OllamaClient] created by this factory; the produced client is wrapped in [KtorKoogHttpClient.Factory] and closed
  *   when this factory is closed. Defaults to a [CIO]-backed client with [HttpRequestRetry] configured for
  *   [NoRouteToHostException].
+ * @param fileSystem the [FileSystem] used for all agent file I/O; defaults to [FileSystem.SYSTEM]
  */
 public class AIAgentFactory(
   scope: CoroutineScope,
   dispatcher: CoroutineDispatcher = Dispatchers.IO,
   ollamaHttpClientFactory: () -> HttpClient = ::createDefaultOllamaHttpClient,
+  private val fileSystem: FileSystem = FileSystem.SYSTEM,
 ) : Closeable {
-  private val knoshConfigDeferred: Deferred<KnoshConfig> = scope.async { loadKnoshConfig(dispatcher = dispatcher) }
+  private val knoshConfigDeferred: Deferred<KnoshConfig> = scope.async {
+    loadKnoshConfig(fileSystem = fileSystem, dispatcher = dispatcher)
+  }
   private val toolSet = KnoshToolSet(dispatcher)
   private val ollamaBaseHttpClient: HttpClient = ollamaHttpClientFactory()
   private val ollamaHttpClientFactory: KtorKoogHttpClient.Factory =
@@ -200,8 +206,8 @@ public class AIAgentFactory(
     envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> {
     val knoshConfig = testKnoshConfig ?: knoshConfigDeferred.await()
-    val agentsDir = testAgentsDir ?: Path.of(expandHome(knoshConfig.agentsDir))
-    val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir)
+    val agentsDir = testAgentsDir ?: expandHome(knoshConfig.agentsDir).toPath()
+    val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir, fileSystem)
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
     val promptExecutor =
       testPromptExecutor
@@ -249,8 +255,9 @@ public class AIAgentFactory(
         assembleSystemPrompt(
           listOf(agentConfig.systemPrompt) +
             loadAgentsMarkdown(
-              configDir = Path.of(System.getProperty("user.home"), ".config", "knosh"),
-              workingDir = Path.of(System.getProperty("user.dir")),
+              configDir = System.getProperty("user.home").toPath() / ".config" / "knosh",
+              workingDir = System.getProperty("user.dir").toPath(),
+              fileSystem = fileSystem,
             )
         ),
     )
@@ -270,10 +277,10 @@ public class AIAgentFactory(
   public suspend fun listAgents(testAgentsDir: Path? = null): Pair<String, List<AgentEntryResult>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = testAgentsDir ?: Path.of(expandHome(agentsDirStr))
+    val agentsDir = testAgentsDir ?: expandHome(agentsDirStr).toPath()
     val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
 
-    return Pair(resolvedDirStr, listAgentEntries(agentsDir))
+    return Pair(resolvedDirStr, listAgentEntries(agentsDir, fileSystem))
   }
 
   /**
@@ -288,9 +295,10 @@ public class AIAgentFactory(
   public suspend fun listKnownAgentIds(testAgentsDir: Path? = null): Pair<String, Set<String>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = testAgentsDir ?: Path.of(expandHome(agentsDirStr))
+    val agentsDir = testAgentsDir ?: expandHome(agentsDirStr).toPath()
     val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
-    val ids = listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }.toSet()
+    val ids =
+      listAgentEntries(agentsDir, fileSystem).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }.toSet()
 
     return Pair(resolvedDirStr, ids)
   }
@@ -304,7 +312,7 @@ public class AIAgentFactory(
   public suspend fun resolveCommandsDir(testCommandsDir: Path? = null): Pair<String, Path> {
     val knoshConfig = knoshConfigDeferred.await()
     val dirStr = knoshConfig.commandsDir
-    val dir = testCommandsDir ?: Path.of(expandHome(dirStr))
+    val dir = testCommandsDir ?: expandHome(dirStr).toPath()
     val resolvedStr = testCommandsDir?.toString() ?: dirStr
 
     return Pair(resolvedStr, dir)
@@ -321,10 +329,10 @@ public class AIAgentFactory(
   public suspend fun listAgentPermissions(testAgentsDir: Path? = null): Pair<String, List<AgentPermissionsEntry>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = testAgentsDir ?: Path.of(expandHome(agentsDirStr))
+    val agentsDir = testAgentsDir ?: expandHome(agentsDirStr).toPath()
     val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
 
-    return Pair(resolvedDirStr, listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames))
+    return Pair(resolvedDirStr, listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames, fileSystem))
   }
 
   override fun close() {

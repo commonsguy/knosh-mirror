@@ -4,122 +4,98 @@ import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.nio.file.Files
-import kotlin.io.path.exists
-import kotlin.io.path.readText
-import kotlin.io.path.writeText
+import okio.fakefilesystem.FakeFileSystem
 
 val ConfigInitializerTest by testSuite {
-  test("writeDefaultConfig writes file at specified path") {
-    val dir = Files.createTempDirectory("knosh-init-test")
-    val target = dir.resolve("knosh.json")
+  test("writeDefaultConfig(global = false) writes to defaultLocalConfigFile by default") {
+    val fs = FakeFileSystem()
 
-    val result = writeDefaultConfig(global = false, configFile = target)
+    val result = writeDefaultConfig(global = false, fileSystem = fs)
 
-    result shouldBe target
-    target.exists() shouldBe true
+    result shouldBe defaultLocalConfigFile
+    fs.exists(defaultLocalConfigFile) shouldBe true
+  }
+
+  test("writeDefaultConfig(global = true) writes to defaultGlobalConfigFile by default") {
+    val fs = FakeFileSystem()
+
+    val result = writeDefaultConfig(global = true, fileSystem = fs)
+
+    result shouldBe defaultGlobalConfigFile
+    fs.exists(defaultGlobalConfigFile) shouldBe true
   }
 
   test("writeDefaultConfig file contains agentsDir default") {
-    val dir = Files.createTempDirectory("knosh-init-test")
-    val target = dir.resolve("knosh.json")
+    val fs = FakeFileSystem()
 
-    writeDefaultConfig(global = false, configFile = target)
+    writeDefaultConfig(global = false, fileSystem = fs)
 
-    target.readText() shouldContain "agentsDir"
+    fs.read(defaultLocalConfigFile) { readUtf8() } shouldContain "agentsDir"
   }
 
   test("writeDefaultConfig file contains ollamaURL default") {
-    val dir = Files.createTempDirectory("knosh-init-test")
-    val target = dir.resolve("knosh.json")
+    val fs = FakeFileSystem()
 
-    writeDefaultConfig(global = false, configFile = target)
+    writeDefaultConfig(global = false, fileSystem = fs)
 
-    target.readText() shouldContain "ollamaURL"
+    fs.read(defaultLocalConfigFile) { readUtf8() } shouldContain "ollamaURL"
   }
 
   test("writeDefaultConfig throws ConfigInitException when file already exists") {
-    val dir = Files.createTempDirectory("knosh-init-test")
-    val target = dir.resolve("knosh.json")
-    target.writeText("{}")
+    val fs = FakeFileSystem()
+    fs.createDirectories(defaultLocalConfigFile.parent!!)
+    fs.write(defaultLocalConfigFile) { writeUtf8("{}") }
 
-    val ex = shouldThrow<ConfigInitException> { writeDefaultConfig(global = false, configFile = target) }
+    val ex = shouldThrow<ConfigInitException> { writeDefaultConfig(global = false, fileSystem = fs) }
     ex.message shouldContain "already exists"
   }
 
   test("writeDefaultConfig creates parent directories when they do not exist") {
-    val dir = Files.createTempDirectory("knosh-init-test")
-    val target = dir.resolve("nested/deep/knosh.json")
+    val fs = FakeFileSystem()
 
-    writeDefaultConfig(global = false, configFile = target)
+    writeDefaultConfig(global = true, fileSystem = fs)
 
-    target.exists() shouldBe true
-  }
-
-  test("writeDefaultConfig for global=true uses defaultGlobalConfigFile path when no override") {
-    // Verify the constant has the expected structure — does not write a real file
-    defaultGlobalConfigFile.toString() shouldContain "knosh.json"
-  }
-
-  test("writeDefaultConfig for global=false uses defaultLocalConfigFile path when no override") {
-    defaultLocalConfigFile.toString() shouldContain ".knosh.json"
-  }
-
-  test("writeDefaultConfig without configFile, global=true, returns Failure if file already exists") {
-    if (defaultGlobalConfigFile.exists()) {
-      val ex = shouldThrow<ConfigInitException> { writeDefaultConfig(global = true) }
-      ex.message shouldContain "knosh.json"
-    }
+    fs.exists(defaultGlobalConfigFile) shouldBe true
   }
 
   test("createGlobalAgentsDir creates the directory when it does not exist") {
-    val dir = Files.createTempDirectory("knosh-agents-dir-test")
-    val target = dir.resolve("agents")
+    val fs = FakeFileSystem()
 
-    val result = createGlobalAgentsDir(agentsDirOverride = target)
+    val result = createGlobalAgentsDir(fileSystem = fs)
 
-    result shouldBe target
-    target.exists() shouldBe true
+    result shouldBe defaultGlobalAgentsDir
+    fs.exists(defaultGlobalAgentsDir) shouldBe true
   }
 
   test("createGlobalAgentsDir is idempotent when directory already exists") {
-    val dir = Files.createTempDirectory("knosh-agents-dir-test")
-    val target = dir.resolve("agents")
-    Files.createDirectories(target)
+    val fs = FakeFileSystem()
+    fs.createDirectories(defaultGlobalAgentsDir)
 
-    val result = createGlobalAgentsDir(agentsDirOverride = target)
+    val result = createGlobalAgentsDir(fileSystem = fs)
 
-    result shouldBe target
-    target.exists() shouldBe true
-  }
-
-  test("createGlobalAgentsDir creates nested parent directories") {
-    val dir = Files.createTempDirectory("knosh-agents-dir-test")
-    val target = dir.resolve("deep/nested/agents")
-
-    createGlobalAgentsDir(agentsDirOverride = target)
-
-    target.exists() shouldBe true
+    result shouldBe defaultGlobalAgentsDir
+    fs.exists(defaultGlobalAgentsDir) shouldBe true
   }
 
   test("defaultGlobalAgentsDir path contains 'agents'") { defaultGlobalAgentsDir.toString() shouldContain "agents" }
 
   test("createGlobalCommandsDir creates the directory") {
-    val tmp = Files.createTempDirectory("ci").resolve("commands")
+    val fs = FakeFileSystem()
 
-    val path = createGlobalCommandsDir(override = tmp)
+    val path = createGlobalCommandsDir(fileSystem = fs)
 
-    path.exists() shouldBe true
+    path shouldBe defaultGlobalCommandsDir
+    fs.exists(defaultGlobalCommandsDir) shouldBe true
   }
 
   test("createGlobalCommandsDir is idempotent when directory already exists") {
-    val tmp = Files.createTempDirectory("ci").resolve("commands")
-    Files.createDirectories(tmp)
+    val fs = FakeFileSystem()
+    fs.createDirectories(defaultGlobalCommandsDir)
 
-    val path = createGlobalCommandsDir(override = tmp)
+    val path = createGlobalCommandsDir(fileSystem = fs)
 
-    path shouldBe tmp
-    tmp.exists() shouldBe true
+    path shouldBe defaultGlobalCommandsDir
+    fs.exists(defaultGlobalCommandsDir) shouldBe true
   }
 
   test("defaultGlobalCommandsDir path contains 'commands'") {

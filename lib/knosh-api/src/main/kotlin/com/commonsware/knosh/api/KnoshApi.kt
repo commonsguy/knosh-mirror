@@ -10,12 +10,12 @@ import com.commonsware.knosh.commands.CommandSpec
 import com.commonsware.knosh.commands.loadCommandSpecs
 import dev.shivathapaa.logger.api.LoggerFactory
 import java.io.Closeable
-import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import okio.Path
 
 private const val LONG_PROMPT_THRESHOLD = 200
 private const val PROMPT_PREFIX_LENGTH = 80
@@ -164,7 +164,7 @@ public class KnoshApi(
    * @param testAgentsDir overrides the configured agents directory; used in tests only; defaults to `null`
    * @return a [ToolListing] containing a [ToolSummary] for each registered tool, sorted by ID
    */
-  public suspend fun listTools(testAgentsDir: java.nio.file.Path? = null): ToolListing {
+  public suspend fun listTools(testAgentsDir: Path? = null): ToolListing {
     val (_, agentPermissions) = factory.listAgentPermissions(testAgentsDir)
     return buildToolListing(agentPermissions)
   }
@@ -189,7 +189,7 @@ public class KnoshApi(
     val (_, agentIds) = factory.listKnownAgentIds(testAgentsDir)
     val (_, commandsDir) = factory.resolveCommandsDir(testCommandsDir)
 
-    return loadCommandSpecs(commandsDir, agentIds, reservedNames)
+    return loadCommandSpecs(java.nio.file.Path.of(commandsDir.toString()), agentIds, reservedNames)
   }
 
   /**

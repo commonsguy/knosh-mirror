@@ -8,9 +8,11 @@ plugins {
 dependencies {
   api(libs.kmpLogger)
   api(libs.kotlinxCoroutinesCore)
+  api(libs.okio)
   api(project(":lib:knosh-commands"))
   implementation(project(":lib:knosh-agents"))
   testImplementation(libs.kmpLogger)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
   testImplementation(testFixtures(project(":lib:knosh-agents")))

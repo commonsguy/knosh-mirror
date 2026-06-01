@@ -1,20 +1,17 @@
 package com.commonsware.knosh.agents
 
 import com.commonsware.knosh.common.extractFrontmatter
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.readText
 import net.mamoe.yamlkt.Yaml
 import net.mamoe.yamlkt.YamlDecodingException
 import net.mamoe.yamlkt.YamlLiteral
 import net.mamoe.yamlkt.YamlMap
+import okio.FileSystem
+import okio.Path
 
 private const val DEFAULT_CONTEXT_LENGTH = 131_072L
 
-private fun defaultAgentsDir(): Path = Path.of(System.getProperty("user.home"), ".config", "opencode", "agents")
-
 /**
- * Loads and parses an agent configuration from the OpenCode agents directory.
+ * Loads and parses an agent configuration from the agents directory.
  *
  * The agent file is located at `{agentsDir}/{agentId}.md`. It must contain YAML frontmatter delimited by `---` lines
  * and must include a `model` property.
@@ -22,7 +19,8 @@ private fun defaultAgentsDir(): Path = Path.of(System.getProperty("user.home"), 
  * @param agentId the agent identifier; used to derive the filename (`{agentId}.md`)
  * @param knownToolNames the set of tool names registered in the application; permission entries for unknown tool names
  *   are silently ignored
- * @param agentsDir the directory containing agent Markdown files; defaults to `~/.config/opencode/agents/`
+ * @param agentsDir the directory containing agent Markdown files
+ * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
  * @return the parsed [AgentConfig]
  * @throws AgentConfigException if the file does not exist, has no frontmatter, has missing or invalid properties, or
  *   the agent is disabled
@@ -30,15 +28,16 @@ private fun defaultAgentsDir(): Path = Path.of(System.getProperty("user.home"), 
 internal fun loadAgentConfig(
   agentId: String,
   knownToolNames: Set<String>,
-  agentsDir: Path = defaultAgentsDir(),
+  agentsDir: Path,
+  fileSystem: FileSystem = FileSystem.SYSTEM,
 ): AgentConfig {
-  val file = agentsDir.resolve("$agentId.md")
+  val file = agentsDir / "$agentId.md"
 
-  if (!file.exists()) {
+  if (!fileSystem.exists(file)) {
     throw AgentConfigException("Agent configuration file not found: $file")
   }
 
-  return parseContent(agentId, file.readText(), knownToolNames)
+  return parseContent(agentId, fileSystem.read(file) { readUtf8() }, knownToolNames)
 }
 
 private fun parseContent(agentId: String, content: String, knownToolNames: Set<String>): AgentConfig {

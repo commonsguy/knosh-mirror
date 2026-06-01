@@ -2,107 +2,113 @@ package com.commonsware.knosh.agents
 
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
-import java.nio.file.Files
-import kotlin.io.path.writeText
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val AgentsMarkdownLoaderTest by testSuite {
-  fun createDirs() =
-    Pair(Files.createTempDirectory("knosh-agents-md-config"), Files.createTempDirectory("knosh-agents-md-work"))
+  fun FakeFileSystem.writeGlobal(configDir: okio.Path, content: String) {
+    createDirectories(configDir)
+    write(configDir / "AGENTS.md") { writeUtf8(content) }
+  }
 
-  fun writeGlobal(configDir: java.nio.file.Path, content: String) = configDir.resolve("AGENTS.md").writeText(content)
+  fun FakeFileSystem.writeLocal(workingDir: okio.Path, content: String) {
+    createDirectories(workingDir)
+    write(workingDir / "AGENTS.md") { writeUtf8(content) }
+  }
 
-  fun writeLocal(workingDir: java.nio.file.Path, content: String) = workingDir.resolve("AGENTS.md").writeText(content)
+  val configDir = "/test/config".toPath()
+  val workingDir = "/test/work".toPath()
 
   // ── loadAgentsMarkdown ────────────────────────────────────────────────────
 
   test("returns empty list when neither file exists") {
-    val (configDir, workingDir) = createDirs()
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val fs = FakeFileSystem()
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe emptyList()
   }
 
   test("returns global body when only global file exists") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(configDir, "Always be concise.")
+    val fs = FakeFileSystem()
+    fs.writeGlobal(configDir, "Always be concise.")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("Always be concise.")
   }
 
   test("returns local body when only local file exists") {
-    val (configDir, workingDir) = createDirs()
-    writeLocal(workingDir, "Prefer short answers.")
+    val fs = FakeFileSystem()
+    fs.writeLocal(workingDir, "Prefer short answers.")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("Prefer short answers.")
   }
 
   test("returns global first then local when both files exist") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(configDir, "Global instructions.")
-    writeLocal(workingDir, "Local instructions.")
+    val fs = FakeFileSystem()
+    fs.writeGlobal(configDir, "Global instructions.")
+    fs.writeLocal(workingDir, "Local instructions.")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("Global instructions.", "Local instructions.")
   }
 
   test("strips frontmatter from global file") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(configDir, "---\nkey: value\n---\nGlobal body.")
+    val fs = FakeFileSystem()
+    fs.writeGlobal(configDir, "---\nkey: value\n---\nGlobal body.")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("Global body.")
   }
 
   test("strips frontmatter from local file") {
-    val (configDir, workingDir) = createDirs()
-    writeLocal(workingDir, "---\nkey: value\n---\nLocal body.")
+    val fs = FakeFileSystem()
+    fs.writeLocal(workingDir, "---\nkey: value\n---\nLocal body.")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("Local body.")
   }
 
   test("uses full content when global file has no frontmatter") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(configDir, "No frontmatter here.")
+    val fs = FakeFileSystem()
+    fs.writeGlobal(configDir, "No frontmatter here.")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("No frontmatter here.")
   }
 
   test("excludes blank global file") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(configDir, "   \n  ")
-    writeLocal(workingDir, "Local content.")
+    val fs = FakeFileSystem()
+    fs.writeGlobal(configDir, "   \n  ")
+    fs.writeLocal(workingDir, "Local content.")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("Local content.")
   }
 
   test("excludes blank local file") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(configDir, "Global content.")
-    writeLocal(workingDir, "   \n  ")
+    val fs = FakeFileSystem()
+    fs.writeGlobal(configDir, "Global content.")
+    fs.writeLocal(workingDir, "   \n  ")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe listOf("Global content.")
   }
 
   test("returns empty list when both files are blank") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(configDir, "   ")
-    writeLocal(workingDir, "   ")
+    val fs = FakeFileSystem()
+    fs.writeGlobal(configDir, "   ")
+    fs.writeLocal(workingDir, "   ")
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe emptyList()
   }
@@ -146,8 +152,8 @@ val AgentsMarkdownLoaderTest by testSuite {
   }
 
   test("file with frontmatter but blank body is excluded from results") {
-    val (configDir, workingDir) = createDirs()
-    writeGlobal(
+    val fs = FakeFileSystem()
+    fs.writeGlobal(
       configDir,
       """
       ---
@@ -157,7 +163,7 @@ val AgentsMarkdownLoaderTest by testSuite {
         .trimIndent(),
     )
 
-    val result = loadAgentsMarkdown(configDir, workingDir)
+    val result = loadAgentsMarkdown(configDir, workingDir, fs)
 
     result shouldBe emptyList()
   }

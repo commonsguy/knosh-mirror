@@ -16,19 +16,21 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import okio.Path
+import okio.Path.Companion.toPath
 
 val KnoshApiTest by testSuite {
   val scope = CoroutineScope(SupervisorJob())
-  val agentsDir: Path = Files.createTempDirectory("knosh-api-test")
+  val agentsDirNio: java.nio.file.Path = Files.createTempDirectory("knosh-api-test")
+  val agentsDir: Path = agentsDirNio.toString().toPath()
   val factory = AIAgentFactory(scope)
 
   fun writeTestAgent(id: String, systemPrompt: String = "You are a test assistant.") {
-    agentsDir.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\n$systemPrompt")
+    agentsDirNio.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\n$systemPrompt")
   }
 
   val api = KnoshApi(scope, factory = factory)
@@ -218,8 +220,8 @@ val KnoshApiTest by testSuite {
 
   test("runPrompt() returns readable error message when agent file has colon in model value") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-colon-model")
-    testDir
+    val testDirNio = Files.createTempDirectory("knosh-api-colon-model")
+    testDirNio
       .resolve("colon-agent.md")
       .writeText(
         """
@@ -235,7 +237,9 @@ val KnoshApiTest by testSuite {
     val testApi = KnoshApi(testScope, factory = testFactory)
 
     val result =
-      testApi.runPrompt("hello", "colon-agent") { agentId -> testFactory.buildAgent(agentId, testAgentsDir = testDir) }
+      testApi.runPrompt("hello", "colon-agent") { agentId ->
+        testFactory.buildAgent(agentId, testAgentsDir = testDirNio.toString().toPath())
+      }
 
     result shouldContain "malformed frontmatter"
     result shouldNotContain "LinkedHashMap"
@@ -425,12 +429,12 @@ val KnoshApiTest by testSuite {
 
   test("listAgents returns the agents dir path") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-list-test")
+    val testDirNio = Files.createTempDirectory("knosh-api-list-test")
     val testApi = KnoshApi(testScope)
 
-    val listing = testApi.listAgents(testAgentsDir = testDir)
+    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
 
-    listing.agentsDir shouldBe testDir.toString()
+    listing.agentsDir shouldBe testDirNio.toString()
 
     testScope.cancel()
     testApi.close()
@@ -438,10 +442,10 @@ val KnoshApiTest by testSuite {
 
   test("listAgents returns empty agents list when dir has no agents") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-list-empty")
+    val testDirNio = Files.createTempDirectory("knosh-api-list-empty")
     val testApi = KnoshApi(testScope)
 
-    val listing = testApi.listAgents(testAgentsDir = testDir)
+    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
 
     listing.agents.shouldBeEmpty()
 
@@ -451,8 +455,8 @@ val KnoshApiTest by testSuite {
 
   test("listAgents returns summary for a valid agent") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-list-agent")
-    testDir
+    val testDirNio = Files.createTempDirectory("knosh-api-list-agent")
+    testDirNio
       .resolve("helper.md")
       .writeText(
         """
@@ -465,7 +469,7 @@ val KnoshApiTest by testSuite {
       )
     val testApi = KnoshApi(testScope)
 
-    val listing = testApi.listAgents(testAgentsDir = testDir)
+    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
 
     listing.agents shouldHaveSize 1
     listing.agents[0].name shouldBe "helper"
@@ -478,8 +482,8 @@ val KnoshApiTest by testSuite {
 
   test("listAgents maps null description from agent entry") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-list-nodesc")
-    testDir
+    val testDirNio = Files.createTempDirectory("knosh-api-list-nodesc")
+    testDirNio
       .resolve("silent.md")
       .writeText(
         """
@@ -491,7 +495,7 @@ val KnoshApiTest by testSuite {
       )
     val testApi = KnoshApi(testScope)
 
-    val listing = testApi.listAgents(testAgentsDir = testDir)
+    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
 
     listing.agents[0].description.shouldBeNull()
 
@@ -501,8 +505,8 @@ val KnoshApiTest by testSuite {
 
   test("listAgents without testAgentsDir parameter uses factory default") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-list-default")
-    testDir
+    val testDirNio = Files.createTempDirectory("knosh-api-list-default")
+    testDirNio
       .resolve("sample.md")
       .writeText(
         """
@@ -527,8 +531,8 @@ val KnoshApiTest by testSuite {
 
   test("listAgents maps ParseError to AgentError in errors list") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-list-error")
-    testDir
+    val testDirNio = Files.createTempDirectory("knosh-api-list-error")
+    testDirNio
       .resolve("bad.md")
       .writeText(
         """
@@ -541,7 +545,7 @@ val KnoshApiTest by testSuite {
       )
     val testApi = KnoshApi(testScope)
 
-    val listing = testApi.listAgents(testAgentsDir = testDir)
+    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
 
     listing.errors shouldHaveSize 1
     listing.errors[0].name shouldBe "bad"
@@ -553,8 +557,8 @@ val KnoshApiTest by testSuite {
 
   test("listAgents errors list is empty when all agents are valid") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDir = Files.createTempDirectory("knosh-api-list-noerr")
-    testDir
+    val testDirNio = Files.createTempDirectory("knosh-api-list-noerr")
+    testDirNio
       .resolve("ok.md")
       .writeText(
         """
@@ -567,7 +571,7 @@ val KnoshApiTest by testSuite {
       )
     val testApi = KnoshApi(testScope)
 
-    val listing = testApi.listAgents(testAgentsDir = testDir)
+    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
 
     listing.errors.shouldBeEmpty()
 
@@ -584,9 +588,9 @@ val KnoshApiTest by testSuite {
   }
 
   test("listTools() returns AllAgentsFullAccess when no agents are defined") {
-    val emptyDir = Files.createTempDirectory("knosh-list-tools-empty")
+    val emptyDirNio = Files.createTempDirectory("knosh-list-tools-empty")
 
-    val result = api.listTools(testAgentsDir = emptyDir)
+    val result = api.listTools(testAgentsDir = emptyDirNio.toString().toPath())
 
     result.tools.forEach { tool -> tool.access shouldBe ToolAccessSummary.AllAgentsFullAccess }
   }

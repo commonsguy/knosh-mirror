@@ -19,13 +19,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val AIAgentFactoryTest by testSuite {
   // ── requireApiKey ─────────────────────────────────────────────────────────
@@ -132,11 +131,13 @@ val AIAgentFactoryTest by testSuite {
 
   // ── buildAgent() integration ──────────────────────────────────────────────
 
-  val agentsDir: Path = Files.createTempDirectory("knosh-factory-integration-test")
-  val factory = AIAgentFactory(CoroutineScope(SupervisorJob()))
+  val fakeFs = FakeFileSystem()
+  val agentsDir = "/test/factory/agents".toPath()
+  val factory = AIAgentFactory(CoroutineScope(SupervisorJob()), fileSystem = fakeFs)
 
   fun writeTestAgent(id: String, systemPrompt: String = "You are a test assistant.") {
-    agentsDir.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\n$systemPrompt")
+    fakeFs.createDirectories(agentsDir)
+    fakeFs.write(agentsDir / "$id.md") { writeUtf8("---\nmodel: ollama/test-model\n---\n$systemPrompt") }
   }
 
   test("buildAgent() returns agent result from mock executor") {
@@ -174,7 +175,10 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() throws for unknown model provider") {
-    agentsDir.resolve("gcp-provider-agent.md").writeText("---\nmodel: unknownvendor/test-model\n---\nTest prompt.")
+    fakeFs.createDirectories(agentsDir)
+    fakeFs.write(agentsDir / "gcp-provider-agent.md") {
+      writeUtf8("---\nmodel: unknownvendor/test-model\n---\nTest prompt.")
+    }
 
     shouldThrow<ToolException.ValidationFailure> {
         factory.buildAgent(
@@ -187,10 +191,12 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() succeeds for ollama agent when no cloud API keys are present") {
-    val ollamaDir = Files.createTempDirectory("knosh-ollama-no-keys")
-    ollamaDir.resolve("ollama-agent.md").writeText("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
+    val ollamaDir = "/test/factory/ollama-no-keys".toPath()
+    fakeFs.createDirectories(ollamaDir)
+    fakeFs.write(ollamaDir / "ollama-agent.md") {
+      writeUtf8("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
+    }
 
-    // envLookup returns null for every key — simulates no cloud credentials
     val agent =
       factory.buildAgent(
         "ollama-agent",
@@ -211,9 +217,9 @@ val AIAgentFactoryTest by testSuite {
   test("close() closes the ollama HTTP client") {
     val scope = CoroutineScope(SupervisorJob())
     val client = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
-    val factory = AIAgentFactory(scope, ollamaHttpClientFactory = { client })
+    val localFactory = AIAgentFactory(scope, ollamaHttpClientFactory = { client })
 
-    factory.close()
+    localFactory.close()
 
     client.coroutineContext[Job]?.isActive shouldBe false
     scope.cancel()
@@ -246,7 +252,10 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() temperature override takes precedence over agent config temperature") {
-    agentsDir.resolve("temp-agent.md").writeText("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
+    fakeFs.createDirectories(agentsDir)
+    fakeFs.write(agentsDir / "temp-agent.md") {
+      writeUtf8("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
+    }
 
     val agent =
       factory.buildAgent(
@@ -268,14 +277,19 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() resolves canonical LLModel for known Anthropic model") {
-    val dir = Files.createTempDirectory("knosh-factory-anthropic-model")
-    dir.resolve("anthropic-agent.md").writeText("---\nmodel: anthropic/claude-sonnet-4-6\n---\nSystem prompt.")
+    val anthropicFs = FakeFileSystem()
+    val anthropicDir = "/test/anthropic-model".toPath()
+    anthropicFs.createDirectories(anthropicDir)
+    anthropicFs.write(anthropicDir / "anthropic-agent.md") {
+      writeUtf8("---\nmodel: anthropic/claude-sonnet-4-6\n---\nSystem prompt.")
+    }
+    val anthropicFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), fileSystem = anthropicFs)
 
     val agent =
-      factory.buildAgentInternal(
+      anthropicFactory.buildAgentInternal(
         "anthropic-agent",
         testPromptExecutor = CapturingPromptExecutor(),
-        testAgentsDir = dir,
+        testAgentsDir = anthropicDir,
         testKnoshConfig = KnoshConfig(anthropicApiKey = "test-key"),
       )
 
@@ -283,7 +297,10 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() uses agent config temperature when override is null") {
-    agentsDir.resolve("temp-agent.md").writeText("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
+    fakeFs.createDirectories(agentsDir)
+    fakeFs.write(agentsDir / "temp-agent.md") {
+      writeUtf8("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
+    }
 
     val agent =
       factory.buildAgent("temp-agent", testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
@@ -302,34 +319,77 @@ val AIAgentFactoryTest by testSuite {
   // ── real executor construction (no testPromptExecutor) ────────────────────
 
   test("buildAgent() without testPromptExecutor constructs agent with ollama executor") {
-    val dir = Files.createTempDirectory("knosh-factory-real-exec")
-    dir.resolve("ollama-agent.md").writeText("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
+    val realExecDir = "/test/factory/real-exec".toPath()
+    fakeFs.createDirectories(realExecDir)
+    fakeFs.write(realExecDir / "ollama-agent.md") {
+      writeUtf8("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
+    }
 
-    val agent = factory.buildAgent("ollama-agent", testAgentsDir = dir, envLookup = { null })
+    val agent = factory.buildAgent("ollama-agent", testAgentsDir = realExecDir, envLookup = { null })
 
     agent.agentConfig.maxAgentIterations shouldBe 50
   }
 
   test("buildAgent() with fake Anthropic key adds anthropic client to executor") {
-    val dir = Files.createTempDirectory("knosh-factory-anthropic")
-    dir.resolve("anthropic-agent.md").writeText("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
+    val anthropicDir = "/test/factory/anthropic".toPath()
+    fakeFs.createDirectories(anthropicDir)
+    fakeFs.write(anthropicDir / "anthropic-agent.md") {
+      writeUtf8("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
+    }
 
     val agent =
       factory.buildAgent(
         "anthropic-agent",
-        testAgentsDir = dir,
+        testAgentsDir = anthropicDir,
         envLookup = { varName -> if (varName == "ANTHROPIC_API_KEY") "sk-fake" else null },
       )
 
     agent.agentConfig.maxAgentIterations shouldBe 50
   }
 
+  test("buildAgent() with fake Mistral key adds mistral client to executor") {
+    val mistralDir = "/test/factory/mistral".toPath()
+    fakeFs.createDirectories(mistralDir)
+    fakeFs.write(mistralDir / "mistral-agent.md") {
+      writeUtf8("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
+    }
+
+    val agent =
+      factory.buildAgent(
+        "mistral-agent",
+        testAgentsDir = mistralDir,
+        envLookup = { varName -> if (varName == "MISTRAL_API_KEY") "sk-fake" else null },
+      )
+
+    agent.agentConfig.maxAgentIterations shouldBe 50
+  }
+
+  test("buildAgent() with fake OpenAI key adds openai client to executor") {
+    val openaiDir = "/test/factory/openai".toPath()
+    fakeFs.createDirectories(openaiDir)
+    fakeFs.write(openaiDir / "openai-agent.md") { writeUtf8("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.") }
+
+    val agent =
+      factory.buildAgent(
+        "openai-agent",
+        testAgentsDir = openaiDir,
+        envLookup = { varName -> if (varName == "OPENAI_API_KEY") "sk-fake" else null },
+      )
+
+    agent.agentConfig.maxAgentIterations shouldBe 50
+  }
+
   test("buildAgent() throws AgentConfigException when anthropic agent has no API key") {
-    val dir = Files.createTempDirectory("knosh-factory-anthropic-nokey")
-    dir.resolve("anthropic-agent.md").writeText("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
+    val noKeyFs = FakeFileSystem()
+    val dir = "/test/anthropic-nokey".toPath()
+    noKeyFs.createDirectories(dir)
+    noKeyFs.write(dir / "anthropic-agent.md") {
+      writeUtf8("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
+    }
+    val noKeyFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), fileSystem = noKeyFs)
 
     shouldThrow<AgentConfigException> {
-        factory.buildAgentInternal(
+        noKeyFactory.buildAgentInternal(
           "anthropic-agent",
           testAgentsDir = dir,
           testKnoshConfig = KnoshConfig(),
@@ -340,11 +400,14 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() throws AgentConfigException when openai agent has no API key") {
-    val dir = Files.createTempDirectory("knosh-factory-openai-nokey")
-    dir.resolve("openai-agent.md").writeText("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.")
+    val noKeyFs = FakeFileSystem()
+    val dir = "/test/openai-nokey".toPath()
+    noKeyFs.createDirectories(dir)
+    noKeyFs.write(dir / "openai-agent.md") { writeUtf8("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.") }
+    val noKeyFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), fileSystem = noKeyFs)
 
     shouldThrow<AgentConfigException> {
-        factory.buildAgentInternal(
+        noKeyFactory.buildAgentInternal(
           "openai-agent",
           testAgentsDir = dir,
           testKnoshConfig = KnoshConfig(),
@@ -355,11 +418,16 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() throws AgentConfigException when mistral agent has no API key") {
-    val dir = Files.createTempDirectory("knosh-factory-mistral-nokey")
-    dir.resolve("mistral-agent.md").writeText("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
+    val noKeyFs = FakeFileSystem()
+    val dir = "/test/mistral-nokey".toPath()
+    noKeyFs.createDirectories(dir)
+    noKeyFs.write(dir / "mistral-agent.md") {
+      writeUtf8("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
+    }
+    val noKeyFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), fileSystem = noKeyFs)
 
     shouldThrow<AgentConfigException> {
-        factory.buildAgentInternal(
+        noKeyFactory.buildAgentInternal(
           "mistral-agent",
           testAgentsDir = dir,
           testKnoshConfig = KnoshConfig(),
@@ -373,12 +441,13 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgents returns configured agentsDir string") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-list-test")
+    val listFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = listFs)
+    val testDir = "/test/list-agents-dir".toPath()
+    listFs.createDirectories(testDir)
 
-    val (dirStr, _) = factory.listAgents(testAgentsDir = testDir)
+    val (dirStr, _) = localFactory.listAgents(testAgentsDir = testDir)
 
-    // When testAgentsDir is supplied the returned dir string is its string form
     dirStr shouldBe testDir.toString()
 
     scope.cancel()
@@ -386,10 +455,12 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgents returns empty list when agents dir is empty") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-list-empty")
+    val listFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = listFs)
+    val testDir = "/test/list-agents-empty".toPath()
+    listFs.createDirectories(testDir)
 
-    val (_, entries) = factory.listAgents(testAgentsDir = testDir)
+    val (_, entries) = localFactory.listAgents(testAgentsDir = testDir)
 
     entries.shouldBeEmpty()
 
@@ -398,12 +469,12 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgents returns entry for valid agent in test dir") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-list-agent")
-
-    testDir
-      .resolve("my-agent.md")
-      .writeText(
+    val listFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = listFs)
+    val testDir = "/test/list-agents-agent".toPath()
+    listFs.createDirectories(testDir)
+    listFs.write(testDir / "my-agent.md") {
+      writeUtf8(
         """
         ---
         model: ollama/llama3.2
@@ -412,8 +483,9 @@ val AIAgentFactoryTest by testSuite {
         """
           .trimIndent()
       )
+    }
 
-    val (_, entries) = factory.listAgents(testAgentsDir = testDir)
+    val (_, entries) = localFactory.listAgents(testAgentsDir = testDir)
 
     entries shouldHaveSize 1
     val validEntry = entries[0] as AgentEntryResult.Valid
@@ -426,12 +498,12 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgents returns ParseError for agent with colon in model value") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-list-error")
-
-    testDir
-      .resolve("bad.md")
-      .writeText(
+    val listFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = listFs)
+    val testDir = "/test/list-agents-error".toPath()
+    listFs.createDirectories(testDir)
+    listFs.write(testDir / "bad.md") {
+      writeUtf8(
         """
         ---
         model: ollama/name:tag
@@ -440,8 +512,9 @@ val AIAgentFactoryTest by testSuite {
         """
           .trimIndent()
       )
+    }
 
-    val (_, results) = factory.listAgents(testAgentsDir = testDir)
+    val (_, results) = localFactory.listAgents(testAgentsDir = testDir)
 
     val errors = results.filterIsInstance<AgentEntryResult.ParseError>()
     errors shouldHaveSize 1
@@ -453,9 +526,9 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgents() without testAgentsDir uses factory default agentsDir") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
+    val localFactory = AIAgentFactory(scope)
 
-    val (dirStr, _) = factory.listAgents()
+    val (dirStr, _) = localFactory.listAgents()
 
     dirStr.isNotEmpty() shouldBe true
 
@@ -511,10 +584,12 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgentPermissions returns configured agentsDir string") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-perms-dir")
+    val permsFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = permsFs)
+    val testDir = "/test/perms-dir".toPath()
+    permsFs.createDirectories(testDir)
 
-    val (dirStr, _) = factory.listAgentPermissions(testAgentsDir = testDir)
+    val (dirStr, _) = localFactory.listAgentPermissions(testAgentsDir = testDir)
 
     dirStr shouldBe testDir.toString()
 
@@ -523,11 +598,13 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgentPermissions returns entries for valid agents") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-factory-perms")
-    testDir.resolve("my-agent.md").writeText("---\nmodel: ollama/llama3.2\n---\nSystem prompt.")
+    val permsFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = permsFs)
+    val testDir = "/test/factory-perms".toPath()
+    permsFs.createDirectories(testDir)
+    permsFs.write(testDir / "my-agent.md") { writeUtf8("---\nmodel: ollama/llama3.2\n---\nSystem prompt.") }
 
-    val (_, entries) = factory.listAgentPermissions(testAgentsDir = testDir)
+    val (_, entries) = localFactory.listAgentPermissions(testAgentsDir = testDir)
 
     entries shouldHaveSize 1
     entries[0].agentName shouldBe "my-agent"
@@ -537,9 +614,9 @@ val AIAgentFactoryTest by testSuite {
 
   test("listAgentPermissions without testAgentsDir uses factory default agentsDir") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
+    val localFactory = AIAgentFactory(scope)
 
-    val (dirStr, _) = factory.listAgentPermissions()
+    val (dirStr, _) = localFactory.listAgentPermissions()
 
     dirStr.isNotEmpty() shouldBe true
 
@@ -550,12 +627,14 @@ val AIAgentFactoryTest by testSuite {
 
   test("listKnownAgentIds returns names from the agents dir") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-known-ids")
-    testDir.resolve("alpha.md").writeText("---\nmodel: ollama/test-model\n---\nAgent alpha.")
-    testDir.resolve("beta.md").writeText("---\nmodel: ollama/test-model\n---\nAgent beta.")
+    val idsFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = idsFs)
+    val testDir = "/test/known-ids".toPath()
+    idsFs.createDirectories(testDir)
+    idsFs.write(testDir / "alpha.md") { writeUtf8("---\nmodel: ollama/test-model\n---\nAgent alpha.") }
+    idsFs.write(testDir / "beta.md") { writeUtf8("---\nmodel: ollama/test-model\n---\nAgent beta.") }
 
-    val (_, ids) = factory.listKnownAgentIds(testAgentsDir = testDir)
+    val (_, ids) = localFactory.listKnownAgentIds(testAgentsDir = testDir)
 
     ids shouldBe setOf("alpha", "beta")
 
@@ -564,10 +643,12 @@ val AIAgentFactoryTest by testSuite {
 
   test("listKnownAgentIds returns empty set when agents dir is empty") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-known-ids-empty")
+    val idsFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = idsFs)
+    val testDir = "/test/known-ids-empty".toPath()
+    idsFs.createDirectories(testDir)
 
-    val (_, ids) = factory.listKnownAgentIds(testAgentsDir = testDir)
+    val (_, ids) = localFactory.listKnownAgentIds(testAgentsDir = testDir)
 
     ids.shouldBeEmpty()
 
@@ -576,10 +657,12 @@ val AIAgentFactoryTest by testSuite {
 
   test("listKnownAgentIds dir string is the testDir string when testAgentsDir is provided") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-known-ids-dir")
+    val idsFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, fileSystem = idsFs)
+    val testDir = "/test/known-ids-dir".toPath()
+    idsFs.createDirectories(testDir)
 
-    val (dirStr, _) = factory.listKnownAgentIds(testAgentsDir = testDir)
+    val (dirStr, _) = localFactory.listKnownAgentIds(testAgentsDir = testDir)
 
     dirStr shouldBe testDir.toString()
 
@@ -588,9 +671,9 @@ val AIAgentFactoryTest by testSuite {
 
   test("listKnownAgentIds without testAgentsDir returns non-empty dir string") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
+    val localFactory = AIAgentFactory(scope)
 
-    val (dirStr, _) = factory.listKnownAgentIds()
+    val (dirStr, _) = localFactory.listKnownAgentIds()
 
     dirStr.isNotEmpty() shouldBe true
 
@@ -601,10 +684,10 @@ val AIAgentFactoryTest by testSuite {
 
   test("resolveCommandsDir dir string is testCommandsDir string when provided") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
-    val testDir = Files.createTempDirectory("knosh-cmds-dir")
+    val localFactory = AIAgentFactory(scope)
+    val testDir = "/test/cmds-dir".toPath()
 
-    val (dirStr, dir) = factory.resolveCommandsDir(testCommandsDir = testDir)
+    val (dirStr, dir) = localFactory.resolveCommandsDir(testCommandsDir = testDir)
 
     dirStr shouldBe testDir.toString()
     dir shouldBe testDir
@@ -614,9 +697,9 @@ val AIAgentFactoryTest by testSuite {
 
   test("resolveCommandsDir without testCommandsDir returns non-empty dir string") {
     val scope = CoroutineScope(SupervisorJob())
-    val factory = AIAgentFactory(scope)
+    val localFactory = AIAgentFactory(scope)
 
-    val (dirStr, _) = factory.resolveCommandsDir()
+    val (dirStr, _) = localFactory.resolveCommandsDir()
 
     dirStr.isNotEmpty() shouldBe true
 
@@ -624,11 +707,16 @@ val AIAgentFactoryTest by testSuite {
   }
 
   test("buildAgent() with known provider and unregistered model ID uses fallback LLModel") {
-    val dir = Files.createTempDirectory("knosh-factory-fallback-model")
-    dir.resolve("custom-anthropic.md").writeText("---\nmodel: anthropic/claude-custom-9999\n---\nSystem prompt.")
+    val fallbackFs = FakeFileSystem()
+    val dir = "/test/factory/fallback-model".toPath()
+    fallbackFs.createDirectories(dir)
+    fallbackFs.write(dir / "custom-anthropic.md") {
+      writeUtf8("---\nmodel: anthropic/claude-custom-9999\n---\nSystem prompt.")
+    }
+    val fallbackFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), fileSystem = fallbackFs)
 
     val agent =
-      factory.buildAgentInternal(
+      fallbackFactory.buildAgentInternal(
         "custom-anthropic",
         testPromptExecutor = CapturingPromptExecutor(),
         testAgentsDir = dir,

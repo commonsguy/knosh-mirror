@@ -12,6 +12,7 @@ import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import okio.Path.Companion.toPath
 
 /**
  * The result of a [runFunctionalTest] call.
@@ -49,7 +50,7 @@ internal suspend fun runFunctionalTest(prompt: String): FunctionalTestResult {
   try {
     val response =
       api.runPrompt(prompt, FUNCTIONAL_AGENT_ID) { id ->
-        factory.buildAgent(id, testPromptExecutor = recordingExecutor, testAgentsDir = agentsDir)
+        factory.buildAgent(id, testPromptExecutor = recordingExecutor, testAgentsDir = agentsDir.toString().toPath())
       }
 
     return FunctionalTestResult(recordingExecutor.recordedToolCallNames, response)

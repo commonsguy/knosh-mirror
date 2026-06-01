@@ -4,14 +4,12 @@ package com.commonsware.knosh.agents
 
 import com.commonsware.knosh.common.extractFrontmatter
 import dev.drewhamilton.poko.Poko
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.readText
 import net.mamoe.yamlkt.Yaml
 import net.mamoe.yamlkt.YamlDecodingException
 import net.mamoe.yamlkt.YamlLiteral
 import net.mamoe.yamlkt.YamlMap
+import okio.FileSystem
+import okio.Path
 
 /**
  * The result of parsing a single agent file during a directory listing.
@@ -44,20 +42,22 @@ public sealed interface AgentEntryResult {
  * silently skipped. Files with unparseable YAML are returned as [AgentEntryResult.ParseError].
  *
  * @param agentsDir the directory to scan; if it does not exist an empty list is returned
+ * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
  * @return a list of [AgentEntryResult] values sorted by filename
  */
-internal fun listAgentEntries(agentsDir: Path): List<AgentEntryResult> {
-  if (!agentsDir.exists()) return emptyList()
+internal fun listAgentEntries(agentsDir: Path, fileSystem: FileSystem = FileSystem.SYSTEM): List<AgentEntryResult> {
+  if (!fileSystem.exists(agentsDir)) return emptyList()
 
-  return agentsDir
-    .listDirectoryEntries("*.md")
-    .sortedBy { it.fileName.toString() }
-    .mapNotNull { file -> runCatching { parseAgentEntry(file) }.getOrNull() }
+  return fileSystem
+    .list(agentsDir)
+    .filter { it.name.endsWith(".md") }
+    .sortedBy { it.name }
+    .mapNotNull { file -> runCatching { parseAgentEntry(file, fileSystem) }.getOrNull() }
 }
 
-private fun parseAgentEntry(file: Path): AgentEntryResult? {
-  val frontmatterText = extractFrontmatter(file.readText())?.first ?: return null
-  val name = file.fileName.toString().removeSuffix(".md")
+private fun parseAgentEntry(file: Path, fileSystem: FileSystem): AgentEntryResult? {
+  val frontmatterText = extractFrontmatter(fileSystem.read(file) { readUtf8() })?.first ?: return null
+  val name = file.name.removeSuffix(".md")
 
   val result: AgentEntryResult? =
     try {
@@ -82,7 +82,7 @@ private fun buildAgentEntry(file: Path, yamlMap: YamlMap): AgentEntry? {
     model == null -> null
     else -> {
       val description = (yamlMap["description"] as? YamlLiteral)?.content
-      val name = file.fileName.toString().removeSuffix(".md")
+      val name = file.name.removeSuffix(".md")
       AgentEntry(name = name, description = description, model = model)
     }
   }
@@ -119,11 +119,16 @@ public class AgentPermissionsEntry(
  * @param agentsDir the directory to scan; if it does not exist an empty list is returned
  * @param knownToolNames the set of tool names registered in the application; permission entries for unknown tool names
  *   are silently ignored (delegated to [loadAgentConfig])
+ * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
  * @return a list of [AgentPermissionsEntry] values sorted by agent name
  */
-internal fun listAgentPermissionsEntries(agentsDir: Path, knownToolNames: Set<String>): List<AgentPermissionsEntry> =
-  listAgentEntries(agentsDir).filterIsInstance<AgentEntryResult.Valid>().mapNotNull { result ->
-    runCatching { loadAgentConfig(result.entry.name, knownToolNames, agentsDir) }
+internal fun listAgentPermissionsEntries(
+  agentsDir: Path,
+  knownToolNames: Set<String>,
+  fileSystem: FileSystem = FileSystem.SYSTEM,
+): List<AgentPermissionsEntry> =
+  listAgentEntries(agentsDir, fileSystem).filterIsInstance<AgentEntryResult.Valid>().mapNotNull { result ->
+    runCatching { loadAgentConfig(result.entry.name, knownToolNames, agentsDir, fileSystem) }
       .getOrNull()
       ?.let { config -> AgentPermissionsEntry(result.entry.name, config.permissions) }
   }

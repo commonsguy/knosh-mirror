@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Test coverage improved and koverGate thresholds raised
+- Filesystem I/O in `:lib:knosh-agents` migrated from `java.nio.file` to injected `okio.FileSystem`, enabling full test coverage via `FakeFileSystem` without touching the real filesystem
 
 ## [0.1.0] - 2026-05-25
 

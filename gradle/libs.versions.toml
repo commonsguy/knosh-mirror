@@ -12,10 +12,12 @@ koog = "1.0.0"
 koogMistral = "1.0.0-beta"
 kotlin = "2.3.20"
 kotlinxCoroutines = "1.11.0"
+kotlinxDatetime = "0.8.0"
 kotlinxSerializationCore = "1.11.0"
 kover = "0.9.8"
 kovergate = "0.3.0"
 ktfmt = "0.26.0"
+okio = "3.16.2"
 poko = "0.22.1"
 shadow = "9.4.1"
 slf4j = "2.0.17"
@@ -40,11 +42,14 @@ koog-mistral = { module = "ai.koog:prompt-executor-mistralai-client-jvm", versio
 koog-ollama = { module = "ai.koog:prompt-executor-ollama-client", version.ref = "koog" }
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinxDatetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationCore" }
 koverGradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 koverGateGradlePlugin = { module = "com.commonsware.kovergate:kovergate", version.ref = "kovergate" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
+okio-fakefilesystem = { module = "com.squareup.okio:okio-fakefilesystem", version.ref = "okio" }
 ktfmtGradlePlugin = { module = "com.ncorti.ktfmt.gradle:plugin", version.ref = "ktfmt" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }

@@ -11,6 +11,7 @@ dependencies {
   implementation(libs.kmpLoggerCoroutines)
   implementation(project(":lib:knosh-api"))
   runtimeOnly(libs.slf4jNop)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
 }
