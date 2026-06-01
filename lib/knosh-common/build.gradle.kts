@@ -6,6 +6,8 @@ plugins {
 }
 
 dependencies {
+  api(libs.okio)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
 }

@@ -4,6 +4,7 @@ import ai.koog.prompt.message.Message
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentConfigException
 import com.commonsware.knosh.agents.CapturingPromptExecutor
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import dev.shivathapaa.logger.api.LogLevel
 import dev.shivathapaa.logger.api.LoggerFactory
@@ -15,22 +16,22 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import java.nio.file.Files
-import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import okio.Path
 import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val KnoshApiTest by testSuite {
   val scope = CoroutineScope(SupervisorJob())
-  val agentsDirNio: java.nio.file.Path = Files.createTempDirectory("knosh-api-test")
-  val agentsDir: Path = agentsDirNio.toString().toPath()
-  val factory = AIAgentFactory(scope)
+  val fakeFs = FakeFileSystem()
+  val agentsDir: Path = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+  val factory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = fakeFs))
 
   fun writeTestAgent(id: String, systemPrompt: String = "You are a test assistant.") {
-    agentsDirNio.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\n$systemPrompt")
+    fakeFs.createDirectories(agentsDir)
+    fakeFs.write(agentsDir / "$id.md") { writeUtf8("---\nmodel: ollama/test-model\n---\n$systemPrompt") }
   }
 
   val api = KnoshApi(scope, factory = factory)
@@ -40,9 +41,7 @@ val KnoshApiTest by testSuite {
     val executor = CapturingPromptExecutor()
 
     val result =
-      api.runPrompt("hello", "echo-agent") { agentId ->
-        factory.buildAgent(agentId, testPromptExecutor = executor, testAgentsDir = agentsDir)
-      }
+      api.runPrompt("hello", "echo-agent") { agentId -> factory.buildAgent(agentId, testPromptExecutor = executor) }
 
     result shouldBe "mock response"
   }
@@ -51,9 +50,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
     val executor = CapturingPromptExecutor()
 
-    api.runPrompt("test input", "echo-agent") { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = executor, testAgentsDir = agentsDir)
-    }
+    api.runPrompt("test input", "echo-agent") { agentId -> factory.buildAgent(agentId, testPromptExecutor = executor) }
 
     val userMessages = executor.capturedPrompts.last().messages.filterIsInstance<Message.User>()
     userMessages shouldHaveSize 1
@@ -119,14 +116,9 @@ val KnoshApiTest by testSuite {
     var capturedIterations = -1
 
     api.runPrompt("hello", "echo-agent", config = AgentRunConfig(maxIterations = 5)) { agentId ->
-      factory
-        .buildAgent(
-          agentId,
-          testPromptExecutor = CapturingPromptExecutor(),
-          testAgentsDir = agentsDir,
-          maxIterations = 5,
-        )
-        .also { capturedIterations = it.agentConfig.maxAgentIterations }
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), maxIterations = 5).also {
+        capturedIterations = it.agentConfig.maxAgentIterations
+      }
     }
 
     capturedIterations shouldBe 5
@@ -157,8 +149,7 @@ val KnoshApiTest by testSuite {
         config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 1, retryDelayMs = 0)),
       ) { agentId ->
         callCount++
-        val agent =
-          factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+        val agent = factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
         agentCallCount++
         if (agentCallCount == 1) {
           @Suppress("TooGenericExceptionThrown") throw RuntimeException("transient error")
@@ -220,10 +211,11 @@ val KnoshApiTest by testSuite {
 
   test("runPrompt() returns readable error message when agent file has colon in model value") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-colon-model")
-    testDirNio
-      .resolve("colon-agent.md")
-      .writeText(
+    val colonFs = FakeFileSystem()
+    val colonAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+    colonFs.createDirectories(colonAgentsDir)
+    colonFs.write(colonAgentsDir / "colon-agent.md") {
+      writeUtf8(
         """
         ---
         model: ollama/qwen3.6:35b-a3b-nvfp4
@@ -233,13 +225,11 @@ val KnoshApiTest by testSuite {
         """
           .trimIndent()
       )
-    val testFactory = AIAgentFactory(testScope)
+    }
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = colonFs))
     val testApi = KnoshApi(testScope, factory = testFactory)
 
-    val result =
-      testApi.runPrompt("hello", "colon-agent") { agentId ->
-        testFactory.buildAgent(agentId, testAgentsDir = testDirNio.toString().toPath())
-      }
+    val result = testApi.runPrompt("hello", "colon-agent") { agentId -> testFactory.buildAgent(agentId) }
 
     result shouldContain "malformed frontmatter"
     result shouldNotContain "LinkedHashMap"
@@ -267,14 +257,9 @@ val KnoshApiTest by testSuite {
     var capturedTemperature: Double? = -1.0
 
     api.runPrompt("hello", "echo-agent", config = AgentRunConfig(temperature = 0.3)) { agentId ->
-      factory
-        .buildAgent(
-          agentId,
-          testPromptExecutor = CapturingPromptExecutor(),
-          testAgentsDir = agentsDir,
-          temperature = 0.3,
-        )
-        .also { capturedTemperature = it.agentConfig.prompt.params.temperature }
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), temperature = 0.3).also {
+        capturedTemperature = it.agentConfig.prompt.params.temperature
+      }
     }
 
     capturedTemperature shouldBe 0.3
@@ -287,7 +272,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
 
     testApi.runPrompt("hello world", "echo-agent") { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
     }
 
     sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("hello world") == true } shouldBe true
@@ -301,7 +286,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
 
     testApi.runPrompt("hello", "echo-agent") { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
     }
 
     sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("mock response") == true } shouldBe true
@@ -316,7 +301,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(longPrompt, "echo-agent") { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
     }
 
     sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("<redacted:") == true } shouldBe true
@@ -331,7 +316,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(longPrompt, "echo-agent", config = AgentRunConfig(logFullPrompts = true)) { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
     }
 
     sink.messagesWithLevel(LogLevel.INFO).any { it == "prompt: $longPrompt" } shouldBe true
@@ -346,7 +331,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(multiLinePrompt, "echo-agent") { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
     }
 
     val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
@@ -362,9 +347,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
     val executor = CapturingPromptExecutor(response = "first line\nsecond line")
 
-    testApi.runPrompt("hello", "echo-agent") { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = executor, testAgentsDir = agentsDir)
-    }
+    testApi.runPrompt("hello", "echo-agent") { agentId -> factory.buildAgent(agentId, testPromptExecutor = executor) }
 
     val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
     infoMessages.any { it?.startsWith("response: first line<redacted:") == true } shouldBe true
@@ -378,7 +361,6 @@ val KnoshApiTest by testSuite {
 
     api.runPrompt("hello", "bad-agent") { throw AgentConfigException("bad config") }
 
-    // The prompt input entry IS emitted; the response entry is NOT (only the error is at ERROR level)
     sink.messagesWithLevel(LogLevel.INFO).any { it?.contains("mock response") == true } shouldBe false
   }
 
@@ -390,7 +372,7 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(longPromptWithNewline, "echo-agent") { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), testAgentsDir = agentsDir)
+      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
     }
 
     val infoMessages = sink.messagesWithLevel(LogLevel.INFO)
@@ -403,7 +385,7 @@ val KnoshApiTest by testSuite {
     val executor = CapturingPromptExecutor()
 
     api.runPrompt("hello", "echo-agent", config = AgentRunConfig(allowedToolIds = null)) { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = executor, testAgentsDir = agentsDir, allowedToolIds = null)
+      factory.buildAgent(agentId, testPromptExecutor = executor, allowedToolIds = null)
     }
 
     executor.capturedTools.first() shouldHaveSize 12
@@ -414,12 +396,7 @@ val KnoshApiTest by testSuite {
     val executor = CapturingPromptExecutor()
 
     api.runPrompt("hello", "echo-agent", config = AgentRunConfig(allowedToolIds = listOf("text-read"))) { agentId ->
-      factory.buildAgent(
-        agentId,
-        testPromptExecutor = executor,
-        testAgentsDir = agentsDir,
-        allowedToolIds = listOf("text-read"),
-      )
+      factory.buildAgent(agentId, testPromptExecutor = executor, allowedToolIds = listOf("text-read"))
     }
 
     executor.capturedTools.first().map { it.name } shouldBe listOf("text-read")
@@ -429,12 +406,13 @@ val KnoshApiTest by testSuite {
 
   test("listAgents returns the agents dir path") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-list-test")
-    val testApi = KnoshApi(testScope)
+    val listFs = FakeFileSystem()
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = listFs))
+    val testApi = KnoshApi(testScope, factory = testFactory)
 
-    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
+    val listing = testApi.listAgents()
 
-    listing.agentsDir shouldBe testDirNio.toString()
+    listing.agentsDir shouldBe "~/.config/knosh/agents"
 
     testScope.cancel()
     testApi.close()
@@ -442,10 +420,11 @@ val KnoshApiTest by testSuite {
 
   test("listAgents returns empty agents list when dir has no agents") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-list-empty")
-    val testApi = KnoshApi(testScope)
+    val emptyFs = FakeFileSystem()
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = emptyFs))
+    val testApi = KnoshApi(testScope, factory = testFactory)
 
-    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
+    val listing = testApi.listAgents()
 
     listing.agents.shouldBeEmpty()
 
@@ -455,10 +434,11 @@ val KnoshApiTest by testSuite {
 
   test("listAgents returns summary for a valid agent") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-list-agent")
-    testDirNio
-      .resolve("helper.md")
-      .writeText(
+    val agentFs = FakeFileSystem()
+    val helperAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+    agentFs.createDirectories(helperAgentsDir)
+    agentFs.write(helperAgentsDir / "helper.md") {
+      writeUtf8(
         """
         ---
         model: anthropic/claude-haiku-4-5
@@ -467,9 +447,11 @@ val KnoshApiTest by testSuite {
         """
           .trimIndent()
       )
-    val testApi = KnoshApi(testScope)
+    }
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = agentFs))
+    val testApi = KnoshApi(testScope, factory = testFactory)
 
-    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
+    val listing = testApi.listAgents()
 
     listing.agents shouldHaveSize 1
     listing.agents[0].name shouldBe "helper"
@@ -482,10 +464,11 @@ val KnoshApiTest by testSuite {
 
   test("listAgents maps null description from agent entry") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-list-nodesc")
-    testDirNio
-      .resolve("silent.md")
-      .writeText(
+    val silentFs = FakeFileSystem()
+    val silentAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+    silentFs.createDirectories(silentAgentsDir)
+    silentFs.write(silentAgentsDir / "silent.md") {
+      writeUtf8(
         """
         ---
         model: ollama/llama3.2
@@ -493,9 +476,11 @@ val KnoshApiTest by testSuite {
         """
           .trimIndent()
       )
-    val testApi = KnoshApi(testScope)
+    }
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = silentFs))
+    val testApi = KnoshApi(testScope, factory = testFactory)
 
-    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
+    val listing = testApi.listAgents()
 
     listing.agents[0].description.shouldBeNull()
 
@@ -505,10 +490,11 @@ val KnoshApiTest by testSuite {
 
   test("listAgents without testAgentsDir parameter uses factory default") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-list-default")
-    testDirNio
-      .resolve("sample.md")
-      .writeText(
+    val sampleFs = FakeFileSystem()
+    val sampleAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+    sampleFs.createDirectories(sampleAgentsDir)
+    sampleFs.write(sampleAgentsDir / "sample.md") {
+      writeUtf8(
         """
         ---
         model: ollama/sample-model
@@ -516,13 +502,12 @@ val KnoshApiTest by testSuite {
         """
           .trimIndent()
       )
-    val testFactory = AIAgentFactory(testScope)
+    }
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = sampleFs))
     val testApi = KnoshApi(testScope, factory = testFactory)
 
-    // Call without testAgentsDir to exercise default parameter path
     val listing = testApi.listAgents()
 
-    // listing.agentsDir is a non-empty string; that's enough to confirm it ran
     listing.agentsDir.isNotEmpty() shouldBe true
 
     testScope.cancel()
@@ -531,10 +516,11 @@ val KnoshApiTest by testSuite {
 
   test("listAgents maps ParseError to AgentError in errors list") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-list-error")
-    testDirNio
-      .resolve("bad.md")
-      .writeText(
+    val badFs = FakeFileSystem()
+    val badAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+    badFs.createDirectories(badAgentsDir)
+    badFs.write(badAgentsDir / "bad.md") {
+      writeUtf8(
         """
         ---
         model: ollama/name:tag
@@ -543,9 +529,11 @@ val KnoshApiTest by testSuite {
         """
           .trimIndent()
       )
-    val testApi = KnoshApi(testScope)
+    }
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = badFs))
+    val testApi = KnoshApi(testScope, factory = testFactory)
 
-    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
+    val listing = testApi.listAgents()
 
     listing.errors shouldHaveSize 1
     listing.errors[0].name shouldBe "bad"
@@ -557,10 +545,11 @@ val KnoshApiTest by testSuite {
 
   test("listAgents errors list is empty when all agents are valid") {
     val testScope = CoroutineScope(SupervisorJob())
-    val testDirNio = Files.createTempDirectory("knosh-api-list-noerr")
-    testDirNio
-      .resolve("ok.md")
-      .writeText(
+    val okFs = FakeFileSystem()
+    val okAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+    okFs.createDirectories(okAgentsDir)
+    okFs.write(okAgentsDir / "ok.md") {
+      writeUtf8(
         """
         ---
         model: ollama/llama3.2
@@ -569,9 +558,11 @@ val KnoshApiTest by testSuite {
         """
           .trimIndent()
       )
-    val testApi = KnoshApi(testScope)
+    }
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = okFs))
+    val testApi = KnoshApi(testScope, factory = testFactory)
 
-    val listing = testApi.listAgents(testAgentsDir = testDirNio.toString().toPath())
+    val listing = testApi.listAgents()
 
     listing.errors.shouldBeEmpty()
 
@@ -582,15 +573,17 @@ val KnoshApiTest by testSuite {
   // ── listTools ─────────────────────────────────────────────────────────────
 
   test("listTools() returns a ToolListing with all registered tools") {
-    val result = api.listTools(testAgentsDir = agentsDir)
+    val result = api.listTools()
 
     result.tools shouldHaveSize allToolIds.size
   }
 
   test("listTools() returns AllAgentsFullAccess when no agents are defined") {
-    val emptyDirNio = Files.createTempDirectory("knosh-list-tools-empty")
+    val emptyToolsFs = FakeFileSystem()
+    val emptyToolsFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = emptyToolsFs))
+    val emptyToolsApi = KnoshApi(scope, factory = emptyToolsFactory)
 
-    val result = api.listTools(testAgentsDir = emptyDirNio.toString().toPath())
+    val result = emptyToolsApi.listTools()
 
     result.tools.forEach { tool -> tool.access shouldBe ToolAccessSummary.AllAgentsFullAccess }
   }

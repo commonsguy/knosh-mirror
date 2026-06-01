@@ -1,5 +1,6 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.app.subcommands.Init
 import com.commonsware.knosh.app.subcommands.KDocs
@@ -9,6 +10,7 @@ import com.commonsware.knosh.app.subcommands.ListTools
 import com.commonsware.knosh.app.subcommands.Prompt
 import com.commonsware.knosh.commands.CommandLoadException
 import com.commonsware.knosh.commands.CommandSpec
+import com.commonsware.knosh.common.RuntimeContext
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.command.main
 import com.github.ajalt.clikt.core.Context
@@ -18,7 +20,6 @@ import com.github.ajalt.clikt.parameters.options.versionOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import okio.Path.Companion.toPath
 
 /** The root CLI command for the Knosh application. */
 class KnoshCommand : SuspendingCliktCommand(name = "knosh") {
@@ -38,17 +39,15 @@ class KnoshCommand : SuspendingCliktCommand(name = "knosh") {
 /**
  * Builds the root [KnoshCommand] with all built-in and file-defined subcommands registered.
  *
- * File-defined commands are loaded from the configured (or overridden) commands directory and validated against the
- * agents directory. Throws [CommandLoadException] if any command file is invalid.
+ * File-defined commands are loaded from the configured commands directory and validated against the agents directory.
+ * Throws [CommandLoadException] if any command file is invalid.
  *
- * @param testCommandsDir overrides the configured commands directory; used in tests only
- * @param testAgentsDir overrides the configured agents directory; used in tests only
+ * @param context the [RuntimeContext] supplying the [FileSystem] used for all I/O; inject a test context in tests
  * @param fileCommandFactory produces a [FilePromptedCommand] for each loaded [CommandSpec]; override in tests to inject
  *   a test executor
  */
 internal suspend fun buildRootCommand(
-  testCommandsDir: java.nio.file.Path? = null,
-  testAgentsDir: java.nio.file.Path? = null,
+  context: RuntimeContext = RuntimeContext(),
   fileCommandFactory: (CommandSpec) -> FilePromptedCommand = { FilePromptedCommand(it) },
 ): KnoshCommand {
   val command = KnoshCommand()
@@ -64,13 +63,8 @@ internal suspend fun buildRootCommand(
   val scope = CoroutineScope(SupervisorJob())
   val fileCommands: List<CommandSpec> =
     try {
-      KnoshApi(scope).use { api ->
-        api.loadCommandSpecs(
-          reservedNames = reservedNames,
-          testCommandsDir = testCommandsDir?.toString()?.toPath(),
-          testAgentsDir = testAgentsDir?.toString()?.toPath(),
-        )
-      }
+      val factory = AIAgentFactory(scope, context = context)
+      KnoshApi(scope, factory = factory).use { api -> api.loadCommandSpecs(reservedNames = reservedNames) }
     } finally {
       scope.cancel()
     }

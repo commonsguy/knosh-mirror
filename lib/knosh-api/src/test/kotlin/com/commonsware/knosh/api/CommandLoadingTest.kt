@@ -2,41 +2,46 @@ package com.commonsware.knosh.api
 
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.commands.CommandLoadException
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
-import java.nio.file.Files
-import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import okio.Path
 import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val CommandLoadingTest by testSuite {
   val builtIns = setOf("init", "kdocs", "list-agents", "list-tools", "prompt")
 
-  fun makeCommandsDir(vararg files: Pair<String, String>): Path {
-    val dir = Files.createTempDirectory("knosh-api-cmds")
-    files.forEach { (name, content) -> dir.resolve(name).writeText(content) }
-    return dir.toString().toPath()
-  }
-
-  fun makeAgentsDir(vararg ids: String): Path {
-    val dir = Files.createTempDirectory("knosh-api-agents")
-    ids.forEach { id -> dir.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\nAgent $id.") }
-    return dir.toString().toPath()
+  fun makeFs(vararg commands: Pair<String, String>, agentIds: List<String> = emptyList()): FakeFileSystem {
+    val home = System.getProperty("user.home").toPath()
+    val cmdsDir = home / ".config" / "knosh" / "commands"
+    val agentsDir = home / ".config" / "knosh" / "agents"
+    val fs = FakeFileSystem()
+    if (commands.isNotEmpty()) {
+      fs.createDirectories(cmdsDir)
+      commands.forEach { (name, content) -> fs.write(cmdsDir / name) { writeUtf8(content) } }
+    }
+    if (agentIds.isNotEmpty()) {
+      fs.createDirectories(agentsDir)
+      agentIds.forEach { id ->
+        fs.write(agentsDir / "$id.md") { writeUtf8("---\nmodel: ollama/test-model\n---\nAgent $id.") }
+      }
+    }
+    return fs
   }
 
   test("loadCommandSpecs returns commands from configured commandsDir") {
     val scope = CoroutineScope(SupervisorJob())
-    val api = KnoshApi(scope, factory = AIAgentFactory(scope))
-    val cmdsDir = makeCommandsDir("review.md" to "---\nagent: code-reviewer\n---\nPlease review.")
-    val agentsDir = makeAgentsDir("code-reviewer")
+    val fakeFs =
+      makeFs("review.md" to "---\nagent: code-reviewer\n---\nPlease review.", agentIds = listOf("code-reviewer"))
+    val api = KnoshApi(scope, factory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = fakeFs)))
 
-    val cmds = api.loadCommandSpecs(builtIns, testCommandsDir = cmdsDir, testAgentsDir = agentsDir)
+    val cmds = api.loadCommandSpecs(builtIns)
 
     cmds shouldHaveSize 1
     cmds[0].name shouldBe "review"
@@ -48,13 +53,10 @@ val CommandLoadingTest by testSuite {
 
   test("loadCommandSpecs throws when a command references an unknown agent") {
     val scope = CoroutineScope(SupervisorJob())
-    val api = KnoshApi(scope, factory = AIAgentFactory(scope))
-    val cmdsDir = makeCommandsDir("bad.md" to "---\nagent: ghost\n---\nbody")
-    val agentsDir = makeAgentsDir()
+    val fakeFs = makeFs("bad.md" to "---\nagent: ghost\n---\nbody")
+    val api = KnoshApi(scope, factory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = fakeFs)))
 
-    shouldThrow<CommandLoadException> {
-      api.loadCommandSpecs(builtIns, testCommandsDir = cmdsDir, testAgentsDir = agentsDir)
-    }
+    shouldThrow<CommandLoadException> { api.loadCommandSpecs(builtIns) }
 
     scope.cancel()
     api.close()
@@ -62,12 +64,10 @@ val CommandLoadingTest by testSuite {
 
   test("loadCommandSpecs returns empty list when commandsDir does not exist") {
     val scope = CoroutineScope(SupervisorJob())
-    val api = KnoshApi(scope, factory = AIAgentFactory(scope))
-    val missingDir = Files.createTempDirectory("knosh-api-missing").resolve("nope")
-    val agentsDir = makeAgentsDir()
+    val emptyFs = FakeFileSystem()
+    val api = KnoshApi(scope, factory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = emptyFs)))
 
-    val cmds =
-      api.loadCommandSpecs(builtIns, testCommandsDir = missingDir.toString().toPath(), testAgentsDir = agentsDir)
+    val cmds = api.loadCommandSpecs(builtIns)
 
     cmds.shouldBeEmpty()
 
@@ -77,17 +77,17 @@ val CommandLoadingTest by testSuite {
 
   test("listCommandSpecs returns sorted CommandListing with the resolved commandsDir") {
     val scope = CoroutineScope(SupervisorJob())
-    val api = KnoshApi(scope, factory = AIAgentFactory(scope))
-    val cmdsDir =
-      makeCommandsDir(
+    val fakeFs =
+      makeFs(
         "zebra.md" to "---\nagent: a\n---\nbody",
         "alpha.md" to "---\ndescription: Alpha cmd\nagent: a\n---\nbody",
+        agentIds = listOf("a"),
       )
-    val agentsDir = makeAgentsDir("a")
+    val api = KnoshApi(scope, factory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = fakeFs)))
 
-    val listing = api.listCommandSpecs(builtIns, testCommandsDir = cmdsDir, testAgentsDir = agentsDir)
+    val listing = api.listCommandSpecs(builtIns)
 
-    listing.commandsDir shouldBe cmdsDir.toString()
+    listing.commandsDir shouldBe "~/.config/knosh/commands"
     listing.commands shouldHaveSize 2
     listing.commands[0].name shouldBe "alpha"
     listing.commands[0].description shouldBe "Alpha cmd"

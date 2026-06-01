@@ -7,6 +7,7 @@ dependencies {
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
   testImplementation(libs.slf4jNop)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(project(":lib:knosh-agents"))
   testImplementation(project(":lib:knosh-api"))
 }

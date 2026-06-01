@@ -16,6 +16,7 @@ import ai.koog.prompt.executor.ollama.client.OllamaClient
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
+import com.commonsware.knosh.common.RuntimeContext
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpRequestRetry
@@ -134,14 +135,18 @@ private fun createDefaultOllamaHttpClient(): HttpClient =
  *   [OllamaClient] created by this factory; the produced client is wrapped in [KtorKoogHttpClient.Factory] and closed
  *   when this factory is closed. Defaults to a [CIO]-backed client with [HttpRequestRetry] configured for
  *   [NoRouteToHostException].
- * @param fileSystem the [FileSystem] used for all agent file I/O; defaults to [FileSystem.SYSTEM]
+ * @property context the [RuntimeContext] that supplies the [FileSystem] (and, in future releases, other runtime
+ *   concerns); defaults to a [RuntimeContext] backed by [FileSystem.SYSTEM]
  */
 public class AIAgentFactory(
   scope: CoroutineScope,
   dispatcher: CoroutineDispatcher = Dispatchers.IO,
   ollamaHttpClientFactory: () -> HttpClient = ::createDefaultOllamaHttpClient,
-  private val fileSystem: FileSystem = FileSystem.SYSTEM,
+  public val context: RuntimeContext = RuntimeContext(),
 ) : Closeable {
+  private val fileSystem: FileSystem
+    get() = context.fileSystem
+
   private val knoshConfigDeferred: Deferred<KnoshConfig> = scope.async {
     loadKnoshConfig(fileSystem = fileSystem, dispatcher = dispatcher)
   }
@@ -155,8 +160,6 @@ public class AIAgentFactory(
    *
    * @param agentId the identifier of the agent configuration to use
    * @param testPromptExecutor a [PromptExecutor] to override standard one for testing; defaults to `null`
-   * @param testAgentsDir a [Path] to override the config-derived agents directory; used in tests only; defaults to
-   *   `null`
    * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
    * @param maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
    * @param allowedToolIds when `null`, all tools are available; when empty, no tools are available; when non-empty,
@@ -169,12 +172,11 @@ public class AIAgentFactory(
    *   required API key
    * @throws KnoshConfigException if the global config file exists but cannot be read or parsed
    */
-  @Suppress("detekt:LongParameterList") // test-injection params (testPromptExecutor, testAgentsDir,
-  // envLookup) cannot be grouped with functional params without a circular dependency
+  @Suppress("detekt:LongParameterList") // test-injection params (testPromptExecutor, envLookup) cannot be
+  // grouped with functional params without a circular dependency
   public suspend fun buildAgent(
     agentId: String,
     testPromptExecutor: PromptExecutor? = null,
-    testAgentsDir: Path? = null,
     logFullToolCalls: Boolean = false,
     maxIterations: Int = 50,
     allowedToolIds: List<String>? = null,
@@ -184,7 +186,6 @@ public class AIAgentFactory(
     buildAgentInternal(
       agentId = agentId,
       testPromptExecutor = testPromptExecutor,
-      testAgentsDir = testAgentsDir,
       testKnoshConfig = null,
       logFullToolCalls = logFullToolCalls,
       maxIterations = maxIterations,
@@ -197,7 +198,6 @@ public class AIAgentFactory(
   internal suspend fun buildAgentInternal(
     agentId: String,
     testPromptExecutor: PromptExecutor? = null,
-    testAgentsDir: Path? = null,
     testKnoshConfig: KnoshConfig? = null,
     logFullToolCalls: Boolean = false,
     maxIterations: Int = 50,
@@ -206,7 +206,7 @@ public class AIAgentFactory(
     envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> {
     val knoshConfig = testKnoshConfig ?: knoshConfigDeferred.await()
-    val agentsDir = testAgentsDir ?: expandHome(knoshConfig.agentsDir).toPath()
+    val agentsDir = expandHome(knoshConfig.agentsDir).toPath()
     val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir, fileSystem)
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
     val promptExecutor =
@@ -271,16 +271,14 @@ public class AIAgentFactory(
    * have no frontmatter are silently skipped; files with unparseable YAML are returned as
    * [AgentEntryResult.ParseError].
    *
-   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
    * @return a [Pair] of the agents directory string and the list of [AgentEntryResult] values
    */
-  public suspend fun listAgents(testAgentsDir: Path? = null): Pair<String, List<AgentEntryResult>> {
+  public suspend fun listAgents(): Pair<String, List<AgentEntryResult>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = testAgentsDir ?: expandHome(agentsDirStr).toPath()
-    val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
+    val agentsDir = expandHome(agentsDirStr).toPath()
 
-    return Pair(resolvedDirStr, listAgentEntries(agentsDir, fileSystem))
+    return Pair(agentsDirStr, listAgentEntries(agentsDir, fileSystem))
   }
 
   /**
@@ -289,33 +287,29 @@ public class AIAgentFactory(
    * IDs are the filenames of valid `*.md` agent files (without the `.md` extension). Files that are disabled, missing a
    * model, have no frontmatter, or have unparseable YAML are excluded.
    *
-   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
    * @return a [Pair] of the agents directory string and the set of agent IDs
    */
-  public suspend fun listKnownAgentIds(testAgentsDir: Path? = null): Pair<String, Set<String>> {
+  public suspend fun listKnownAgentIds(): Pair<String, Set<String>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = testAgentsDir ?: expandHome(agentsDirStr).toPath()
-    val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
+    val agentsDir = expandHome(agentsDirStr).toPath()
     val ids =
       listAgentEntries(agentsDir, fileSystem).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }.toSet()
 
-    return Pair(resolvedDirStr, ids)
+    return Pair(agentsDirStr, ids)
   }
 
   /**
    * Resolves the commands directory from the configuration.
    *
-   * @param testCommandsDir overrides the configured directory; used in tests only; defaults to `null`
    * @return a [Pair] of the commands directory string (as configured) and the resolved [Path]
    */
-  public suspend fun resolveCommandsDir(testCommandsDir: Path? = null): Pair<String, Path> {
+  public suspend fun resolveCommandsDir(): Pair<String, Path> {
     val knoshConfig = knoshConfigDeferred.await()
     val dirStr = knoshConfig.commandsDir
-    val dir = testCommandsDir ?: expandHome(dirStr).toPath()
-    val resolvedStr = testCommandsDir?.toString() ?: dirStr
+    val dir = expandHome(dirStr).toPath()
 
-    return Pair(resolvedStr, dir)
+    return Pair(dirStr, dir)
   }
 
   /**
@@ -323,16 +317,14 @@ public class AIAgentFactory(
    *
    * Files that are disabled, missing a model, have no frontmatter, or have unparseable YAML are silently skipped.
    *
-   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
    * @return a [Pair] of the agents directory string and the list of [AgentPermissionsEntry] values
    */
-  public suspend fun listAgentPermissions(testAgentsDir: Path? = null): Pair<String, List<AgentPermissionsEntry>> {
+  public suspend fun listAgentPermissions(): Pair<String, List<AgentPermissionsEntry>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = testAgentsDir ?: expandHome(agentsDirStr).toPath()
-    val resolvedDirStr = testAgentsDir?.toString() ?: agentsDirStr
+    val agentsDir = expandHome(agentsDirStr).toPath()
 
-    return Pair(resolvedDirStr, listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames, fileSystem))
+    return Pair(agentsDirStr, listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames, fileSystem))
   }
 
   override fun close() {

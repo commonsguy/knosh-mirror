@@ -1,15 +1,11 @@
 package com.commonsware.knosh.commands
 
 import com.commonsware.knosh.common.extractFrontmatter
-import java.io.IOException
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.isRegularFile
-import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.nameWithoutExtension
-import kotlin.io.path.readText
 import net.mamoe.yamlkt.Yaml
 import net.mamoe.yamlkt.YamlDecodingException
+import okio.FileSystem
+import okio.IOException
+import okio.Path
 
 /**
  * Loads file-defined commands from [commandsDir], validating each against [knownAgentIds] and [reservedNames].
@@ -21,25 +17,30 @@ import net.mamoe.yamlkt.YamlDecodingException
  * @param commandsDir the directory to scan for `*.md` command files
  * @param knownAgentIds the set of valid agent IDs; each file's `agent` frontmatter value is checked against this set
  * @param reservedNames command names that must not be used by file-defined commands (e.g. built-in command names)
+ * @param fileSystem the [FileSystem] used to read command files; defaults to [FileSystem.SYSTEM]
  * @throws CommandLoadException if any file has a load error
  */
 public fun loadCommandSpecs(
   commandsDir: Path,
   knownAgentIds: Set<String>,
   reservedNames: Set<String>,
+  fileSystem: FileSystem = FileSystem.SYSTEM,
 ): List<CommandSpec> {
-  if (!commandsDir.exists()) return emptyList()
+  if (!fileSystem.exists(commandsDir)) return emptyList()
 
   val files =
-    commandsDir.listDirectoryEntries("*.md").filter { it.isRegularFile() }.sortedBy { it.nameWithoutExtension }
+    fileSystem
+      .list(commandsDir)
+      .filter { it.name.endsWith(".md") && fileSystem.metadata(it).isRegularFile }
+      .sortedBy { it.name }
 
   val successes = mutableListOf<CommandSpec>()
   val errors = mutableListOf<CommandLoadError>()
 
   files.forEach { file ->
-    val name = file.nameWithoutExtension
+    val name = file.name.removeSuffix(".md")
 
-    when (val result = parseOne(name, file, knownAgentIds, reservedNames)) {
+    when (val result = parseOne(name, file, knownAgentIds, reservedNames, fileSystem)) {
       is ParseResult.Ok -> successes.add(result.command)
       is ParseResult.Err -> errors.add(result.error)
     }
@@ -57,12 +58,18 @@ private sealed interface ParseResult {
 }
 
 @Suppress("ReturnCount")
-private fun parseOne(name: String, file: Path, knownAgentIds: Set<String>, reservedNames: Set<String>): ParseResult {
+private fun parseOne(
+  name: String,
+  file: Path,
+  knownAgentIds: Set<String>,
+  reservedNames: Set<String>,
+  fileSystem: FileSystem,
+): ParseResult {
   if (name in reservedNames) return ParseResult.Err(CommandLoadError.DuplicateName(name))
 
   val content =
     try {
-      file.readText()
+      fileSystem.read(file) { readUtf8() }
     } catch (e: IOException) {
       return ParseResult.Err(CommandLoadError.ReadFailed(name, e.message ?: e::class.java.simpleName))
     }

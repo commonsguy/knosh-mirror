@@ -9,15 +9,16 @@ import com.commonsware.knosh.app.subcommands.ListAgents
 import com.commonsware.knosh.app.subcommands.ListTools
 import com.commonsware.knosh.app.subcommands.Prompt
 import com.commonsware.knosh.commands.CommandLoadException
+import com.commonsware.knosh.common.RuntimeContext
 import com.github.ajalt.clikt.command.test
 import com.github.ajalt.clikt.core.subcommands
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.nio.file.Files
-import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val KnoshCommandTest by testSuite {
   test("root --help exits with code 0") {
@@ -129,44 +130,51 @@ val KnoshCommandTest by testSuite {
 
   // ── buildRootCommand wiring ───────────────────────────────────────────────
 
-  fun makeCommandsDir(vararg files: Pair<String, String>): java.nio.file.Path {
-    val dir = Files.createTempDirectory("knosh-cli-cmds")
-    files.forEach { (name, content) -> dir.resolve(name).writeText(content) }
-    return dir
-  }
-
-  fun makeAgentsDir(vararg ids: String): java.nio.file.Path {
-    val dir = Files.createTempDirectory("knosh-cli-agents")
-    ids.forEach { id -> dir.resolve("$id.md").writeText("---\nmodel: ollama/test-model\n---\nAgent $id.") }
-    return dir
+  fun makeFs(vararg commands: Pair<String, String>, agentIds: List<String> = emptyList()): FakeFileSystem {
+    val home = System.getProperty("user.home").toPath()
+    val cmdsDir = home / ".config" / "knosh" / "commands"
+    val agentsDir = home / ".config" / "knosh" / "agents"
+    val fs = FakeFileSystem()
+    if (commands.isNotEmpty()) {
+      fs.createDirectories(cmdsDir)
+      commands.forEach { (name, content) -> fs.write(cmdsDir / name) { writeUtf8(content) } }
+    }
+    if (agentIds.isNotEmpty()) {
+      fs.createDirectories(agentsDir)
+      agentIds.forEach { id ->
+        fs.write(agentsDir / "$id.md") { writeUtf8("---\nmodel: ollama/test-model\n---\nAgent $id.") }
+      }
+    }
+    return fs
   }
 
   test("buildRootCommand throws CommandLoadException when a command references an unknown agent") {
-    val cmdsDir = makeCommandsDir("bad.md" to "---\nagent: ghost\n---\nbody")
-    val agentsDir = makeAgentsDir()
+    val fakeFs = makeFs("bad.md" to "---\nagent: ghost\n---\nbody")
 
-    shouldThrow<CommandLoadException> { buildRootCommand(testCommandsDir = cmdsDir, testAgentsDir = agentsDir) }
+    shouldThrow<CommandLoadException> { buildRootCommand(context = RuntimeContext(fileSystem = fakeFs)) }
   }
 
   test("file-defined command appears in --help when valid") {
-    val cmdsDir = makeCommandsDir("review.md" to "---\ndescription: Review changes\nagent: code-reviewer\n---\nbody")
-    val agentsDir = makeAgentsDir("code-reviewer")
+    val fakeFs =
+      makeFs(
+        "review.md" to "---\ndescription: Review changes\nagent: code-reviewer\n---\nbody",
+        agentIds = listOf("code-reviewer"),
+      )
 
-    val command = buildRootCommand(testCommandsDir = cmdsDir, testAgentsDir = agentsDir)
+    val command = buildRootCommand(context = RuntimeContext(fileSystem = fakeFs))
     val result = command.test("--help")
 
     result.output shouldContain "review"
   }
 
   test("file-defined command can be invoked") {
-    val cmdsDir = makeCommandsDir("review.md" to "---\nagent: code-reviewer\n---\nPlease review.")
-    val agentsDir = makeAgentsDir("code-reviewer")
+    val fakeFs =
+      makeFs("review.md" to "---\nagent: code-reviewer\n---\nPlease review.", agentIds = listOf("code-reviewer"))
     var executed = false
 
     val command =
       buildRootCommand(
-        testCommandsDir = cmdsDir,
-        testAgentsDir = agentsDir,
+        context = RuntimeContext(fileSystem = fakeFs),
         fileCommandFactory = { spec ->
           FilePromptedCommand(
             command = spec,
@@ -183,10 +191,9 @@ val KnoshCommandTest by testSuite {
   }
 
   test("built-in and file commands are interleaved alphabetically in --help") {
-    val cmdsDir = makeCommandsDir("aaa-cmd.md" to "---\nagent: a\n---\nbody")
-    val agentsDir = makeAgentsDir("a")
+    val fakeFs = makeFs("aaa-cmd.md" to "---\nagent: a\n---\nbody", agentIds = listOf("a"))
 
-    val command = buildRootCommand(testCommandsDir = cmdsDir, testAgentsDir = agentsDir)
+    val command = buildRootCommand(context = RuntimeContext(fileSystem = fakeFs))
     val result = command.test("--help")
 
     val initIdx = result.output.indexOf("init")

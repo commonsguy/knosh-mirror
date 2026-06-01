@@ -15,7 +15,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import okio.Path
 
 private const val LONG_PROMPT_THRESHOLD = 200
 private const val PROMPT_PREFIX_LENGTH = 80
@@ -139,12 +138,11 @@ public class KnoshApi(
   /**
    * Lists all valid, enabled agents in the configured agents directory.
    *
-   * @param testAgentsDir overrides the configured directory; used in tests only; defaults to `null`
    * @return an [AgentListing] containing the directory path, the summaries of all discovered agents, and any parse
    *   errors for files whose YAML could not be decoded
    */
-  public suspend fun listAgents(testAgentsDir: Path? = null): AgentListing =
-    factory.listAgents(testAgentsDir).let { (dirStr, results) ->
+  public suspend fun listAgents(): AgentListing =
+    factory.listAgents().let { (dirStr, results) ->
       AgentListing(
         agentsDir = dirStr,
         agents =
@@ -161,11 +159,10 @@ public class KnoshApi(
   /**
    * Lists all tools registered in the application, with per-agent access summaries.
    *
-   * @param testAgentsDir overrides the configured agents directory; used in tests only; defaults to `null`
    * @return a [ToolListing] containing a [ToolSummary] for each registered tool, sorted by ID
    */
-  public suspend fun listTools(testAgentsDir: Path? = null): ToolListing {
-    val (_, agentPermissions) = factory.listAgentPermissions(testAgentsDir)
+  public suspend fun listTools(): ToolListing {
+    val (_, agentPermissions) = factory.listAgentPermissions()
     return buildToolListing(agentPermissions)
   }
 
@@ -177,36 +174,24 @@ public class KnoshApi(
    * [com.commonsware.knosh.commands.CommandLoadException] aggregating every error when any file is invalid.
    *
    * @param reservedNames command names that must not be used by file-defined commands (e.g. built-in command names)
-   * @param testCommandsDir overrides the configured commands directory; used in tests only; defaults to `null`
-   * @param testAgentsDir overrides the configured agents directory; used in tests only; defaults to `null`
    * @return the sorted list of [CommandSpec] objects
    */
-  public suspend fun loadCommandSpecs(
-    reservedNames: Set<String>,
-    testCommandsDir: Path? = null,
-    testAgentsDir: Path? = null,
-  ): List<CommandSpec> {
-    val (_, agentIds) = factory.listKnownAgentIds(testAgentsDir)
-    val (_, commandsDir) = factory.resolveCommandsDir(testCommandsDir)
+  public suspend fun loadCommandSpecs(reservedNames: Set<String>): List<CommandSpec> {
+    val (_, agentIds) = factory.listKnownAgentIds()
+    val (_, commandsDir) = factory.resolveCommandsDir()
 
-    return loadCommandSpecs(java.nio.file.Path.of(commandsDir.toString()), agentIds, reservedNames)
+    return loadCommandSpecs(commandsDir, agentIds, reservedNames, factory.context.fileSystem)
   }
 
   /**
    * Lists file-defined commands and returns a [CommandListing] with the resolved commands directory and all entries.
    *
    * @param reservedNames command names that must not be used by file-defined commands (e.g. built-in command names)
-   * @param testCommandsDir overrides the configured commands directory; used in tests only; defaults to `null`
-   * @param testAgentsDir overrides the configured agents directory; used in tests only; defaults to `null`
    * @return a [CommandListing] containing the resolved directory path and the sorted list of command entries
    */
-  public suspend fun listCommandSpecs(
-    reservedNames: Set<String>,
-    testCommandsDir: Path? = null,
-    testAgentsDir: Path? = null,
-  ): CommandListing {
-    val (resolvedDir, _) = factory.resolveCommandsDir(testCommandsDir)
-    val cmds = loadCommandSpecs(reservedNames, testCommandsDir, testAgentsDir)
+  public suspend fun listCommandSpecs(reservedNames: Set<String>): CommandListing {
+    val (resolvedDir, _) = factory.resolveCommandsDir()
+    val cmds = loadCommandSpecs(reservedNames)
 
     return CommandListing(
       commandsDir = resolvedDir,

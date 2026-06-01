@@ -9,6 +9,7 @@ dependencies {
   implementation(libs.clikt)
   implementation(libs.cliktMarkdown)
   implementation(libs.kmpLoggerCoroutines)
+  implementation(project(":lib:knosh-agents"))
   implementation(project(":lib:knosh-api"))
   runtimeOnly(libs.slf4jNop)
   testImplementation(libs.okio.fakefilesystem)

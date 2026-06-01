@@ -7,9 +7,11 @@ plugins {
 }
 
 dependencies {
+  api(libs.okio)
   api(project(":lib:knosh-common"))
   implementation(libs.kotlinxSerializationJson)
   implementation(libs.yamlkt)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
 }

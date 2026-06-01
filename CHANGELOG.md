@@ -13,11 +13,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `init --global` now creates an empty `commands/` directory at `~/.config/knosh/commands/`.
 - New `commandsDir` field in `knosh.json` to relocate the commands directory.
 - `list-tools` command to list all registered tools, their write-capability, and per-agent access rules
+- New `com.commonsware.knosh.common.RuntimeContext` class consolidates cross-cutting runtime concerns (currently `fileSystem`; future revisions will add `workingDir`, `userHome`, etc.). Inject once via `AIAgentFactory(context = RuntimeContext(...))` or `buildRootCommand(context = ...)`.
 
 ### Changed
 
 - Test coverage improved and koverGate thresholds raised
 - Filesystem I/O in `:lib:knosh-agents` migrated from `java.nio.file` to injected `okio.FileSystem`, enabling full test coverage via `FakeFileSystem` without touching the real filesystem
+- Filesystem I/O in `:lib:knosh-commands` migrated from `java.nio.file` to injected `okio.FileSystem`, enabling full test coverage via `FakeFileSystem` without touching the real filesystem.
+- `AIAgentFactory`'s constructor parameter `fileSystem: FileSystem = FileSystem.SYSTEM` is replaced by `context: RuntimeContext = RuntimeContext()`. The new `context` property exposes the same `FileSystem` (and, in future releases, additional runtime concerns) to consumers such as `KnoshApi`.
+- The `testAgentsDir` / `testCommandsDir` test-override parameters are removed from `AIAgentFactory.{buildAgent, listAgents, listKnownAgentIds, resolveCommandsDir, listAgentPermissions}`, `KnoshApi.{listAgents, listTools, loadCommandSpecs, listCommandSpecs}`, and `buildRootCommand`. Tests now inject a `RuntimeContext(fileSystem = okio.fakefilesystem.FakeFileSystem())` via the `AIAgentFactory` (or `buildRootCommand`) constructor instead.
 
 ## [0.1.0] - 2026-05-25
 
