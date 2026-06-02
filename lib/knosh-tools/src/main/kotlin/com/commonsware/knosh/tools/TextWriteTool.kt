@@ -3,10 +3,9 @@ package com.commonsware.knosh.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -41,7 +40,7 @@ private fun maybeRedact(text: String): String {
   return "${text.take(cutAt)}<redacted: ${text.length} chars>"
 }
 
-public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
+public class TextWriteTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<TextWriteTool.Args>(argsType = typeToken<Args>(), name = "text-write", description = DESCRIPTION) {
   @Serializable
   @Poko
@@ -62,12 +61,11 @@ public class TextWriteTool(private val dispatcher: CoroutineDispatcher) :
 
   override suspend fun execute(args: Args): String {
     withContext(dispatcher) {
-      val path =
-        Path.of(args.filePath).let { if (it.isAbsolute) it else Path.of(System.getProperty("user.dir")).resolve(it) }
+      val path = resolvePath(args.filePath, context.workingDir)
 
-      path.parent?.let { Files.createDirectories(it) }
+      path.parent?.let { context.fileSystem.createDirectories(it) }
 
-      Files.writeString(path, args.content, StandardCharsets.UTF_8)
+      context.fileSystem.write(path) { writeUtf8(args.content) }
     }
 
     return "Wrote file successfully."

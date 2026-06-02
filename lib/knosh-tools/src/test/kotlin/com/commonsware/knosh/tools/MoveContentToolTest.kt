@@ -3,165 +3,165 @@ package com.commonsware.knosh.tools
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import kotlin.io.path.exists
-import kotlin.io.path.readText
 import kotlinx.coroutines.Dispatchers
+import okio.buffer
 
 val MoveContentToolTest by testSuite {
-  val tool = MoveContentTool(Dispatchers.IO)
-
   fun args(sourcePath: String, destinationPath: String) =
     MoveContentTool.Args(sourcePath = sourcePath, destinationPath = destinationPath)
 
-  testFixture { TempDirRegistry() } closeWith
+  testFixture { FakeContext() } closeWith
     { testsSucceeded ->
-      if (testsSucceeded) deleteAll()
+      if (testsSucceeded) Unit // FakeContext.close() is called by AutoCloseable
     } asParameterForEach
     {
       // ── Basic correctness — files ─────────────────────────────────────────────
 
-      test("file is renamed in the same directory") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("a.txt")
-        val destination = dir.resolve("b.txt")
+      test("file is renamed in the same directory") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "a.txt"
+        val destination = fakeCtx.workDir / "b.txt"
 
-        Files.writeString(source, "content", StandardCharsets.UTF_8)
-
-        tool.execute(args(source.toString(), destination.toString()))
-
-        source.exists() shouldBe false
-        destination.exists() shouldBe true
-      }
-
-      test("file is moved to a different directory") { registry ->
-        val dir = registry.create("move-tool-test")
-        val dir1 = Files.createDirectory(dir.resolve("dir1"))
-        val dir2 = Files.createDirectory(dir.resolve("dir2"))
-        val source = dir1.resolve("file.txt")
-        val destination = dir2.resolve("file.txt")
-
-        Files.writeString(source, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
 
         tool.execute(args(source.toString(), destination.toString()))
 
-        source.exists() shouldBe false
-        destination.exists() shouldBe true
+        fakeCtx.fakeFs.exists(source) shouldBe false
+        fakeCtx.fakeFs.exists(destination) shouldBe true
       }
 
-      test("execute returns the success message") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("a.txt")
-        val destination = dir.resolve("b.txt")
+      test("file is moved to a different directory") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val dir1 = fakeCtx.workDir / "dir1"
+        val dir2 = fakeCtx.workDir / "dir2"
+        val source = dir1 / "file.txt"
+        val destination = dir2 / "file.txt"
 
-        Files.writeString(source, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.createDirectories(dir1)
+        fakeCtx.fakeFs.createDirectories(dir2)
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
+
+        tool.execute(args(source.toString(), destination.toString()))
+
+        fakeCtx.fakeFs.exists(source) shouldBe false
+        fakeCtx.fakeFs.exists(destination) shouldBe true
+      }
+
+      test("execute returns the success message") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "a.txt"
+        val destination = fakeCtx.workDir / "b.txt"
+
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
 
         val result = tool.execute(args(source.toString(), destination.toString()))
 
         result shouldBe "Moved successfully."
       }
 
-      test("file content is preserved after move") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("source.txt")
-        val destination = dir.resolve("destination.txt")
+      test("file content is preserved after move") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "source.txt"
+        val destination = fakeCtx.workDir / "destination.txt"
 
-        Files.writeString(source, "preserved content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("preserved content") }
 
         tool.execute(args(source.toString(), destination.toString()))
 
-        destination.readText() shouldBe "preserved content"
+        fakeCtx.fakeFs.source(destination).buffer().use { it.readUtf8() } shouldBe "preserved content"
       }
 
       // ── Basic correctness — directories ───────────────────────────────────────
 
-      test("directory is renamed in the same parent") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = Files.createDirectory(dir.resolve("old"))
-        val destination = dir.resolve("new")
+      test("directory is renamed in the same parent") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "old"
+        val destination = fakeCtx.workDir / "new"
 
-        Files.writeString(source.resolve("file.txt"), "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.createDirectories(source)
+        fakeCtx.fakeFs.write(source / "file.txt") { writeUtf8("content") }
 
         tool.execute(args(source.toString(), destination.toString()))
 
-        source.exists() shouldBe false
-        destination.resolve("file.txt").exists() shouldBe true
+        fakeCtx.fakeFs.exists(source) shouldBe false
+        fakeCtx.fakeFs.exists(destination / "file.txt") shouldBe true
       }
 
-      test("directory is moved to a different parent") { registry ->
-        val dir = registry.create("move-tool-test")
-        val src = Files.createDirectory(dir.resolve("src"))
-        val dst = Files.createDirectory(dir.resolve("dst"))
-        val source = Files.createDirectory(src.resolve("sub"))
-        val destination = dst.resolve("sub")
+      test("directory is moved to a different parent") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val src = fakeCtx.workDir / "src"
+        val dst = fakeCtx.workDir / "dst"
+        val source = src / "sub"
+        val destination = dst / "sub"
 
-        Files.writeString(source.resolve("file.txt"), "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.createDirectories(source)
+        fakeCtx.fakeFs.createDirectories(dst)
+        fakeCtx.fakeFs.write(source / "file.txt") { writeUtf8("content") }
 
         tool.execute(args(source.toString(), destination.toString()))
 
-        source.exists() shouldBe false
-        destination.resolve("file.txt").exists() shouldBe true
+        fakeCtx.fakeFs.exists(source) shouldBe false
+        fakeCtx.fakeFs.exists(destination / "file.txt") shouldBe true
       }
 
       // ── Destination parent creation ───────────────────────────────────────────
 
-      test("missing destination parent directory is created automatically") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("source.txt")
-        val destination = dir.resolve("newdir/destination.txt")
+      test("missing destination parent directory is created automatically") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "source.txt"
+        val destination = fakeCtx.workDir / "newdir/destination.txt"
 
-        Files.writeString(source, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
 
         val result = tool.execute(args(source.toString(), destination.toString()))
 
         result shouldBe "Moved successfully."
-        destination.exists() shouldBe true
+        fakeCtx.fakeFs.exists(destination) shouldBe true
       }
 
-      test("missing nested destination parent directories are created automatically") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("source.txt")
-        val destination = dir.resolve("a/b/c/destination.txt")
+      test("missing nested destination parent directories are created automatically") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "source.txt"
+        val destination = fakeCtx.workDir / "a/b/c/destination.txt"
 
-        Files.writeString(source, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
 
         val result = tool.execute(args(source.toString(), destination.toString()))
 
         result shouldBe "Moved successfully."
-        destination.exists() shouldBe true
+        fakeCtx.fakeFs.exists(destination) shouldBe true
       }
 
       // ── Error conditions ──────────────────────────────────────────────────────
 
-      test("non-existent source returns an error") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("missing.txt")
-        val destination = dir.resolve("destination.txt")
+      test("non-existent source returns an error") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "missing.txt"
+        val destination = fakeCtx.workDir / "destination.txt"
 
         val result = tool.execute(args(source.toString(), destination.toString()))
 
         result shouldContain "does not exist"
       }
 
-      test("existing destination returns an error") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("source.txt")
-        val destination = dir.resolve("destination.txt")
+      test("existing destination returns an error") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "source.txt"
+        val destination = fakeCtx.workDir / "destination.txt"
 
-        Files.writeString(source, "source content", StandardCharsets.UTF_8)
-        Files.writeString(destination, "existing content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("source content") }
+        fakeCtx.fakeFs.write(destination) { writeUtf8("existing content") }
 
         val result = tool.execute(args(source.toString(), destination.toString()))
 
         result shouldContain "already exists"
       }
 
-      test("same source and destination returns an error") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("file.txt")
+      test("same source and destination returns an error") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "file.txt"
 
-        Files.writeString(source, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
 
         val result = tool.execute(args(source.toString(), source.toString()))
 
@@ -170,34 +170,33 @@ val MoveContentToolTest by testSuite {
 
       // ── Path resolution ───────────────────────────────────────────────────────
 
-      test("relative source path is resolved against user.dir") { registry ->
-        val dir = registry.create("move-tool-test")
-        val destination = dir.resolve("destination.txt")
-        val relativeName = "relative-move-tool-test-source-$$$.txt"
-        val absoluteSource = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(relativeName)
+      test("relative source path is resolved against workingDir") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val destination = fakeCtx.workDir / "destination.txt"
+        val relPath = "relative-source.txt"
+        val source = fakeCtx.workDir / relPath
 
-        Files.writeString(absoluteSource, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
 
-        val result = tool.execute(args(relativeName, destination.toString()))
+        val result = tool.execute(args(relPath, destination.toString()))
 
         result shouldBe "Moved successfully."
-        absoluteSource.exists() shouldBe false
-        destination.exists() shouldBe true
+        fakeCtx.fakeFs.exists(source) shouldBe false
+        fakeCtx.fakeFs.exists(destination) shouldBe true
       }
 
-      test("relative destination path is resolved against user.dir") { registry ->
-        val dir = registry.create("move-tool-test")
-        val source = dir.resolve("source.txt")
-        val relativeName = "relative-move-tool-test-dest-$$$.txt"
-        val absoluteDestination = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(relativeName)
+      test("relative destination path is resolved against workingDir") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "source.txt"
+        val relPath = "relative-destination.txt"
+        val destination = fakeCtx.workDir / relPath
 
-        Files.writeString(source, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
 
-        val result = tool.execute(args(source.toString(), relativeName))
+        val result = tool.execute(args(source.toString(), relPath))
 
         result shouldBe "Moved successfully."
-        absoluteDestination.exists() shouldBe true
-        absoluteDestination.toFile().delete()
+        fakeCtx.fakeFs.exists(destination) shouldBe true
       }
     }
 }

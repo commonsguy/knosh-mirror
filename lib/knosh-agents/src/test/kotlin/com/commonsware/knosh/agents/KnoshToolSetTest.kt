@@ -1,5 +1,6 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -7,7 +8,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 
 val KnoshToolSetTest by testSuite {
-  val toolSet = KnoshToolSet(Dispatchers.IO)
+  val toolSet = KnoshToolSet(Dispatchers.IO, RuntimeContext())
 
   test("knownToolNames contains all tool names") {
     val expected =

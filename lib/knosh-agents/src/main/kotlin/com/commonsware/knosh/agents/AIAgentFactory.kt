@@ -150,7 +150,7 @@ public class AIAgentFactory(
   private val knoshConfigDeferred: Deferred<KnoshConfig> = scope.async {
     loadKnoshConfig(fileSystem = fileSystem, dispatcher = dispatcher)
   }
-  private val toolSet = KnoshToolSet(dispatcher)
+  private val toolSet = KnoshToolSet(dispatcher, context)
   private val ollamaBaseHttpClient: HttpClient = ollamaHttpClientFactory()
   private val ollamaHttpClientFactory: KtorKoogHttpClient.Factory =
     KtorKoogHttpClient.Factory(baseClient = ollamaBaseHttpClient)

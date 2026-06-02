@@ -4,18 +4,15 @@ import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import dev.drewhamilton.poko.Poko
-import java.io.BufferedReader
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.extension
-import kotlin.io.path.isDirectory
-import kotlin.io.path.name
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okio.Buffer
+import okio.BufferedSource
+import okio.Path.Companion.toPath
+import okio.buffer
 
 private const val DEFAULT_READ_LIMIT = 2000
 private const val MAX_LINE_LENGTH = 2000
@@ -81,7 +78,7 @@ private val DESCRIPTION =
   """
     .trimIndent()
 
-public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
+public class TextReadTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION) {
   @Serializable
   @Poko
@@ -100,12 +97,11 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     validate(args.limit >= 1) { "limit must be greater than or equal to 1" }
 
     return withContext(dispatcher) {
-      val path =
-        Path.of(args.filePath).let { if (it.isAbsolute) it else Path.of(System.getProperty("user.dir")).resolve(it) }
+      val path = args.filePath.toPath().let { if (it.isAbsolute) it else context.workingDir / args.filePath }
 
       checkExists(path)
 
-      if (path.isDirectory()) {
+      if (context.fileSystem.metadata(path).isDirectory) {
         readDirectory(path, args)
       } else {
         validate(!isBinaryFile(path)) { "Cannot read binary file: $path" }
@@ -114,8 +110,8 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     }
   }
 
-  private fun checkExists(path: Path) {
-    validate(path.exists()) {
+  private fun checkExists(path: okio.Path) {
+    validate(context.fileSystem.exists(path)) {
       val suggestions = findSuggestions(path)
 
       if (suggestions.isNotEmpty()) {
@@ -126,32 +122,35 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     }
   }
 
-  private fun findSuggestions(path: Path): List<String> {
+  private fun findSuggestions(path: okio.Path): List<String> {
     val parent = path.parent
 
-    return if (parent == null || !parent.exists()) {
+    return if (parent == null || !context.fileSystem.exists(parent)) {
       emptyList()
     } else {
       val base = path.name.lowercase()
 
-      Files.newDirectoryStream(parent).use { stream ->
-        stream
-          .map { it.name }
-          .filter { entry ->
-            val entryLower = entry.lowercase()
-            entryLower.contains(base) || base.contains(entryLower)
-          }
-          .take(SUGGESTION_MAX)
-          .map { parent.resolve(it).toString() }
-      }
+      context.fileSystem
+        .list(parent)
+        .map { it.name }
+        .filter { entry ->
+          val entryLower = entry.lowercase()
+          entryLower.contains(base) || base.contains(entryLower)
+        }
+        .take(SUGGESTION_MAX)
+        .map { (parent / it).toString() }
     }
   }
 
-  private fun readDirectory(path: Path, args: Args): String {
+  private fun readDirectory(path: okio.Path, args: Args): String {
     val entries =
-      Files.newDirectoryStream(path).use { stream ->
-        stream.map { entry -> if (entry.isDirectory()) entry.name + "/" else entry.name }.sorted()
-      }
+      context.fileSystem
+        .list(path)
+        .map { entry ->
+          val meta = context.fileSystem.metadata(entry)
+          if (meta.isDirectory) entry.name + "/" else entry.name
+        }
+        .sorted()
 
     val start = args.offset - 1
     val sliced = entries.drop(start).take(args.limit)
@@ -176,18 +175,18 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     }
   }
 
-  private fun isBinaryFile(path: Path): Boolean {
-    val binaryByExtension = path.extension.lowercase() in BINARY_EXTENSIONS
-    val fileSize = Files.size(path)
+  private fun isBinaryFile(path: okio.Path): Boolean {
+    val binaryByExtension = path.name.substringAfterLast('.', "").lowercase() in BINARY_EXTENSIONS
+    val fileSize = context.fileSystem.metadata(path).size ?: 0L
 
     return binaryByExtension || (fileSize > 0 && isBinaryByContent(path, fileSize))
   }
 
-  private fun isBinaryByContent(path: Path, fileSize: Long): Boolean {
+  private fun isBinaryByContent(path: okio.Path, fileSize: Long): Boolean {
     val sampleSize = minOf(BINARY_SAMPLE_SIZE.toLong(), fileSize).toInt()
-    val bytes = ByteArray(sampleSize)
-
-    Files.newInputStream(path).use { it.read(bytes, 0, sampleSize) }
+    val buffer = Buffer()
+    context.fileSystem.source(path).use { source -> source.read(buffer, sampleSize.toLong()) }
+    val bytes = buffer.readByteArray()
 
     if (bytes.any { (it.toInt() and UNSIGNED_BYTE_MASK) == 0 }) return true
 
@@ -206,7 +205,8 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     val hasMoreLines: Boolean,
   )
 
-  private fun collectLines(reader: BufferedReader, args: Args): CollectResult {
+  @Suppress("LoopWithTooManyJumpStatements")
+  private fun collectLines(source: BufferedSource, args: Args): CollectResult {
     val start = args.offset - 1
     val lines = mutableListOf<String>()
     var lineNumber = 0
@@ -214,10 +214,8 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     var truncatedByBytes = false
     var hasMoreLines = false
 
-    val iter = reader.lineSequence().iterator()
-
-    while (iter.hasNext() && !hasMoreLines) {
-      val raw = iter.next()
+    while (!hasMoreLines) {
+      val raw = source.readUtf8Line() ?: break
 
       lineNumber++
 
@@ -242,8 +240,8 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher) :
     return CollectResult(lines, lineNumber, truncatedByBytes, hasMoreLines)
   }
 
-  private fun readTextFile(path: Path, args: Args): String {
-    val result = Files.newBufferedReader(path, StandardCharsets.UTF_8).use { collectLines(it, args) }
+  private fun readTextFile(path: okio.Path, args: Args): String {
+    val result = context.fileSystem.source(path).buffer().use { collectLines(it, args) }
 
     validate(result.lineNumber >= args.offset || args.offset == 1) {
       "Offset ${args.offset} is out of range for this file (${result.lineNumber} lines)"

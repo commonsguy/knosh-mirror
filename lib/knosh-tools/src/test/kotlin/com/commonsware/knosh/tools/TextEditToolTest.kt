@@ -3,156 +3,156 @@ package com.commonsware.knosh.tools
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import kotlin.io.path.readText
 import kotlinx.coroutines.Dispatchers
+import okio.buffer
 
 val TextEditToolTest by testSuite {
-  val tool = TextEditTool(Dispatchers.IO)
-
   fun args(filePath: String, oldString: String, newString: String, replaceAll: Boolean = false) =
     TextEditTool.Args(filePath = filePath, oldString = oldString, newString = newString, replaceAll = replaceAll)
 
-  testFixture { TempDirRegistry() } closeWith
+  testFixture { FakeContext() } closeWith
     { testsSucceeded ->
-      if (testsSucceeded) deleteAll()
+      if (testsSucceeded) Unit // FakeContext.close() is called by AutoCloseable
     } asParameterForEach
     {
       // ── Basic correctness ─────────────────────────────────────────────────────
 
-      test("single occurrence is replaced in the file") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("single occurrence is replaced in the file") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "hello world", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("hello world") }
 
         tool.execute(args(file.toString(), "hello", "goodbye"))
 
-        file.readText() shouldBe "goodbye world"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "goodbye world"
       }
 
-      test("execute returns the success message") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("execute returns the success message") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "hello world", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("hello world") }
 
         val result = tool.execute(args(file.toString(), "hello", "goodbye"))
 
         result shouldBe "Edited file successfully."
       }
 
-      test("multiline oldString is replaced") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("multiline oldString is replaced") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "line one\nline two\nline three\nline four", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("line one\nline two\nline three\nline four") }
 
         tool.execute(args(file.toString(), "line two\nline three", "replaced two\nreplaced three"))
 
-        file.readText() shouldBe "line one\nreplaced two\nreplaced three\nline four"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe
+          "line one\nreplaced two\nreplaced three\nline four"
       }
 
-      test("empty newString removes the matched substring") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("empty newString removes the matched substring") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "keep this to delete keep that", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("keep this to delete keep that") }
 
         tool.execute(args(file.toString(), "to delete ", ""))
 
-        file.readText() shouldBe "keep this keep that"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "keep this keep that"
       }
 
-      test("unicode content round-trips correctly") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("unicode.txt")
+      test("unicode content round-trips correctly") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "unicode.txt"
 
-        Files.writeString(file, "こんにちは 🌍 Ünïcödé", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("こんにちは 🌍 Ünïcödé") }
 
         tool.execute(args(file.toString(), "🌍", "🌎"))
 
-        file.readText(Charsets.UTF_8) shouldBe "こんにちは 🌎 Ünïcödé"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "こんにちは 🌎 Ünïcödé"
       }
 
       // ── oldString is empty (create / overwrite) ───────────────────────────────
 
-      test("empty oldString creates a new file with newString content") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("new.txt")
+      test("empty oldString creates a new file with newString content") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "new.txt"
 
         tool.execute(args(file.toString(), "", "created content"))
 
-        file.readText() shouldBe "created content"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "created content"
       }
 
-      test("empty oldString creates missing parent directories") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("a/b/c/new.txt")
+      test("empty oldString creates missing parent directories") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "a/b/c/new.txt"
 
         tool.execute(args(file.toString(), "", "deep content"))
 
-        file.readText() shouldBe "deep content"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "deep content"
       }
 
-      test("empty oldString overwrites an existing file") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("existing.txt")
+      test("empty oldString overwrites an existing file") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "existing.txt"
 
-        Files.writeString(file, "original", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("original") }
 
         tool.execute(args(file.toString(), "", "overwritten"))
 
-        file.readText() shouldBe "overwritten"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "overwritten"
       }
 
       // ── Validation and fast failure ───────────────────────────────────────────
 
-      test("oldString equal to newString returns an error") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("oldString equal to newString returns an error") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString(), "content", "content"))
 
         result shouldContain "same"
       }
 
-      test("non-existent file path returns an error") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("missing.txt")
+      test("non-existent file path returns an error") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "missing.txt"
 
         val result = tool.execute(args(file.toString(), "anything", "replacement"))
 
         result shouldContain "does not exist"
       }
 
-      test("path pointing to a directory returns an error") { registry ->
-        val dir = registry.create("edit-tool-test")
+      test("path pointing to a directory returns an error") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val dir = fakeCtx.workDir / "subdir"
+
+        fakeCtx.fakeFs.createDirectories(dir)
 
         val result = tool.execute(args(dir.toString(), "anything", "replacement"))
 
         result shouldContain "directory"
       }
 
-      test("no exact match returns an error") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("no exact match returns an error") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "hello world", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("hello world") }
 
         val result = tool.execute(args(file.toString(), "goodbye", "farewell"))
 
         result shouldContain "not found"
       }
 
-      test("near-miss with trailing space does not match") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("near-miss with trailing space does not match") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "hello world", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("hello world") }
 
         val result = tool.execute(args(file.toString(), "hello world ", "goodbye world"))
 
@@ -161,11 +161,11 @@ val TextEditToolTest by testSuite {
 
       // ── Multiple occurrences ──────────────────────────────────────────────────
 
-      test("two occurrences with replaceAll=false returns an error with the count") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("two occurrences with replaceAll=false returns an error with the count") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "foo bar foo", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("foo bar foo") }
 
         val result = tool.execute(args(file.toString(), "foo", "baz", replaceAll = false))
 
@@ -173,67 +173,67 @@ val TextEditToolTest by testSuite {
         result shouldContain "matches"
       }
 
-      test("two occurrences with replaceAll=true replaces both") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("two occurrences with replaceAll=true replaces both") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "foo bar foo", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("foo bar foo") }
 
         tool.execute(args(file.toString(), "foo", "baz", replaceAll = true))
 
-        file.readText() shouldBe "baz bar baz"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "baz bar baz"
       }
 
-      test("single occurrence with replaceAll=true succeeds") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("test.txt")
+      test("single occurrence with replaceAll=true succeeds") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "test.txt"
 
-        Files.writeString(file, "hello world", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("hello world") }
 
         tool.execute(args(file.toString(), "hello", "goodbye", replaceAll = true))
 
-        file.readText() shouldBe "goodbye world"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "goodbye world"
       }
 
       // ── Line ending handling ──────────────────────────────────────────────────
 
-      test("CRLF file matched with LF oldString succeeds and preserves CRLF") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("crlf.txt")
+      test("CRLF file matched with LF oldString succeeds and preserves CRLF") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "crlf.txt"
 
-        Files.write(file, "hello\r\nworld".toByteArray(StandardCharsets.UTF_8))
+        fakeCtx.fakeFs.write(file) { writeUtf8("hello\r\nworld") }
 
         val result = tool.execute(args(file.toString(), "hello\nworld", "goodbye\nworld"))
-        val written = String(Files.readAllBytes(file), StandardCharsets.UTF_8)
+        val written = fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() }
 
         result shouldBe "Edited file successfully."
         written shouldBe "goodbye\r\nworld"
       }
 
-      test("LF file matched with LF oldString succeeds") { registry ->
-        val dir = registry.create("edit-tool-test")
-        val file = dir.resolve("lf.txt")
+      test("LF file matched with LF oldString succeeds") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "lf.txt"
 
-        Files.writeString(file, "hello\nworld", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("hello\nworld") }
 
         tool.execute(args(file.toString(), "hello\nworld", "goodbye\nworld"))
 
-        file.readText() shouldBe "goodbye\nworld"
+        fakeCtx.fakeFs.source(file).buffer().use { it.readUtf8() } shouldBe "goodbye\nworld"
       }
 
       // ── Path resolution ───────────────────────────────────────────────────────
 
-      test("relative path is resolved against user.dir") { _ ->
-        val fileName = "relative-edit-tool-test-$$$.txt"
-        val absolutePath = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(fileName)
+      test("relative path is resolved against workingDir") { fakeCtx ->
+        val tool = TextEditTool(Dispatchers.IO, fakeCtx.context)
+        val relPath = "relative-test.txt"
+        val expectedPath = fakeCtx.workDir / relPath
 
-        Files.writeString(absolutePath, "hello world", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(expectedPath) { writeUtf8("hello world") }
 
-        val result = tool.execute(args(fileName, "hello", "goodbye"))
+        val result = tool.execute(args(relPath, "hello", "goodbye"))
 
         result shouldBe "Edited file successfully."
-        absolutePath.readText() shouldBe "goodbye world"
-        absolutePath.toFile().delete()
+        fakeCtx.fakeFs.source(expectedPath).buffer().use { it.readUtf8() } shouldBe "goodbye world"
       }
     }
 }

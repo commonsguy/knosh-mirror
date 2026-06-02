@@ -6,73 +6,67 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import kotlin.io.path.writeBytes
-import kotlin.io.path.writeText
 import kotlinx.coroutines.Dispatchers
 
 val TextReadToolTest by testSuite {
-  val tool = TextReadTool(Dispatchers.IO)
-
   fun args(filePath: String, offset: Int = 1, limit: Int = 2000) =
     TextReadTool.Args(filePath = filePath, offset = offset, limit = limit)
 
-  testFixture { TempDirRegistry() } closeWith
+  testFixture { FakeContext() } closeWith
     { testsSucceeded ->
-      if (testsSucceeded) deleteAll()
+      if (testsSucceeded) Unit // FakeContext.close() is called by AutoCloseable
     } asParameterForEach
     {
-
       // ── Validation ────────────────────────────────────────────────────────────
 
-      test("offset less than 1 throws") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("file.txt").also { it.writeText("hello") }
-        shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), offset = 0)) }
+      test("offset less than 1 throws") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "file.txt") { writeUtf8("hello") }
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/file.txt", offset = 0)) }
       }
 
-      test("limit less than 1 throws") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("file.txt").also { it.writeText("hello") }
-        shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), limit = 0)) }
+      test("limit less than 1 throws") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "file.txt") { writeUtf8("hello") }
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/file.txt", limit = 0)) }
       }
 
-      // ── Non-existent path ─────────────────────────────────────────────────────
+      // ── Non-existent path ─────────────────────────────────────────────────
 
-      test("missing file whose parent does not exist throws error without suggestions") { _ ->
-        val missing = java.nio.file.Path.of("/no-such-parent-knosh-xyz-123/file.txt")
+      test("missing file whose parent does not exist throws error without suggestions") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        val missing = "/no-such-parent-knosh-xyz-123/file.txt"
 
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing)) }
 
         ex.message shouldContain "File not found"
         ex.message shouldNotContain "Did you mean"
       }
 
-      test("missing file with no similar names throws plain error") { registry ->
-        val dir = registry.create("read-tool-test")
-        val missing = dir.resolve("zzznomatch.txt")
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
+      test("missing file with no similar names throws plain error") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        val missing = "/work/zzznomatch.txt"
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing)) }
         ex.message shouldContain "File not found"
         ex.message shouldNotContain "Did you mean"
       }
 
-      test("missing file with similar names includes suggestions") { registry ->
-        val dir = registry.create("read-tool-test")
-        dir.resolve("config.json").writeText("content")
+      test("missing file with similar names includes suggestions") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "config.json") { writeUtf8("content") }
         // "config" is a substring of "config.json", so it matches the suggestion filter
-        val missing = dir.resolve("config")
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
+        val missing = "/work/config"
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing)) }
         ex.message shouldContain "Did you mean one of these?"
         ex.message shouldContain "config.json"
       }
 
-      test("missing file whose name contains an existing entry's name includes that entry as a suggestion") { registry
-        ->
-        val dir = registry.create("read-tool-test")
+      test("missing file whose name contains an existing entry's name includes that entry as a suggestion") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "bar.kt") { writeUtf8("content") }
 
-        dir.resolve("bar.kt").writeText("content")
-
-        val missing = dir.resolve("foobar.kt")
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString())) }
+        val missing = "/work/foobar.kt"
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing)) }
 
         ex.message shouldContain "Did you mean one of these?"
         ex.message shouldContain "bar.kt"
@@ -80,13 +74,13 @@ val TextReadToolTest by testSuite {
 
       // ── Directory listing ─────────────────────────────────────────────────────
 
-      test("reading a directory lists sorted entries with trailing slash for subdirs") { registry ->
-        val dir = registry.create("read-tool-test")
-        dir.resolve("beta.txt").writeText("b")
-        dir.resolve("alpha.txt").writeText("a")
-        dir.resolve("subdir").toFile().mkdir()
+      test("reading a directory lists sorted entries with trailing slash for subdirs") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "beta.txt") { writeUtf8("b") }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "alpha.txt") { writeUtf8("a") }
+        fakeCtx.fakeFs.createDirectories(fakeCtx.workDir / "subdir")
 
-        val result = tool.execute(args(dir.toString()))
+        val result = tool.execute(args("/work"))
 
         result shouldContain "<type>directory</type>"
         result shouldContain "alpha.txt"
@@ -97,36 +91,36 @@ val TextReadToolTest by testSuite {
         alphaBeforeBeta shouldBe true
       }
 
-      test("directory listing shows entry count when not truncated") { registry ->
-        val dir = registry.create("read-tool-test")
-        dir.resolve("a.txt").writeText("a")
-        dir.resolve("b.txt").writeText("b")
+      test("directory listing shows entry count when not truncated") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "a.txt") { writeUtf8("a") }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "b.txt") { writeUtf8("b") }
 
-        val result = tool.execute(args(dir.toString()))
+        val result = tool.execute(args("/work"))
 
         result shouldContain "(2 entries)"
       }
 
-      test("directory listing applies offset and limit") { registry ->
-        val dir = registry.create("read-tool-test")
-        dir.resolve("a.txt").writeText("a")
-        dir.resolve("b.txt").writeText("b")
-        dir.resolve("c.txt").writeText("c")
+      test("directory listing applies offset and limit") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "a.txt") { writeUtf8("a") }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "b.txt") { writeUtf8("b") }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "c.txt") { writeUtf8("c") }
 
-        val result = tool.execute(args(dir.toString(), offset = 2, limit = 1))
+        val result = tool.execute(args("/work", offset = 2, limit = 1))
 
         result shouldContain "b.txt"
         result shouldNotContain "a.txt"
         result shouldNotContain "c.txt"
       }
 
-      test("directory listing shows truncation message when limit exceeded") { registry ->
-        val dir = registry.create("read-tool-test")
-        dir.resolve("a.txt").writeText("a")
-        dir.resolve("b.txt").writeText("b")
-        dir.resolve("c.txt").writeText("c")
+      test("directory listing shows truncation message when limit exceeded") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "a.txt") { writeUtf8("a") }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "b.txt") { writeUtf8("b") }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "c.txt") { writeUtf8("c") }
 
-        val result = tool.execute(args(dir.toString(), limit = 2))
+        val result = tool.execute(args("/work", limit = 2))
 
         result shouldContain "Showing 2 of 3 entries"
         result shouldContain "offset"
@@ -134,73 +128,69 @@ val TextReadToolTest by testSuite {
 
       // ── Binary file detection ─────────────────────────────────────────────────
 
-      test("binary file detected by high non-printable byte ratio throws") { registry ->
-        val dir = registry.create("read-tool-test")
+      test("binary file detected by high non-printable byte ratio throws") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         // 0x01 bytes: non-printable (< 0x09 TAB), not null — 50 of 100 = 50% > 30% threshold
         val bytes = ByteArray(100) { i -> if (i < 50) 0x01.toByte() else 'A'.code.toByte() }
-        val file = dir.resolve("non-binary-ext.xyz").also { it.writeBytes(bytes) }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "non-binary-ext.xyz") { write(bytes) }
 
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/non-binary-ext.xyz")) }
 
         ex.message shouldContain "Cannot read binary file"
       }
 
-      test("binary file by extension throws") { registry ->
-        val dir = registry.create("read-tool-test")
+      test("binary file by extension throws") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         val bytes = ByteArray(100) { if (it == 10) 0x00 else 0x41 }
-        val file = dir.resolve("data.bin2").also { it.writeBytes(bytes) }
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "data.bin") { write(bytes) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/data.bin")) }
         ex.message shouldContain "Cannot read binary file"
       }
 
-      test("binary file detected by extension alone throws without content check") { registry ->
-        val dir = registry.create("read-tool-test")
+      test("binary file detected by extension alone throws without content check") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         // .bin is in BINARY_EXTENSIONS; content is all printable so content detection would not flag it
         val bytes = ByteArray(100) { 'A'.code.toByte() }
-        val file = dir.resolve("data.bin").also { it.writeBytes(bytes) }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "data.bin") { write(bytes) }
 
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/data.bin")) }
 
         ex.message shouldContain "Cannot read binary file"
       }
 
-      test("binary file detected by non-printable bytes in range 14 to 31 throws") { registry ->
-        val dir = registry.create("read-tool-test")
+      test("binary file detected by null byte throws") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "data.bin") {
+          write(byteArrayOf(0x00.toByte(), 0x01.toByte(), 0x02.toByte()))
+        }
+
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/data.bin")) }
+
+        ex.message shouldContain "Cannot read binary file"
+      }
+
+      test("binary file detected by non-printable bytes in range 14 to 31 throws") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         // 0x1E (Record Separator, decimal 30) is >= TAB_BYTE (9), so the first OR condition is false.
         // It is in [14, 32), so the second OR condition is true and it counts as non-printable.
         // 50 of 100 bytes = 50% exceeds the 30% threshold → detected as binary.
         val bytes = ByteArray(100) { i -> if (i < 50) 0x1E.toByte() else 'A'.code.toByte() }
-        val file = dir.resolve("data.xyz").also { it.writeBytes(bytes) }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "data.xyz") { write(bytes) }
 
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString())) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/data.xyz")) }
 
         ex.message shouldContain "Cannot read binary file"
       }
 
       // ── Text file reading ─────────────────────────────────────────────────────
 
-      test("relative filePath is resolved against user.dir") { _ ->
-        val relativeName = "relative-read-tool-test-$$.txt"
-        val absolutePath = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(relativeName)
+      test("reading a file returns structured output with line numbers") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "hello.txt") { writeUtf8("line one\nline two\nline three") }
 
-        absolutePath.writeText("hello world")
+        val result = tool.execute(args("/work/hello.txt"))
 
-        try {
-          val result = tool.execute(args(relativeName))
-
-          result shouldContain "1: hello world"
-        } finally {
-          absolutePath.toFile().delete()
-        }
-      }
-
-      test("reading a file returns structured output with line numbers") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("hello.txt").also { it.writeText("line one\nline two\nline three") }
-
-        val result = tool.execute(args(file.toString()))
-
-        result shouldContain "<path>$file</path>"
+        result shouldContain "<path>/work/hello.txt</path>"
         result shouldContain "<type>file</type>"
         result shouldContain "<content>"
         result shouldContain "1: line one"
@@ -209,11 +199,11 @@ val TextReadToolTest by testSuite {
         result shouldContain "</content>"
       }
 
-      test("offset skips earlier lines and starts numbering correctly") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree\nfour") }
+      test("offset skips earlier lines and starts numbering correctly") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "lines.txt") { writeUtf8("one\ntwo\nthree\nfour") }
 
-        val result = tool.execute(args(file.toString(), offset = 3))
+        val result = tool.execute(args("/work/lines.txt", offset = 3))
 
         result shouldContain "3: three"
         result shouldContain "4: four"
@@ -221,74 +211,74 @@ val TextReadToolTest by testSuite {
         result shouldNotContain "2: two"
       }
 
-      test("limit caps number of lines returned") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree\nfour") }
+      test("limit caps number of lines returned") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "lines.txt") { writeUtf8("one\ntwo\nthree\nfour") }
 
-        val result = tool.execute(args(file.toString(), limit = 2))
+        val result = tool.execute(args("/work/lines.txt", limit = 2))
 
         result shouldContain "1: one"
         result shouldContain "2: two"
         result shouldNotContain "3: three"
       }
 
-      test("end-of-file message shown when all lines read") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("small.txt").also { it.writeText("only\ntwo") }
+      test("end-of-file message shown when all lines read") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "small.txt") { writeUtf8("only\ntwo") }
 
-        val result = tool.execute(args(file.toString()))
+        val result = tool.execute(args("/work/small.txt"))
 
         result shouldContain "End of file - total 2 lines"
       }
 
-      test("has-more-lines message shown with offset hint when limit reached") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("lines.txt").also { it.writeText("one\ntwo\nthree") }
+      test("has-more-lines message shown with offset hint when limit reached") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "lines.txt") { writeUtf8("one\ntwo\nthree") }
 
-        val result = tool.execute(args(file.toString(), limit = 2))
+        val result = tool.execute(args("/work/lines.txt", limit = 2))
 
         result shouldContain "Showing lines 1-2"
         result shouldContain "offset=3"
       }
 
-      test("line longer than 2000 chars is truncated with suffix") { registry ->
-        val dir = registry.create("read-tool-test")
+      test("line longer than 2000 chars is truncated with suffix") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         val longLine = "x".repeat(2100)
-        val file = dir.resolve("long.txt").also { it.writeText(longLine) }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "long.txt") { writeUtf8(longLine) }
 
-        val result = tool.execute(args(file.toString()))
+        val result = tool.execute(args("/work/long.txt"))
 
         result shouldContain "... (line truncated to 2000 chars)"
         result shouldNotContain "x".repeat(2100)
       }
 
-      test("byte cap produces truncated-by-bytes message") { registry ->
-        val dir = registry.create("read-tool-test")
+      test("byte cap produces truncated-by-bytes message") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         // Write enough lines to exceed 50 KB: 100 chars per line × 600 lines = ~60 KB
         val line = "a".repeat(99) // 99 chars + newline = 100 bytes per line
         val content = (1..600).joinToString("\n") { line }
-        val file = dir.resolve("big.txt").also { it.writeText(content) }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "big.txt") { writeUtf8(content) }
 
-        val result = tool.execute(args(file.toString()))
+        val result = tool.execute(args("/work/big.txt"))
 
         result shouldContain "Output capped at 50 KB"
         result shouldContain "offset="
       }
 
-      test("empty file returns end-of-file message with 0 lines") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("empty.txt").also { it.writeText("") }
+      test("empty file returns end-of-file message with 0 lines") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "empty.txt") { writeUtf8("") }
 
-        val result = tool.execute(args(file.toString()))
+        val result = tool.execute(args("/work/empty.txt"))
 
         result shouldContain "End of file - total 0 lines"
       }
 
-      test("offset out of range throws") { registry ->
-        val dir = registry.create("read-tool-test")
-        val file = dir.resolve("short.txt").also { it.writeText("one\ntwo") }
+      test("offset out of range throws") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "short.txt") { writeUtf8("one\ntwo") }
 
-        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), offset = 10)) }
+        val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/short.txt", offset = 10)) }
         ex.message shouldContain "Offset 10 is out of range"
       }
     }

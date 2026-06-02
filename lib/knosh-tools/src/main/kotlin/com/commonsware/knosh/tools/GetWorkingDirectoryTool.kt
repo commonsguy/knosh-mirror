@@ -2,6 +2,7 @@ package com.commonsware.knosh.tools
 
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import kotlinx.serialization.Serializable
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
@@ -17,7 +18,7 @@ private val DESCRIPTION =
     .trimIndent()
 
 /** Tool that returns the current working directory as an absolute filesystem path string. Takes no meaningful input. */
-public class GetWorkingDirectoryTool :
+public class GetWorkingDirectoryTool(private val context: RuntimeContext) :
   SimpleTool<GetWorkingDirectoryTool.Args>(
     argsType = typeToken<Args>(),
     name = "get-working-directory",
@@ -32,5 +33,5 @@ public class GetWorkingDirectoryTool :
    * @param args unused
    * @return the absolute path of the current working directory
    */
-  override suspend fun execute(args: Args): String = System.getProperty("user.dir")
+  override suspend fun execute(args: Args): String = context.workingDir.toString()
 }

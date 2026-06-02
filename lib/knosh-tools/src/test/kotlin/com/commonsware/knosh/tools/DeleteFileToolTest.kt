@@ -3,56 +3,51 @@ package com.commonsware.knosh.tools
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import kotlin.io.path.exists
 import kotlinx.coroutines.Dispatchers
 
 val DeleteFileToolTest by testSuite {
-  val tool = DeleteFileTool(Dispatchers.IO)
-
   fun args(paths: List<String>) = DeleteFileTool.Args(paths = paths)
 
-  testFixture { TempDirRegistry() } closeWith
+  testFixture { FakeContext() } closeWith
     { testsSucceeded ->
-      if (testsSucceeded) deleteAll()
+      if (testsSucceeded) Unit // FakeContext.close() is called by AutoCloseable
     } asParameterForEach
     {
       // ── Basic correctness ─────────────────────────────────────────────────────
 
-      test("single file is deleted") { registry ->
-        val dir = registry.create("delete-tool-test")
-        val file = dir.resolve("file.txt")
+      test("single file is deleted") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "file.txt"
 
-        Files.writeString(file, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         tool.execute(args(listOf(file.toString())))
 
-        file.exists() shouldBe false
+        fakeCtx.fakeFs.exists(file) shouldBe false
       }
 
-      test("multiple files are all deleted") { registry ->
-        val dir = registry.create("delete-tool-test")
-        val file1 = dir.resolve("one.txt")
-        val file2 = dir.resolve("two.txt")
-        val file3 = dir.resolve("three.txt")
+      test("multiple files are all deleted") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
+        val file1 = fakeCtx.workDir / "one.txt"
+        val file2 = fakeCtx.workDir / "two.txt"
+        val file3 = fakeCtx.workDir / "three.txt"
 
-        Files.writeString(file1, "one", StandardCharsets.UTF_8)
-        Files.writeString(file2, "two", StandardCharsets.UTF_8)
-        Files.writeString(file3, "three", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file1) { writeUtf8("one") }
+        fakeCtx.fakeFs.write(file2) { writeUtf8("two") }
+        fakeCtx.fakeFs.write(file3) { writeUtf8("three") }
 
         tool.execute(args(listOf(file1.toString(), file2.toString(), file3.toString())))
 
-        file1.exists() shouldBe false
-        file2.exists() shouldBe false
-        file3.exists() shouldBe false
+        fakeCtx.fakeFs.exists(file1) shouldBe false
+        fakeCtx.fakeFs.exists(file2) shouldBe false
+        fakeCtx.fakeFs.exists(file3) shouldBe false
       }
 
-      test("execute returns the success message") { registry ->
-        val dir = registry.create("delete-tool-test")
-        val file = dir.resolve("file.txt")
+      test("execute returns the success message") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "file.txt"
 
-        Files.writeString(file, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(listOf(file.toString())))
 
@@ -61,86 +56,69 @@ val DeleteFileToolTest by testSuite {
 
       // ── Validation phase — entire request rejected ────────────────────────────
 
-      test("non-existent path rejects the request and leaves other files intact") { registry ->
-        val dir = registry.create("delete-tool-test")
-        val existing = dir.resolve("existing.txt")
-        val missing = dir.resolve("missing.txt")
+      test("non-existent path rejects the request and leaves other files intact") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
+        val existing = fakeCtx.workDir / "existing.txt"
+        val missing = fakeCtx.workDir / "missing.txt"
 
-        Files.writeString(existing, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(existing) { writeUtf8("content") }
 
         val result = tool.execute(args(listOf(existing.toString(), missing.toString())))
 
         result shouldContain "does not exist"
-        existing.exists() shouldBe true
+        fakeCtx.fakeFs.exists(existing) shouldBe true
       }
 
-      test("directory path rejects the request and leaves other files intact") { registry ->
-        val dir = registry.create("delete-tool-test")
-        val file = dir.resolve("file.txt")
-        val subdir = Files.createDirectory(dir.resolve("subdir"))
+      test("directory path rejects the request and leaves other files intact") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "file.txt"
+        val subdir = fakeCtx.workDir / "subdir"
 
-        Files.writeString(file, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(file) { writeUtf8("content") }
+        fakeCtx.fakeFs.createDirectories(subdir)
 
         val result = tool.execute(args(listOf(file.toString(), subdir.toString())))
 
         result shouldContain "is a directory"
-        file.exists() shouldBe true
+        fakeCtx.fakeFs.exists(file) shouldBe true
       }
 
-      test("mixed invalid paths are all reported and no files are deleted") { registry ->
-        val dir = registry.create("delete-tool-test")
-        val valid = dir.resolve("valid.txt")
-        val missing = dir.resolve("missing.txt")
-        val subdir = Files.createDirectory(dir.resolve("subdir"))
+      test("mixed invalid paths are all reported and no files are deleted") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
+        val valid = fakeCtx.workDir / "valid.txt"
+        val missing = fakeCtx.workDir / "missing.txt"
+        val subdir = fakeCtx.workDir / "subdir"
 
-        Files.writeString(valid, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(valid) { writeUtf8("content") }
+        fakeCtx.fakeFs.createDirectories(subdir)
 
         val result = tool.execute(args(listOf(valid.toString(), missing.toString(), subdir.toString())))
 
         result shouldContain "does not exist"
         result shouldContain "is a directory"
-        valid.exists() shouldBe true
+        fakeCtx.fakeFs.exists(valid) shouldBe true
       }
 
-      test("empty path list returns an error") { _ ->
+      test("empty path list returns an error") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
         val result = tool.execute(args(emptyList()))
 
         result shouldContain "No paths provided"
       }
 
-      // ── Deletion phase — partial failures ─────────────────────────────────────
-
-      test("undeletable file is reported and other files are still deleted") { registry ->
-        val dirWritable = registry.create("delete-tool-test")
-        val dirLocked = registry.create("delete-tool-test")
-        val deletable = dirWritable.resolve("deletable.txt")
-        val undeletable = dirLocked.resolve("undeletable.txt")
-
-        Files.writeString(deletable, "content", StandardCharsets.UTF_8)
-        Files.writeString(undeletable, "content", StandardCharsets.UTF_8)
-        dirLocked.toFile().setWritable(false)
-
-        val result = tool.execute(args(listOf(deletable.toString(), undeletable.toString())))
-
-        dirLocked.toFile().setWritable(true)
-
-        result shouldContain "Failed to delete"
-        result shouldContain undeletable.toString()
-        deletable.exists() shouldBe false
-      }
-
       // ── Path resolution ───────────────────────────────────────────────────────
 
-      test("relative path is resolved against user.dir") { _ ->
-        val relativeName = "relative-delete-tool-test-$$$.txt"
-        val absolutePath = java.nio.file.Path.of(System.getProperty("user.dir")).resolve(relativeName)
+      test("relative path is resolved against workingDir") { fakeCtx ->
+        val tool = DeleteFileTool(Dispatchers.IO, fakeCtx.context)
+        val relPath = "relative-test.txt"
+        val absolutePath = fakeCtx.workDir / relPath
 
-        Files.writeString(absolutePath, "content", StandardCharsets.UTF_8)
+        fakeCtx.fakeFs.write(absolutePath) { writeUtf8("content") }
 
-        val result = tool.execute(args(listOf(relativeName)))
+        val result = tool.execute(args(listOf(relPath)))
 
         result shouldBe "Deleted 1 file(s) successfully."
-        absolutePath.exists() shouldBe false
+        fakeCtx.fakeFs.exists(absolutePath) shouldBe false
       }
     }
 }

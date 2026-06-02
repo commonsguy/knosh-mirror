@@ -4,12 +4,10 @@ import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.util.resolveSearchRoot
 import com.commonsware.knosh.tools.util.walkMatchingFiles
 import dev.drewhamilton.poko.Poko
-import java.nio.file.Files
-import kotlin.io.path.exists
-import kotlin.io.path.isDirectory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -41,8 +39,9 @@ private val DESCRIPTION =
  * first).
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class GlobTool(private val dispatcher: CoroutineDispatcher) :
+public class GlobTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<GlobTool.Args>(argsType = typeToken<Args>(), name = "glob", description = DESCRIPTION) {
   /**
    * Arguments for [GlobTool].
@@ -74,26 +73,20 @@ public class GlobTool(private val dispatcher: CoroutineDispatcher) :
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val root = resolveSearchRoot(args.path)
+      val root = resolveSearchRoot(args.path, context.workingDir)
 
-      validate(root.exists()) { "Path does not exist: $root" }
-      validate(root.isDirectory()) { "Path is not a directory: $root" }
+      validate(context.fileSystem.exists(root)) { "Path does not exist: $root" }
+      validate(context.fileSystem.metadata(root).isDirectory) { "Path is not a directory: $root" }
       val cap = RESULT_LIMIT + 1
-      val candidates = walkMatchingFiles(root, args.pattern).use { stream -> stream.limit(cap.toLong()).toList() }
+      val candidates = walkMatchingFiles(root, args.pattern, context.fileSystem).take(cap).toList()
       val truncated = candidates.size > RESULT_LIMIT
       val files = if (truncated) candidates.take(RESULT_LIMIT) else candidates
-      val sorted = files.sortedByDescending { Files.getLastModifiedTime(it) }
+      val sorted = files.sortedByDescending { context.fileSystem.metadata(it).lastModifiedAtMillis ?: 0L }
 
       if (sorted.isEmpty()) {
         "No files found"
       } else {
-        buildString {
-          append(sorted.joinToString("\n") { it.toString() })
-          if (truncated) {
-            append("\n\n")
-            append(TRUNCATION_NOTE)
-          }
-        }
+        sorted.joinToString("\n") { it.toString() } + (if (truncated) "\n\n$TRUNCATION_NOTE" else "")
       }
     }
 }

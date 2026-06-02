@@ -3,11 +3,10 @@ package com.commonsware.knosh.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.exists
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -32,8 +31,9 @@ private val DESCRIPTION =
  * it does not already exist.
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class MoveContentTool(private val dispatcher: CoroutineDispatcher) :
+public class MoveContentTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<MoveContentTool.Args>(argsType = typeToken<Args>(), name = "move-content", description = DESCRIPTION) {
 
   /**
@@ -65,38 +65,32 @@ public class MoveContentTool(private val dispatcher: CoroutineDispatcher) :
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val source = resolve(args.sourcePath)
-      val destination = resolve(args.destinationPath)
+      val source = resolvePath(args.sourcePath, context.workingDir)
+      val destination = resolvePath(args.destinationPath, context.workingDir)
 
       if (source == destination) {
         return@withContext "Source and destination are the same path: $source"
       }
 
-      if (!source.exists()) {
+      if (!context.fileSystem.exists(source)) {
         return@withContext "Path does not exist: $source"
       }
 
       val destParent = destination.parent
 
-      if (destParent != null && !destParent.exists()) {
+      if (destParent != null && !context.fileSystem.exists(destParent)) {
         try {
-          Files.createDirectories(destParent)
+          context.fileSystem.createDirectories(destParent)
         } catch (e: IOException) {
           return@withContext "Could not create destination directory: $destParent (${e.message})"
         }
       }
 
-      if (destination.exists()) {
+      if (context.fileSystem.exists(destination)) {
         return@withContext "A file or directory already exists at the destination: $destination"
       }
 
-      Files.move(source, destination)
+      context.fileSystem.atomicMove(source, destination)
       "Moved successfully."
     }
-
-  private fun resolve(pathString: String): Path {
-    val path = Path.of(pathString)
-
-    return if (path.isAbsolute) path else Path.of(System.getProperty("user.dir")).resolve(path)
-  }
 }

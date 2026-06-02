@@ -6,49 +6,38 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.attribute.FileTime
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 
 val GrepToolTest by testSuite {
-  val tool = GrepTool(Dispatchers.IO)
-
   fun args(pattern: String, path: String? = null, include: String? = null) =
     GrepTool.Args(pattern = pattern, path = path, include = include)
 
-  testFixture { TempDirRegistry() } closeWith
-    { testsSucceeded ->
-      if (testsSucceeded) deleteAll()
+  testFixture { FakeContext() } closeWith
+    { _ ->
+      Unit // FakeContext.close() is called by AutoCloseable
     } asParameterForEach
     {
-      fun makeTempTree(registry: TempDirRegistry, vararg entries: Pair<String, String>): Path {
-        val root = registry.create("knosh-grep-test")
-
-        for ((rel, content) in entries) {
-          val file = root.resolve(rel)
-
-          Files.createDirectories(file.parent)
-          Files.writeString(file, content)
-        }
-
-        return root
-      }
-
       // ── Basic matching ────────────────────────────────────────────────────────
 
-      test("single matching line returns file path, line number, and line text") { registry ->
-        val root = makeTempTree(registry, "file.txt" to "hello world\nno match here\n")
+      test("single matching line returns file path, line number, and line text") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "single-match"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("hello world\nno match here\n") }
 
         val result = tool.execute(args("hello", root.toString()))
 
-        result shouldContain root.resolve("file.txt").toString()
+        result shouldContain (root / "file.txt").toString()
         result shouldContain "Line 1"
         result shouldContain "hello world"
       }
 
-      test("multiple matches in one file are all returned") { registry ->
-        val root = makeTempTree(registry, "file.txt" to "match one\nskip\nmatch two\nmatch three\n")
+      test("multiple matches in one file are all returned") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "multiple-matches"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("match one\nskip\nmatch two\nmatch three\n") }
 
         val result = tool.execute(args("match", root.toString()))
 
@@ -60,47 +49,58 @@ val GrepToolTest by testSuite {
         result shouldContain "match three"
       }
 
-      test("matches across multiple files are all returned") { registry ->
-        val root = makeTempTree(registry, "a.txt" to "alpha match\n", "b.txt" to "beta match\n")
+      test("matches across multiple files are all returned") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "multi-file-match"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "a.txt") { writeUtf8("alpha match\n") }
+        fakeCtx.fakeFs.write(root / "b.txt") { writeUtf8("beta match\n") }
 
         val result = tool.execute(args("match", root.toString()))
 
-        result shouldContain root.resolve("a.txt").toString()
+        result shouldContain (root / "a.txt").toString()
         result shouldContain "alpha match"
-        result shouldContain root.resolve("b.txt").toString()
+        result shouldContain (root / "b.txt").toString()
         result shouldContain "beta match"
       }
 
       // ── No matches ───────────────────────────────────────────────────────────
 
-      test("no matches returns 'No matches found'") { registry ->
-        val root = makeTempTree(registry, "file.txt" to "no hit here\n")
+      test("no matches returns 'No matches found'") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "no-matches"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("no hit here\n") }
 
         val result = tool.execute(args("xyz_not_present", root.toString()))
 
         result shouldBe "No matches found"
       }
 
-      // ── Sort order ────────────────────────────────────────────────────────────
+      // ── Sort order ────────────────────────────────────────────────────────
 
-      test("results are sorted with most recently modified file first") { registry ->
-        val root = makeTempTree(registry, "older.txt" to "target line\n", "newer.txt" to "target line\n")
-        val olderPath = root.resolve("older.txt")
-        val newerPath = root.resolve("newer.txt")
+      test("results are sorted with most recently modified file first") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "sort-test"
+        fakeCtx.fakeFs.createDirectories(root)
 
-        Files.setLastModifiedTime(olderPath, FileTime.fromMillis(1000L))
-        Files.setLastModifiedTime(newerPath, FileTime.fromMillis(2000L))
+        fakeCtx.fakeFs.write(root / "older.txt") { writeUtf8("target line\n") }
+        fakeCtx.clock.advance(1.seconds)
+        fakeCtx.fakeFs.write(root / "newer.txt") { writeUtf8("target line\n") }
 
         val result = tool.execute(args("target", root.toString()))
 
         (result.indexOf("newer.txt") < result.indexOf("older.txt")) shouldBe true
       }
 
-      // ── Truncation ────────────────────────────────────────────────────────────
+      // ── Truncation ────────────────────────────────────────────────────────
 
-      test("results are truncated at 100 with note appended") { registry ->
+      test("results are truncated at 100 with note appended") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "truncation-test"
+        fakeCtx.fakeFs.createDirectories(root)
         val content = (1..101).joinToString("\n") { "matching line $it" } + "\n"
-        val root = makeTempTree(registry, "file.txt" to content)
+        fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8(content) }
 
         val result = tool.execute(args("matching line", root.toString()))
 
@@ -110,78 +110,102 @@ val GrepToolTest by testSuite {
 
       // ── include glob filter ───────────────────────────────────────────────────
 
-      test("include glob restricts which files are searched") { registry ->
-        val root = makeTempTree(registry, "source.kt" to "target match\n", "notes.txt" to "target match\n")
+      test("include glob restricts which files are searched") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "include-filter"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "source.kt") { writeUtf8("target match\n") }
+        fakeCtx.fakeFs.write(root / "notes.txt") { writeUtf8("target match\n") }
 
         val result = tool.execute(args("target", root.toString(), include = "*.kt"))
 
-        result shouldContain root.resolve("source.kt").toString()
-        result shouldNotContain root.resolve("notes.txt").toString()
+        result shouldContain (root / "source.kt").toString()
+        result shouldNotContain (root / "notes.txt").toString()
       }
 
-      test("null include searches all files") { registry ->
-        val root = makeTempTree(registry, "source.kt" to "target match\n", "notes.txt" to "target match\n")
+      test("null include searches all files") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "include-all"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "source.kt") { writeUtf8("target match\n") }
+        fakeCtx.fakeFs.write(root / "notes.txt") { writeUtf8("target match\n") }
 
         val result = tool.execute(args("target", root.toString()))
 
-        result shouldContain root.resolve("source.kt").toString()
-        result shouldContain root.resolve("notes.txt").toString()
+        result shouldContain (root / "source.kt").toString()
+        result shouldContain (root / "notes.txt").toString()
       }
 
       // ── path argument ─────────────────────────────────────────────────────────
 
-      test("explicit path argument scopes search to that subdirectory") { registry ->
-        val root = makeTempTree(registry, "src/sub/Foo.kt" to "target match\n", "other/sub/Bar.kt" to "target match\n")
+      test("explicit path argument scopes search to that subdirectory") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "scoped-search"
+        fakeCtx.fakeFs.createDirectories(root / "src" / "sub")
+        fakeCtx.fakeFs.createDirectories(root / "other" / "sub")
+        fakeCtx.fakeFs.write(root / "src" / "sub" / "Foo.kt") { writeUtf8("target match\n") }
+        fakeCtx.fakeFs.write(root / "other" / "sub" / "Bar.kt") { writeUtf8("target match\n") }
 
-        val result = tool.execute(args("target", root.resolve("src").toString()))
+        val result = tool.execute(args("target", (root / "src").toString()))
 
-        result shouldContain root.resolve("src/sub/Foo.kt").toString()
-        result shouldNotContain root.resolve("other/sub/Bar.kt").toString()
+        result shouldContain (root / "src" / "sub" / "Foo.kt").toString()
+        result shouldNotContain (root / "other" / "sub" / "Bar.kt").toString()
       }
 
-      // ── Input validation ──────────────────────────────────────────────────────
+      // ── Input validation ──────────────────────────────────────────────────
 
-      test("invalid regex pattern throws") { registry ->
-        val root = makeTempTree(registry, "file.txt" to "content\n")
+      test("invalid regex pattern throws") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "invalid-regex"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("content\n") }
 
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args("[invalid", root.toString())) }
       }
 
-      test("non-existent path throws") { _ ->
+      test("non-existent path throws") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+
         shouldThrow<ToolException.ValidationFailure> {
           tool.execute(args("pattern", "/nonexistent/path/knosh-grep-xyz"))
         }
       }
 
-      test("path pointing to a file instead of a directory throws") { registry ->
-        val root = makeTempTree(registry, "file.txt" to "content\n")
+      test("path pointing to a file instead of a directory throws") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "file-test"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("content\n") }
 
-        shouldThrow<ToolException.ValidationFailure> {
-          tool.execute(args("pattern", root.resolve("file.txt").toString()))
-        }
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args("pattern", (root / "file.txt").toString())) }
       }
 
       // ── Binary / unreadable files ──────────────────────────────────────────────
 
-      test("binary files are silently skipped") { registry ->
-        val root = registry.create("knosh-grep-test")
-        val binaryFile = root.resolve("data.bin")
-        val textFile = root.resolve("text.txt")
+      test("binary files are silently skipped") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "binary-skip"
+        fakeCtx.fakeFs.createDirectories(root)
 
-        Files.write(binaryFile, byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00.toByte(), 0x01.toByte()))
-        Files.writeString(textFile, "target match\n")
+        fakeCtx.fakeFs.write(root / "data.bin") {
+          write(byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00.toByte(), 0x01.toByte()))
+        }
+        fakeCtx.fakeFs.write(root / "text.txt") { writeUtf8("target match\n") }
 
         val result = tool.execute(args("target", root.toString()))
 
-        result shouldContain textFile.toString()
-        result shouldNotContain binaryFile.toString()
+        result shouldContain (root / "text.txt").toString()
+        result shouldNotContain (root / "data.bin").toString()
       }
 
       // ── Line truncation ───────────────────────────────────────────────────────
 
-      test("very long matching lines are truncated to 2000 chars with ellipsis appended") { registry ->
+      test("very long matching lines are truncated to 2000 chars with ellipsis appended") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "long-line"
+        fakeCtx.fakeFs.createDirectories(root)
         val longLine = "match " + "x".repeat(3000)
-        val root = makeTempTree(registry, "file.txt" to "$longLine\n")
+        fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("$longLine\n") }
 
         val result = tool.execute(args("match", root.toString()))
 

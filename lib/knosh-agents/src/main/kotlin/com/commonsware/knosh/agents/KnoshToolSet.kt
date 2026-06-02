@@ -2,6 +2,7 @@ package com.commonsware.knosh.agents
 
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.ToolRegistry
+import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.CreateDirectoryTool
 import com.commonsware.knosh.tools.DeleteFileTool
 import com.commonsware.knosh.tools.FileInfoTool
@@ -28,23 +29,24 @@ import kotlinx.coroutines.CoroutineDispatcher
  * execution time.
  *
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
+ * @param context the runtime context
  */
-internal class KnoshToolSet(dispatcher: CoroutineDispatcher) : Closeable {
+internal class KnoshToolSet(dispatcher: CoroutineDispatcher, private val context: RuntimeContext) : Closeable {
   private val httpClient = HttpClient(CIO) { install(HttpTimeout) }
 
   private val tools: List<Tool<*, *>> =
     listOf(
-      CreateDirectoryTool(dispatcher),
-      DeleteFileTool(dispatcher),
-      FileInfoTool(dispatcher),
-      GetWorkingDirectoryTool(),
-      GlobTool(dispatcher),
-      GrepTool(dispatcher),
-      ListDirectoryTreeTool(dispatcher),
-      MoveContentTool(dispatcher),
-      TextEditTool(dispatcher),
-      TextReadTool(dispatcher),
-      TextWriteTool(dispatcher),
+      CreateDirectoryTool(dispatcher, context),
+      DeleteFileTool(dispatcher, context),
+      FileInfoTool(dispatcher, context),
+      GetWorkingDirectoryTool(context),
+      GlobTool(dispatcher, context),
+      GrepTool(dispatcher, context),
+      ListDirectoryTreeTool(dispatcher, context),
+      MoveContentTool(dispatcher, context),
+      TextEditTool(dispatcher, context),
+      TextReadTool(dispatcher, context),
+      TextWriteTool(dispatcher, context),
       WebFetchTool(httpClient),
     )
 

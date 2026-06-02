@@ -4,16 +4,14 @@ import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.isDirectory
-import kotlin.io.path.name
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okio.Path
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
@@ -37,8 +35,9 @@ private val DESCRIPTION =
  * non-directory paths, and negative depth values.
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) :
+public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<ListDirectoryTreeTool.Args>(
     argsType = typeToken<Args>(),
     name = "list-directory-tree",
@@ -77,10 +76,10 @@ public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) 
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val root = resolvePath(args.path)
+      val root = resolvePath(args.path, context.workingDir)
 
-      validate(root.toFile().exists()) { "Path does not exist: $root" }
-      validate(root.isDirectory()) { "Path is not a directory: $root" }
+      validate(context.fileSystem.exists(root)) { "Path does not exist: $root" }
+      validate(context.fileSystem.metadata(root).isDirectory) { "Path is not a directory: $root" }
       validate(args.depth >= 0) { "Depth must be non-negative: ${args.depth}" }
 
       buildString {
@@ -94,14 +93,14 @@ public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher) 
     val indent = "  ".repeat(indentLevel)
     val children =
       try {
-        Files.list(dir).use { stream -> stream.sorted(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).toList() }
+        context.fileSystem.list(dir).sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
       } catch (e: IOException) {
         append("${indent}[error listing directory: ${e.message ?: "unknown error"}]\n")
         emptyList()
       }
 
     for (child in children) {
-      if (child.isDirectory()) {
+      if (context.fileSystem.metadata(child).isDirectory) {
         append("$indent${child.name}/\n")
 
         if (remainingDepth > 0) {

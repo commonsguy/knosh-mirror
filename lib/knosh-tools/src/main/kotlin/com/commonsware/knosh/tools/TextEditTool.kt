@@ -3,15 +3,13 @@ package com.commonsware.knosh.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.isDirectory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okio.buffer
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
@@ -79,8 +77,9 @@ private fun maybeRedact(text: String): String {
  * match CRLF files without error.
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
+public class TextEditTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<TextEditTool.Args>(argsType = typeToken<Args>(), name = "text-edit", description = DESCRIPTION) {
 
   /**
@@ -132,24 +131,23 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
         return@withContext "No changes to make: old_string and new_string are exactly the same."
       }
 
-      val path =
-        Path.of(args.filePath).let { if (it.isAbsolute) it else Path.of(System.getProperty("user.dir")).resolve(it) }
+      val path = resolvePath(args.filePath, context.workingDir)
 
       if (args.oldString.isEmpty()) {
-        path.parent?.let { Files.createDirectories(it) }
-        Files.writeString(path, args.newString, StandardCharsets.UTF_8)
+        path.parent?.let { context.fileSystem.createDirectories(it) }
+        context.fileSystem.write(path) { writeUtf8(args.newString) }
         return@withContext "Edited file successfully."
       }
 
-      if (!path.exists()) {
-        return@withContext "File does not exist. Current working directory: ${System.getProperty("user.dir")}"
+      if (!context.fileSystem.exists(path)) {
+        return@withContext "File does not exist. Current working directory: ${context.workingDir}"
       }
 
-      if (path.isDirectory()) {
+      if (context.fileSystem.metadata(path).isDirectory) {
         return@withContext "Path is a directory, not a file: $path"
       }
 
-      val content = Files.readString(path, StandardCharsets.UTF_8)
+      val content = context.fileSystem.source(path).buffer().use { it.readUtf8() }
       val ending = detectLineEnding(content)
       val normalizedContent = normalizeLineEndings(content)
       val normalizedOld = normalizeLineEndings(args.oldString)
@@ -173,7 +171,7 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher) :
               replaceFirst(normalizedContent, normalizedOld, normalizedNew)
             }
 
-          Files.writeString(path, convertLineEndings(replaced, ending), StandardCharsets.UTF_8)
+          context.fileSystem.write(path) { writeUtf8(convertLineEndings(replaced, ending)) }
           "Edited file successfully."
         }
       }

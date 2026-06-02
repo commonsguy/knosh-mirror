@@ -5,17 +5,15 @@ import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.fail
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.util.resolveSearchRoot
 import com.commonsware.knosh.tools.util.walkMatchingFiles
 import dev.drewhamilton.poko.Poko
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.isDirectory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okio.IOException
+import okio.buffer
 
 private const val MATCH_LIMIT = 100
 private const val MAX_LINE_LENGTH = 2000
@@ -43,8 +41,9 @@ private val DESCRIPTION =
  * file and sorted by modification time (most recent first).
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class GrepTool(private val dispatcher: CoroutineDispatcher) :
+public class GrepTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = DESCRIPTION) {
   /**
    * Arguments for [GrepTool].
@@ -74,7 +73,7 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
     override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
   }
 
-  private data class Match(val path: Path, val lineNumber: Int, val lineText: String, val fileMtime: Long)
+  private data class Match(val path: okio.Path, val lineNumber: Int, val lineText: String, val fileMtime: Long)
 
   /**
    * Searches files under the search root for lines matching [Args.pattern], returning results grouped by file and
@@ -85,10 +84,10 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val root = resolveSearchRoot(args.path)
+      val root = resolveSearchRoot(args.path, context.workingDir)
 
-      validate(root.exists()) { "Path does not exist: $root" }
-      validate(root.isDirectory()) { "Path is not a directory: $root" }
+      validate(context.fileSystem.exists(root)) { "Path does not exist: $root" }
+      validate(context.fileSystem.metadata(root).isDirectory) { "Path is not a directory: $root" }
 
       val regex =
         try {
@@ -98,9 +97,10 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
         }
       val cap = MATCH_LIMIT + 1
       val collected =
-        walkMatchingFiles(root, args.include).use { stream ->
-          stream.flatMap { file -> findMatchesInFile(file, regex).stream() }.limit(cap.toLong()).toList()
-        }
+        walkMatchingFiles(root, args.include, context.fileSystem)
+          .flatMap { findMatchesInFile(it, regex, context.fileSystem).asSequence() }
+          .take(cap)
+          .toList()
       val truncated = collected.size > MATCH_LIMIT
       val matches = if (truncated) collected.take(MATCH_LIMIT) else collected
       val sorted = matches.sortedWith(compareByDescending<Match> { it.fileMtime }.thenBy { it.lineNumber })
@@ -109,7 +109,7 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
         "No matches found"
       } else {
         buildString {
-          append("Found ${matches.size} matches")
+          append("Found ${sorted.size} matches")
           append("\n")
           sorted
             .groupBy { it.path }
@@ -131,23 +131,21 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher) :
   // Intentionally swallows IOException: unreadable and binary files are silently skipped,
   // matching Ripgrep's --no-messages behaviour.
   @Suppress("SwallowedException")
-  private fun findMatchesInFile(file: Path, regex: Regex): List<Match> =
+  private fun findMatchesInFile(file: okio.Path, regex: Regex, fileSystem: okio.FileSystem): List<Match> =
     try {
-      val mtime = Files.getLastModifiedTime(file).toMillis()
-
-      Files.newBufferedReader(file, Charsets.UTF_8).use { reader ->
-        reader
-          .lineSequence()
-          .mapIndexedNotNull { index, line ->
-            if (regex.containsMatchIn(line)) {
-              val text = if (line.length > MAX_LINE_LENGTH) line.substring(0, MAX_LINE_LENGTH) + "..." else line
-              Match(path = file, lineNumber = index + 1, lineText = text, fileMtime = mtime)
-            } else {
-              null
-            }
+      val mtime = fileSystem.metadata(file).lastModifiedAtMillis ?: 0L
+      val content = fileSystem.source(file).buffer().use { it.readUtf8() }
+      content
+        .lineSequence()
+        .mapIndexedNotNull { index, line ->
+          if (regex.containsMatchIn(line)) {
+            val text = if (line.length > MAX_LINE_LENGTH) line.substring(0, MAX_LINE_LENGTH) + "..." else line
+            Match(path = file, lineNumber = index + 1, lineText = text, fileMtime = mtime)
+          } else {
+            null
           }
-          .toList()
-      }
+        }
+        .toList()
     } catch (e: IOException) {
       emptyList()
     }

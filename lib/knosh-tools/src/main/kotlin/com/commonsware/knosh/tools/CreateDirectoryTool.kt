@@ -3,14 +3,14 @@ package com.commonsware.knosh.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okio.Path
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
@@ -34,8 +34,9 @@ private val DESCRIPTION =
  * independently; failures are reported but do not stop the remaining creations.
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher) :
+public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<CreateDirectoryTool.Args>(
     argsType = typeToken<Args>(),
     name = "create-directory",
@@ -73,12 +74,12 @@ public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher) :
         return@withContext "No paths provided."
       }
 
-      val resolvedPaths = args.paths.map { resolvePath(it) }
+      val resolvedPaths = args.paths.map { resolvePath(it, context.workingDir) }
       val failures = linkedMapOf<Path, String>()
 
       for (path in resolvedPaths) {
         try {
-          Files.createDirectories(path)
+          context.fileSystem.createDirectories(path)
         } catch (e: IOException) {
           failures[path] = e.message ?: "unknown error"
         } catch (e: SecurityException) {

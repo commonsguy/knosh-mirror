@@ -6,68 +6,69 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.attribute.FileTime
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 
 val GlobToolTest by testSuite {
-  val tool = GlobTool(Dispatchers.IO)
-
   fun args(pattern: String, path: String? = null) = GlobTool.Args(pattern = pattern, path = path)
 
-  testFixture { TempDirRegistry() } closeWith
-    { testsSucceeded ->
-      if (testsSucceeded) deleteAll()
+  testFixture { FakeContext() } closeWith
+    { _ ->
+      Unit // FakeContext.close() is called by AutoCloseable
     } asParameterForEach
     {
-      fun makeTempTree(registry: TempDirRegistry, vararg relativePaths: String): Path {
-        val root = registry.create("knosh-glob-test")
-
-        for (rel in relativePaths) {
-          val file = root.resolve(rel)
-
-          Files.createDirectories(file.parent)
-          Files.writeString(file, "")
-        }
-
-        return root
-      }
-
       // ── Pattern matching ─────────────────────────────────────────────────────────
 
-      test("simple pattern matches files at root level by extension") { registry ->
-        val root = makeTempTree(registry, "a.kt", "b.kt", "c.txt")
+      test("simple pattern matches files at root level by extension") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "simple-pattern"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "a.kt") { writeUtf8("") }
+        fakeCtx.fakeFs.write(root / "b.kt") { writeUtf8("") }
+        fakeCtx.fakeFs.write(root / "c.txt") { writeUtf8("") }
 
         val result = tool.execute(args("*.kt", root.toString()))
 
-        result shouldContain root.resolve("a.kt").toString()
-        result shouldContain root.resolve("b.kt").toString()
-        result shouldNotContain root.resolve("c.txt").toString()
+        result shouldContain (root / "a.kt").toString()
+        result shouldContain (root / "b.kt").toString()
+        result shouldNotContain (root / "c.txt").toString()
       }
 
-      test("recursive glob matches files in subdirectories") { registry ->
-        val root = makeTempTree(registry, "src/Foo.kt", "src/sub/Bar.kt")
+      test("recursive glob matches files in subdirectories") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "recursive-glob"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.createDirectories(root / "src" / "sub")
+        fakeCtx.fakeFs.write(root / "src" / "Foo.kt") { writeUtf8("") }
+        fakeCtx.fakeFs.write(root / "src" / "sub" / "Bar.kt") { writeUtf8("") }
 
         val result = tool.execute(args("**/*.kt", root.toString()))
 
-        result shouldContain root.resolve("src/Foo.kt").toString()
-        result shouldContain root.resolve("src/sub/Bar.kt").toString()
+        result shouldContain (root / "src" / "Foo.kt").toString()
+        result shouldContain (root / "src" / "sub" / "Bar.kt").toString()
       }
 
-      test("non-recursive pattern does not match files in subdirectories") { registry ->
-        val root = makeTempTree(registry, "Foo.kt", "src/Bar.kt")
+      test("non-recursive pattern does not match files in subdirectories") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "non-recursive"
+        fakeCtx.fakeFs.createDirectories(root / "src")
+        fakeCtx.fakeFs.write(root / "Foo.kt") { writeUtf8("") }
+        fakeCtx.fakeFs.write(root / "src" / "Bar.kt") { writeUtf8("") }
 
         val result = tool.execute(args("*.kt", root.toString()))
 
-        result shouldContain root.resolve("Foo.kt").toString()
-        result shouldNotContain root.resolve("src/Bar.kt").toString()
+        result shouldContain (root / "Foo.kt").toString()
+        result shouldNotContain (root / "src" / "Bar.kt").toString()
       }
 
       // ── No matches ───────────────────────────────────────────────────────────────
 
-      test("pattern with no matches returns 'No files found'") { registry ->
-        val root = makeTempTree(registry, "Foo.kt", "Bar.kt")
+      test("pattern with no matches returns 'No files found'") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "no-matches"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "Foo.kt") { writeUtf8("") }
+        fakeCtx.fakeFs.write(root / "Bar.kt") { writeUtf8("") }
 
         val result = tool.execute(args("*.json", root.toString()))
 
@@ -76,16 +77,17 @@ val GlobToolTest by testSuite {
 
       // ── Sort order ────────────────────────────────────────────────────────────────
 
-      test("results are sorted with most recently modified file first") { registry ->
-        val root = makeTempTree(registry, "older.kt", "newer.kt")
-        val olderPath = root.resolve("older.kt")
-        val newerPath = root.resolve("newer.kt")
+      test("results are sorted with most recently modified file first") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "sort-test"
+        fakeCtx.fakeFs.createDirectories(root)
 
-        Files.setLastModifiedTime(olderPath, FileTime.fromMillis(1000L))
-        Files.setLastModifiedTime(newerPath, FileTime.fromMillis(2000L))
+        fakeCtx.fakeFs.write(root / "older.kt") { writeUtf8("") }
+        fakeCtx.clock.advance(1.seconds)
+        fakeCtx.fakeFs.write(root / "newer.kt") { writeUtf8("") }
 
         val result = tool.execute(args("*.kt", root.toString()))
-        val lines = result.lines()
+        val lines = result.lines().filter { it.isNotBlank() }
 
         lines[0] shouldContain "newer.kt"
         lines[1] shouldContain "older.kt"
@@ -93,9 +95,13 @@ val GlobToolTest by testSuite {
 
       // ── Truncation ───────────────────────────────────────────────────────────────
 
-      test("results are truncated at 100 with note appended") { registry ->
-        val fileNames = (1..101).map { "file$it.kt" }.toTypedArray()
-        val root = makeTempTree(registry, *fileNames)
+      test("results are truncated at 100 with note appended") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "truncation-test"
+        fakeCtx.fakeFs.createDirectories(root)
+        for (i in 1..101) {
+          fakeCtx.fakeFs.write(root / "file$i.kt") { writeUtf8("") }
+        }
 
         val result = tool.execute(args("*.kt", root.toString()))
 
@@ -105,25 +111,33 @@ val GlobToolTest by testSuite {
 
       // ── path argument ─────────────────────────────────────────────────────────────
 
-      test("explicit path argument scopes search to that subdirectory") { registry ->
-        val root = makeTempTree(registry, "src/sub/Foo.kt", "other/sub/Bar.kt")
+      test("explicit path argument scopes search to that subdirectory") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "scoped-search"
+        fakeCtx.fakeFs.createDirectories(root / "src" / "sub")
+        fakeCtx.fakeFs.createDirectories(root / "other" / "sub")
+        fakeCtx.fakeFs.write(root / "src" / "sub" / "Foo.kt") { writeUtf8("") }
+        fakeCtx.fakeFs.write(root / "other" / "sub" / "Bar.kt") { writeUtf8("") }
 
-        val result = tool.execute(args("**/*.kt", root.resolve("src").toString()))
+        val result = tool.execute(args("**/*.kt", (root / "src").toString()))
 
-        result shouldContain root.resolve("src/sub/Foo.kt").toString()
-        result shouldNotContain root.resolve("other/sub/Bar.kt").toString()
+        result shouldContain (root / "src" / "sub" / "Foo.kt").toString()
+        result shouldNotContain (root / "other" / "sub" / "Bar.kt").toString()
       }
 
-      test("relative path argument is resolved against current working directory") { registry ->
-        val cwd = Path.of(System.getProperty("user.dir"))
-        val root = registry.create(cwd, "knosh-glob-rel-")
+      test("relative path argument is resolved against working directory") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val subDir = fakeCtx.workDir / "my-project"
+        fakeCtx.fakeFs.createDirectories(subDir)
 
-        val result = tool.execute(args("*.nonexistent_ext_xyz", root.fileName.toString()))
+        val result = tool.execute(args("*.nonexistent_ext_xyz", "my-project"))
 
         result shouldBe "No files found"
       }
 
-      test("null path defaults to current working directory without error") { _ ->
+      test("null path defaults to working directory without error") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+
         val result = tool.execute(args("*.this_extension_does_not_exist_xyz"))
 
         result shouldBe "No files found"
@@ -131,31 +145,35 @@ val GlobToolTest by testSuite {
 
       // ── Input validation ──────────────────────────────────────────────────────────
 
-      test("non-existent path throws") { _ ->
+      test("non-existent path throws") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+
         shouldThrow<ToolException.ValidationFailure> {
           tool.execute(args("**/*.kt", "/nonexistent/path/knosh-xyz-123"))
         }
       }
 
-      test("path pointing to a file instead of a directory throws") { registry ->
-        val root = makeTempTree(registry, "Foo.kt")
+      test("path pointing to a file instead of a directory throws") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "file-test"
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "Foo.kt") { writeUtf8("") }
 
-        shouldThrow<ToolException.ValidationFailure> {
-          tool.execute(args("**/*.kt", root.resolve("Foo.kt").toString()))
-        }
+        shouldThrow<ToolException.ValidationFailure> { tool.execute(args("**/*.kt", (root / "Foo.kt").toString())) }
       }
 
       // ── Directories excluded ──────────────────────────────────────────────────────
 
-      test("directories are excluded even when their name matches the pattern") { registry ->
-        val root = makeTempTree(registry, "bar.kt")
-
-        Files.createDirectory(root.resolve("foo.kt"))
+      test("directories are excluded even when their name matches the pattern") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "dir-exclusion"
+        fakeCtx.fakeFs.createDirectories(root / "foo.kt")
+        fakeCtx.fakeFs.write(root / "bar.kt") { writeUtf8("") }
 
         val result = tool.execute(args("*.kt", root.toString()))
 
-        result shouldContain root.resolve("bar.kt").toString()
-        result shouldNotContain root.resolve("foo.kt").toString()
+        result shouldContain (root / "bar.kt").toString()
+        result shouldNotContain (root / "foo.kt").toString()
       }
     }
 }

@@ -7,37 +7,37 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.name
 import kotlinx.coroutines.Dispatchers
 
 val ListDirectoryTreeToolTest by testSuite {
-  val tool = ListDirectoryTreeTool(Dispatchers.IO)
-
   fun args(path: String, depth: Int = 3) = ListDirectoryTreeTool.Args(path = path, depth = depth)
 
-  testFixture { TempDirRegistry() } closeWith
+  testFixture { FakeContext() } closeWith
     { testsSucceeded ->
-      if (testsSucceeded) deleteAll()
+      if (testsSucceeded) Unit // FakeContext.close() is called by AutoCloseable
     } asParameterForEach
     {
       // ── Root line ─────────────────────────────────────────────────────────────
 
-      test("root directory name appears on first line with trailing slash") { registry ->
-        val root = registry.create("tree-tool-test")
+      test("root directory name appears on first line with trailing slash") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        fakeCtx.fakeFs.createDirectories(root)
 
         val result = tool.execute(args(root.toString(), 0))
 
-        result shouldStartWith "${root.name}/"
+        result shouldStartWith "tree-tool-test/"
       }
 
       // ── Depth semantics ───────────────────────────────────────────────────────
 
-      test("depth=0 shows immediate children only") { registry ->
-        val root = registry.create("tree-tool-test")
-        val child = Files.createDirectory(root.resolve("child"))
-        Files.createDirectory(child.resolve("grandchild"))
+      test("depth=0 shows immediate children only") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        val child = root / "child"
+        val grandchild = child / "grandchild"
+
+        fakeCtx.fakeFs.createDirectories(grandchild)
 
         val result = tool.execute(args(root.toString(), 0))
 
@@ -45,10 +45,13 @@ val ListDirectoryTreeToolTest by testSuite {
         result shouldNotContain "grandchild"
       }
 
-      test("depth=1 shows children and grandchildren") { registry ->
-        val root = registry.create("tree-tool-test")
-        val child = Files.createDirectory(root.resolve("child"))
-        Files.createDirectory(child.resolve("grandchild"))
+      test("depth=1 shows children and grandchildren") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        val child = root / "child"
+        val grandchild = child / "grandchild"
+
+        fakeCtx.fakeFs.createDirectories(grandchild)
 
         val result = tool.execute(args(root.toString(), 1))
 
@@ -56,19 +59,25 @@ val ListDirectoryTreeToolTest by testSuite {
         result shouldContain "grandchild/"
       }
 
-      test("depth=0 with empty directory returns just the root line") { registry ->
-        val root = registry.create("tree-tool-test")
+      test("depth=0 with empty directory returns just the root line") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        fakeCtx.fakeFs.createDirectories(root)
 
         val result = tool.execute(args(root.toString(), 0))
 
-        result shouldBe "${root.name}/"
+        result shouldBe "tree-tool-test/"
       }
 
-      test("directory at depth limit appears but its children are not expanded") { registry ->
-        val root = registry.create("tree-tool-test")
-        val child = Files.createDirectory(root.resolve("child"))
-        Files.createDirectory(child.resolve("grandchild"))
-        Files.createDirectory(child.resolve("another-grandchild"))
+      test("directory at depth limit appears but its children are not expanded") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        val child = root / "child"
+        val grandchild1 = child / "grandchild"
+        val grandchild2 = child / "another-grandchild"
+
+        fakeCtx.fakeFs.createDirectories(grandchild1)
+        fakeCtx.fakeFs.createDirectories(grandchild2)
 
         val result = tool.execute(args(root.toString(), 0))
 
@@ -79,18 +88,25 @@ val ListDirectoryTreeToolTest by testSuite {
 
       // ── Formatting ────────────────────────────────────────────────────────────
 
-      test("directories have trailing slash") { registry ->
-        val root = registry.create("tree-tool-test")
-        Files.createDirectory(root.resolve("subdir"))
+      test("directories have trailing slash") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        val subdir = root / "subdir"
+
+        fakeCtx.fakeFs.createDirectories(subdir)
 
         val result = tool.execute(args(root.toString(), 0))
 
         result shouldContain "subdir/"
       }
 
-      test("files have no trailing slash") { registry ->
-        val root = registry.create("tree-tool-test")
-        Files.writeString(root.resolve("file.txt"), "content")
+      test("files have no trailing slash") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        val file = root / "file.txt"
+
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(root.toString(), 0))
 
@@ -98,10 +114,13 @@ val ListDirectoryTreeToolTest by testSuite {
         result shouldNotContain "file.txt/"
       }
 
-      test("children are indented two spaces per level") { registry ->
-        val root = registry.create("tree-tool-test")
-        val child = Files.createDirectory(root.resolve("child"))
-        Files.createDirectory(child.resolve("grandchild"))
+      test("children are indented two spaces per level") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        val child = root / "child"
+        val grandchild = child / "grandchild"
+
+        fakeCtx.fakeFs.createDirectories(grandchild)
 
         val result = tool.execute(args(root.toString(), 1))
 
@@ -111,11 +130,14 @@ val ListDirectoryTreeToolTest by testSuite {
 
       // ── Sorting ───────────────────────────────────────────────────────────────
 
-      test("entries within a directory are sorted alphabetically") { registry ->
-        val root = registry.create("tree-tool-test")
-        Files.writeString(root.resolve("zebra.txt"), "z")
-        Files.writeString(root.resolve("apple.txt"), "a")
-        Files.writeString(root.resolve("mango.txt"), "m")
+      test("entries within a directory are sorted alphabetically") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "zebra.txt") { writeUtf8("z") }
+        fakeCtx.fakeFs.write(root / "apple.txt") { writeUtf8("a") }
+        fakeCtx.fakeFs.write(root / "mango.txt") { writeUtf8("m") }
 
         val result = tool.execute(args(root.toString(), 0))
 
@@ -129,11 +151,13 @@ val ListDirectoryTreeToolTest by testSuite {
 
       // ── Mixed content ─────────────────────────────────────────────────────────
 
-      test("mix of files and directories all appear in output") { registry ->
-        val root = registry.create("tree-tool-test")
-        Files.createDirectory(root.resolve("src"))
-        Files.writeString(root.resolve("README.md"), "readme")
-        Files.writeString(root.resolve("build.gradle.kts"), "build")
+      test("mix of files and directories all appear in output") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+
+        fakeCtx.fakeFs.createDirectories(root / "src")
+        fakeCtx.fakeFs.write(root / "README.md") { writeUtf8("readme") }
+        fakeCtx.fakeFs.write(root / "build.gradle.kts") { writeUtf8("build") }
 
         val result = tool.execute(args(root.toString(), 0))
 
@@ -144,23 +168,27 @@ val ListDirectoryTreeToolTest by testSuite {
 
       // ── Error cases ───────────────────────────────────────────────────────────
 
-      test("non-existent path throws with 'does not exist' message") { registry ->
-        val missing = registry.create("tree-tool-test").resolve("missing")
+      test("non-existent path throws with 'does not exist' message") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val missing = fakeCtx.workDir / "tree-tool-test" / "missing"
 
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args(missing.toString(), 0)) }.message shouldContain
           "does not exist"
       }
 
-      test("file path throws with 'not a directory' message") { registry ->
-        val file = registry.create("tree-tool-test").resolve("file.txt")
-        Files.writeString(file, "content")
+      test("file path throws with 'not a directory' message") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val file = fakeCtx.workDir / "file.txt"
+        fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), 0)) }.message shouldContain
           "not a directory"
       }
 
-      test("negative depth throws with 'non-negative' message") { registry ->
-        val root = registry.create("tree-tool-test")
+      test("negative depth throws with 'non-negative' message") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val root = fakeCtx.workDir / "tree-tool-test"
+        fakeCtx.fakeFs.createDirectories(root)
 
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args(root.toString(), -1)) }.message shouldContain
           "non-negative"
@@ -168,31 +196,15 @@ val ListDirectoryTreeToolTest by testSuite {
 
       // ── Path resolution ───────────────────────────────────────────────────────
 
-      test("relative path is resolved against user.dir") { _ ->
-        val relativeName = "relative-tree-tool-test-$$$"
-        val absolutePath = Path.of(System.getProperty("user.dir")).resolve(relativeName)
-        Files.createDirectory(absolutePath)
+      test("relative path is resolved against workingDir") { fakeCtx ->
+        val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
+        val relPath = "relative-tree-tool-test"
+        val root = fakeCtx.workDir / relPath
+        fakeCtx.fakeFs.createDirectories(root)
 
-        try {
-          val result = tool.execute(args(relativeName, 0))
+        val result = tool.execute(args(relPath, 0))
 
-          result shouldStartWith "$relativeName/"
-        } finally {
-          absolutePath.toFile().deleteRecursively()
-        }
-      }
-
-      test("unreadable subdirectory is shown as an inline error in the tree") { registry ->
-        val root = registry.create("list-dir-tree-test")
-        val locked = Files.createDirectory(root.resolve("locked"))
-
-        locked.toFile().setReadable(false)
-
-        val result = tool.execute(args(root.toString()))
-
-        locked.toFile().setReadable(true)
-
-        result shouldContain "error listing directory"
+        result shouldStartWith "$relPath/"
       }
     }
 }

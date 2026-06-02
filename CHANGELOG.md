@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Filesystem I/O in `:lib:knosh-tools` migrated from `java.nio.file` to injected `okio.FileSystem`, enabling full unit-test coverage via `FakeFileSystem` without touching real disk. `RuntimeContext` gains a `workingDir: okio.Path` field (defaulting to `System.getProperty("user.dir")`) that replaces all `System.getProperty("user.dir")` calls in tool implementations. All ten tool constructors now accept a `RuntimeContext` parameter alongside the existing `CoroutineDispatcher`. `FileInfoTool` retains thin NIO calls (wrapped in `try/catch`) for the four fields not available in `okio.FileMetadata`: `creationTime`, `isSymbolicLink`, `readable`, and `writable`; these fields output `"N/A"` when the path does not exist on real disk.
 - Test coverage improved and koverGate thresholds raised
 - Filesystem I/O in `:lib:knosh-agents` migrated from `java.nio.file` to injected `okio.FileSystem`, enabling full test coverage via `FakeFileSystem` without touching the real filesystem
 - Filesystem I/O in `:lib:knosh-commands` migrated from `java.nio.file` to injected `okio.FileSystem`, enabling full test coverage via `FakeFileSystem` without touching the real filesystem.

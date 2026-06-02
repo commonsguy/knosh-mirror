@@ -3,11 +3,13 @@ package com.commonsware.knosh.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
+import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -35,8 +37,9 @@ private val DESCRIPTION =
  * rejecting the whole request.
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class FileInfoTool(private val dispatcher: CoroutineDispatcher) :
+public class FileInfoTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<FileInfoTool.Args>(argsType = typeToken<Args>(), name = "file-info", description = DESCRIPTION) {
   /**
    * Arguments for [FileInfoTool].
@@ -70,31 +73,46 @@ public class FileInfoTool(private val dispatcher: CoroutineDispatcher) :
 
       args.paths
         .map { pathString ->
-          val path = resolvePath(pathString)
+          val path = resolvePath(pathString, context.workingDir)
 
           buildString {
             appendLine("path: $path")
 
-            if (!Files.exists(path)) {
+            if (!context.fileSystem.exists(path)) {
               append("exists: false")
               return@buildString
             }
 
             try {
-              val attrs = Files.readAttributes(path, BasicFileAttributes::class.java)
-              val size = if (attrs.isDirectory) 0L else attrs.size()
-              val lastModified = attrs.lastModifiedTime().toInstant().truncatedTo(ChronoUnit.SECONDS).toString()
-              val created = attrs.creationTime().toInstant().truncatedTo(ChronoUnit.SECONDS).toString()
+              val metadata = context.fileSystem.metadata(path)
+              val size = if (metadata.isDirectory) 0L else metadata.size ?: 0L
+              val lastModified =
+                metadata.lastModifiedAtMillis?.let {
+                  Instant.ofEpochMilli(it).truncatedTo(ChronoUnit.SECONDS).toString()
+                } ?: "unknown"
 
               appendLine("exists: true")
               appendLine("size: $size bytes")
               appendLine("last-modified: $lastModified")
-              appendLine("created: $created")
-              appendLine("is-directory: ${attrs.isDirectory}")
-              appendLine("is-regular-file: ${attrs.isRegularFile}")
-              appendLine("is-symbolic-link: ${attrs.isSymbolicLink}")
-              appendLine("readable: ${Files.isReadable(path)}")
-              append("writable: ${Files.isWritable(path)}")
+
+              @Suppress("TooGenericExceptionCaught")
+              try {
+                val nioPath = java.nio.file.Path.of(path.toString())
+                val attrs = Files.readAttributes(nioPath, BasicFileAttributes::class.java)
+                appendLine("created: ${attrs.creationTime().toInstant().truncatedTo(ChronoUnit.SECONDS)}")
+                appendLine("is-directory: ${metadata.isDirectory}")
+                appendLine("is-regular-file: ${metadata.isRegularFile}")
+                appendLine("is-symbolic-link: ${attrs.isSymbolicLink}")
+                appendLine("readable: ${Files.isReadable(nioPath)}")
+                append("writable: ${Files.isWritable(nioPath)}")
+              } catch (_: Exception) {
+                appendLine("created: N/A")
+                appendLine("is-directory: ${metadata.isDirectory}")
+                appendLine("is-regular-file: ${metadata.isRegularFile}")
+                appendLine("is-symbolic-link: N/A")
+                appendLine("readable: N/A")
+                append("writable: N/A")
+              }
             } catch (e: IOException) {
               append("error: could not read attributes: ${e.message ?: "unknown error"}")
             }

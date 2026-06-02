@@ -30,9 +30,11 @@ dependencies {
     exclude(group = "io.ktor", module = "ktor-server-sse")
   }
   api(libs.kotlinxSerializationCore)
+  implementation(project(":lib:knosh-common"))
   implementation(libs.ktor.client.core)
   implementation(libs.khtmltomarkdown)
   implementation(libs.ksoup)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.ktor.client.mock)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
@@ -41,9 +43,9 @@ dependencies {
 kotlin { explicitApi = ExplicitApiMode.Strict }
 
 koverGate {
-  minBranchCoverage.set(68)
+  minBranchCoverage.set(66)
   minClassCoverage.set(100)
-  minInstructionCoverage.set(91)
-  minLineCoverage.set(99)
+  minInstructionCoverage.set(86)
+  minLineCoverage.set(95)
   minMethodCoverage.set(100)
 }

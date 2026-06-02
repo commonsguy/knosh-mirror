@@ -3,16 +3,14 @@ package com.commonsware.knosh.tools
 import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.isDirectory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okio.Path
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
 private val DESCRIPTION =
@@ -36,8 +34,9 @@ private val DESCRIPTION =
  * stop the remaining deletions.
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
  */
-public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
+public class DeleteFileTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   SimpleTool<DeleteFileTool.Args>(argsType = typeToken<Args>(), name = "delete-file", description = DESCRIPTION) {
 
   /**
@@ -71,9 +70,11 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
         return@withContext "No paths provided."
       }
 
-      val resolvedPaths = args.paths.map { resolvePath(it) }
-      val doesNotExist = resolvedPaths.filter { !it.exists() }
-      val isDirectory = resolvedPaths.filter { it.exists() && it.isDirectory() }
+      val resolvedPaths = args.paths.map { resolvePath(it, context.workingDir) }
+      val doesNotExist = resolvedPaths.filter { !context.fileSystem.exists(it) }
+      val isDirectory = resolvedPaths.filter {
+        context.fileSystem.exists(it) && context.fileSystem.metadata(it).isDirectory
+      }
 
       if (doesNotExist.isNotEmpty() || isDirectory.isNotEmpty()) {
         return@withContext buildString {
@@ -94,7 +95,7 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher) :
 
       for (path in resolvedPaths) {
         try {
-          Files.delete(path)
+          context.fileSystem.delete(path)
         } catch (e: IOException) {
           failures[path] = e.message ?: "unknown error"
         } catch (e: SecurityException) {
