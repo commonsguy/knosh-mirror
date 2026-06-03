@@ -17,8 +17,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
-import java.io.ByteArrayOutputStream
 import kotlinx.serialization.Serializable
+import okio.Buffer
 
 private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 private const val DEFAULT_TIMEOUT_SECONDS = 30
@@ -140,7 +140,7 @@ public class WebFetchTool(private val client: HttpClient) :
   @Suppress("RedundantSuspendModifier") // suspend inline functions not recognized as suspension points until Detekt 2.x
   private suspend fun readBodyBytes(response: HttpResponse): Pair<ByteArray, Boolean> {
     val cap = MAX_RESPONSE_BYTES + 1
-    val out = ByteArrayOutputStream()
+    val out = Buffer()
     val buf = ByteArray(BODY_READ_BUFFER_SIZE)
     var totalRead = 0
     val channel = response.bodyAsChannel()
@@ -154,7 +154,7 @@ public class WebFetchTool(private val client: HttpClient) :
 
     val truncated = totalRead >= cap
 
-    return Pair(if (truncated) out.toByteArray().copyOf(MAX_RESPONSE_BYTES) else out.toByteArray(), truncated)
+    return Pair(if (truncated) out.readByteArray(MAX_RESPONSE_BYTES.toLong()) else out.readByteArray(), truncated)
   }
 
   private fun processHtml(body: String, format: String): String {

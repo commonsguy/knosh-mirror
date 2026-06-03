@@ -10,8 +10,12 @@ import de.infix.testBalloon.framework.core.testSuite
 import dev.shivathapaa.logger.sink.TestSink
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.nio.file.Files
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.createTempFile
+import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
+import okio.FileSystem
+import okio.Path.Companion.toPath
 
 internal fun testPrompt(captured: (String, String) -> Unit): Prompt {
   return Prompt(
@@ -106,8 +110,8 @@ val PromptCommandTest by testSuite {
   }
 
   test("--prompt with a file path reads from the file") {
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("prompt from file")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("prompt from file")
     var received = ""
 
     val result =
@@ -164,8 +168,8 @@ val PromptCommandTest by testSuite {
 
   test("--log-level with lowercase value is accepted") {
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     val result =
       KnoshCommand()
@@ -177,8 +181,8 @@ val PromptCommandTest by testSuite {
 
   test("--log-format compact is accepted") {
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     val result =
       KnoshCommand()
@@ -190,8 +194,8 @@ val PromptCommandTest by testSuite {
 
   test("--log-format default is accepted") {
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     val result =
       KnoshCommand()
@@ -203,8 +207,8 @@ val PromptCommandTest by testSuite {
 
   test("--log-format json is accepted") {
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     val result =
       KnoshCommand()
@@ -216,8 +220,8 @@ val PromptCommandTest by testSuite {
 
   test("--log-format pretty is accepted") {
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     val result =
       KnoshCommand()
@@ -243,8 +247,8 @@ val PromptCommandTest by testSuite {
 
   test("agent with null response does not crash") {
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     val result =
       KnoshCommand()
@@ -255,15 +259,15 @@ val PromptCommandTest by testSuite {
   }
 
   test("agent with log-dir creates sink") {
-    val tmpDir = Files.createTempDirectory("knosh-test").toFile()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmpDir = createTempDirectory("knosh-test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     KnoshCommand()
       .subcommands(Prompt(executor = { _, _, _, _ -> "ok" }))
-      .test("prompt --log-dir ${tmpDir.absolutePath} --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
+      .test("prompt --log-dir ${tmpDir.toAbsolutePath()} --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
-    ((tmpDir.listFiles()?.size ?: 0) > 0) shouldBe true
+    FileSystem.SYSTEM.list(tmpDir.toString().toPath()).isNotEmpty() shouldBe true
   }
 
   test("prompt --help lists the log-full-prompts option") {
@@ -275,8 +279,8 @@ val PromptCommandTest by testSuite {
   test("--log-full-prompts flag is passed to executor as true") {
     var receivedFlag = false
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     KnoshCommand()
       .subcommands(
@@ -296,8 +300,8 @@ val PromptCommandTest by testSuite {
   test("without --log-full-prompts flag executor receives false") {
     var receivedFlag = true
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     KnoshCommand()
       .subcommands(
@@ -323,8 +327,8 @@ val PromptCommandTest by testSuite {
   test("--log-full-tool-calls flag is passed to executor as true") {
     var receivedFlag = false
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     KnoshCommand()
       .subcommands(
@@ -344,8 +348,8 @@ val PromptCommandTest by testSuite {
   test("without --log-full-tool-calls flag executor receives false") {
     var receivedFlag = true
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     KnoshCommand()
       .subcommands(
@@ -370,8 +374,8 @@ val PromptCommandTest by testSuite {
 
   test("default max-iterations is 50 when option is not supplied") {
     var receivedIterations = -1
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     testPrompt { _, _ -> }
       .also { agent ->
@@ -389,8 +393,8 @@ val PromptCommandTest by testSuite {
 
   test("--max-iterations value is passed to executor") {
     var receivedIterations = -1
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     Prompt(
         executor = { _, _, _, config ->
@@ -423,8 +427,8 @@ val PromptCommandTest by testSuite {
 
   test("retry options are passed to executor as RetryPolicy") {
     var capturedConfig: AgentRunConfig? = null
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     Prompt(
         executor = { _, _, _, config ->
@@ -455,8 +459,8 @@ val PromptCommandTest by testSuite {
   }
 
   test("providing both --promptFile and trailing argument exits with non-zero status") {
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("file content")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("file content")
 
     val result = testPrompt { _, _ -> }.test("--agentId test-agent --promptFile ${tmp.toAbsolutePath()} some text")
 
@@ -479,8 +483,8 @@ val PromptCommandTest by testSuite {
   }
 
   test("PromptedCommand uses NoOpSink when --log-dir is not supplied") {
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("test")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("test")
 
     val result =
       KnoshCommand()
@@ -503,8 +507,8 @@ val PromptCommandTest by testSuite {
 
   test("--temperature value is passed to executor as config.temperature") {
     var capturedTemperature: Double? = null
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     Prompt(
         executor = { _, _, _, config ->
@@ -519,8 +523,8 @@ val PromptCommandTest by testSuite {
 
   test("without --temperature flag executor receives null config.temperature") {
     var capturedTemperature: Double? = -1.0
-    val tmp = Files.createTempFile("knosh-test", ".txt")
-    tmp.toFile().writeText("hello")
+    val tmp = createTempFile("knosh-test", ".txt")
+    tmp.writeText("hello")
 
     Prompt(
         executor = { _, _, _, config ->

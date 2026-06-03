@@ -4,7 +4,7 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.required
 import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.sink.LogSink
-import java.io.File
+import okio.Path
 
 /**
  * Knosh subcommand base for built-in commands that require an explicit `--agentId`.
@@ -14,7 +14,7 @@ import java.io.File
  */
 internal open class InternalPromptedCommand(
   name: String? = null,
-  sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
+  sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
 ) : PromptedCommand(name = name, sinkFactory = sinkFactory) {

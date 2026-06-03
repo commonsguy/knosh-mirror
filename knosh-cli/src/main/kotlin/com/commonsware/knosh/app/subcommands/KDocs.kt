@@ -27,6 +27,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import okio.Path
 
 /** Sentinel returned by the agent when a file requires no KDoc changes. */
 private const val NO_CHANGES_SENTINEL = "NO_CHANGES"
@@ -210,7 +211,7 @@ private data class FileProcessResult(
 
 /** The command for adding and updating KDoc comments in Kotlin source files. */
 internal class KDocs(
-  sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
+  sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
   /**

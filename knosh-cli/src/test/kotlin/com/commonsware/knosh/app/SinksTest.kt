@@ -11,9 +11,11 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldMatch
 import io.kotest.matchers.string.shouldStartWith
-import java.io.File
-import java.nio.file.Files
 import java.time.LocalDate
+import kotlin.io.path.createTempDirectory
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import okio.buffer
 
 private fun sampleEvent(message: String = "test message") =
   LogEvent(
@@ -35,36 +37,36 @@ val SinksTest by testSuite {
   }
 
   test("FileSink creates log file in the given directory") {
-    val dir = Files.createTempDirectory("knosh-sink-test").toFile()
+    val dir = createTempDirectory("knosh-sink-test").toString().toPath()
     val sink = FileSink(dir, LogFormatters.compact(showEmoji = false))
 
     sink.emit(sampleEvent())
     sink.flush()
 
     val expectedName = "${LocalDate.now()}.log"
-    File(dir, expectedName).exists().shouldBeTrue()
+    FileSystem.SYSTEM.exists(dir / expectedName).shouldBeTrue()
   }
 
   test("FileSink writes formatted event content to the file") {
-    val dir = Files.createTempDirectory("knosh-sink-test").toFile()
+    val dir = createTempDirectory("knosh-sink-test").toString().toPath()
     val sink = FileSink(dir, LogFormatters.compact(showEmoji = false))
 
     sink.emit(sampleEvent("hello from test"))
     sink.flush()
 
     val expectedName = "${LocalDate.now()}.log"
-    File(dir, expectedName).readText() shouldContain "hello from test"
+    FileSystem.SYSTEM.source(dir / expectedName).buffer().use { it.readUtf8() } shouldContain "hello from test"
   }
 
   test("FileSink creates non-existent log directory") {
-    val parent = Files.createTempDirectory("knosh-sink-test").toFile()
-    val dir = File(parent, "nested/log/dir")
+    val parent = createTempDirectory("knosh-sink-test").toString().toPath()
+    val dir = parent / "nested" / "log" / "dir"
     val sink = FileSink(dir, LogFormatters.compact(showEmoji = false))
 
     sink.emit(sampleEvent())
     sink.flush()
 
-    dir.exists().shouldBeTrue()
+    FileSystem.SYSTEM.exists(dir).shouldBeTrue()
   }
 
   test("TimestampedFormatter output ends with inner formatter output") {
@@ -98,7 +100,7 @@ val SinksTest by testSuite {
   }
 
   test("FileSink writes timestamp prefix to log file") {
-    val dir = Files.createTempDirectory("knosh-sink-test").toFile()
+    val dir = createTempDirectory("knosh-sink-test").toString().toPath()
     val sink = FileSink(dir, LogFormatters.compact(showEmoji = false))
 
     val event = sampleEvent("ts-test")
@@ -106,7 +108,7 @@ val SinksTest by testSuite {
     sink.flush()
 
     val expectedName = "${LocalDate.now()}.log"
-    val content = File(dir, expectedName).readText().trim()
+    val content = FileSystem.SYSTEM.source(dir / expectedName).buffer().use { it.readUtf8() }.trim()
     val pattern = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z .*""")
     content shouldMatch pattern
   }

@@ -16,15 +16,15 @@ import dev.shivathapaa.logger.core.LogContext
 import dev.shivathapaa.logger.coroutines.withLogContext
 import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.sink.LogSink
-import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import okio.Path
 
 /** The command for having agents execute prompts. */
 internal class Prompt(
-  sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
+  sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
   private val executor: suspend (String, String, CoroutineScope, AgentRunConfig) -> String? =

@@ -13,7 +13,8 @@ import dev.shivathapaa.logger.core.LoggerConfig
 import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.formatters.LogFormatters
 import dev.shivathapaa.logger.sink.LogSink
-import java.io.File
+import okio.Path
+import okio.Path.Companion.toPath
 
 private const val DEFAULT_MAX_ITERATIONS = 50
 
@@ -33,7 +34,7 @@ private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoj
  */
 internal open class PromptedCommand(
   name: String? = null,
-  private val sinkFactory: (logDir: File?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
+  private val sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
 ) : SuspendingCliktCommand(name) {
@@ -93,9 +94,9 @@ internal open class PromptedCommand(
       }
 
   /** The directory in which log files are written, or `null` when logging to a file is disabled. */
-  val logDir: File? by
+  val logDir: Path? by
     option("--log-dir", help = "Directory to write log files. Each run appends to a YYYY-MM-DD.log file.").convert {
-      File(it)
+      it.toPath()
     }
 
   /** The minimum log level that is emitted. Events below this level are silently dropped. */

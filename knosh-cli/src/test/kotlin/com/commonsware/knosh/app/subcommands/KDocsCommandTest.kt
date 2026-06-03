@@ -12,9 +12,11 @@ import dev.shivathapaa.logger.sink.TestSink
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import java.io.File
 import java.nio.file.Files
+import kotlin.io.path.createTempFile
+import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
+import okio.Path
 
 // ── test helpers ─────────────────────────────────────────────────────────────
 
@@ -32,7 +34,7 @@ private fun fakeKDocs(
   capturedPrompts: MutableList<String> = mutableListOf(),
   capturedAgentIds: MutableList<String> = mutableListOf(),
   capturedConfigs: MutableList<AgentRunConfig> = mutableListOf(),
-  sinkFactory: (File?, LogEventFormatter) -> LogSink = { _, _ -> NoOpSink() },
+  sinkFactory: (Path?, LogEventFormatter) -> LogSink = { _, _ -> NoOpSink() },
 ): KDocs {
   val responseList = if (responses.isNotEmpty()) responses else listOf(response)
   var callIndex = 0
@@ -107,8 +109,8 @@ val KDocsCommandTest by testSuite {
   // ── report structure ──────────────────────────────────────────────────────
 
   test("kdocs with a valid file exits with code 0") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -116,8 +118,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs output contains Modified section") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -125,8 +127,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs output contains Not Modified section") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -134,8 +136,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs output contains Could Not Process section") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -143,8 +145,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs with a valid file lists it under Not Modified when sentinel returned") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs(response = "NO_CHANGES").test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -153,8 +155,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs valid unchanged file shows none in Modified section") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs().test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -180,8 +182,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs with unreadable file reports it under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     tmp.toFile().setReadable(false)
 
     try {
@@ -196,8 +198,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs with mix of valid and invalid files categorizes each correctly") {
-    val validFile = Files.createTempFile("knosh-kdocs-test", ".kt")
-    validFile.toFile().writeText("// test")
+    val validFile = createTempFile("knosh-kdocs-test", ".kt")
+    validFile.writeText("// test")
     val invalidPath = "/nonexistent/file.kt"
 
     val result = fakeKDocs().test("--agentId test-agent ${validFile.toAbsolutePath()} $invalidPath")
@@ -209,8 +211,8 @@ val KDocsCommandTest by testSuite {
 
   test("kdocs with --log-dir uses the default sink factory") {
     val tmpDir = Files.createTempDirectory("knosh-kdocs-logdir")
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result =
       KDocs(executor = { _, _, _, _ -> "NO_CHANGES" })
@@ -230,8 +232,8 @@ val KDocsCommandTest by testSuite {
   // ── executor arguments ────────────────────────────────────────────────────
 
   test("executor receives a prompt containing the file path") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val prompts = mutableListOf<String>()
 
     fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -241,8 +243,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("executor receives the agentId") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val ids = mutableListOf<String>()
 
     fakeKDocs(capturedAgentIds = ids).test("--agentId my-kdocs-agent ${tmp.toAbsolutePath()}")
@@ -251,8 +253,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("executor receives allowedToolIds equal to readOnlyToolIds") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val configs = mutableListOf<AgentRunConfig>()
 
     fakeKDocs(capturedConfigs = configs).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -261,8 +263,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("prompt instructs agent that response must begin with the first character of the Kotlin source") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val prompts = mutableListOf<String>()
 
     fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -271,8 +273,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("prompt instructs agent not to revise or repeat its output") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val prompts = mutableListOf<String>()
 
     fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -281,8 +283,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("prompt instructs agent to preserve the first line of the original file") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val prompts = mutableListOf<String>()
 
     fakeKDocs(capturedPrompts = prompts).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -293,8 +295,8 @@ val KDocsCommandTest by testSuite {
   // ── first-line validation ──────────────────────────────────────────────────
 
   test("response with wrong first line is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val response = "import com.other.Thing\n\nval x = 1"
 
     val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -304,8 +306,8 @@ val KDocsCommandTest by testSuite {
 
   @Suppress("detekt:SleepInsteadOfDelay")
   test("response with wrong first line does not write to disk") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val lastModifiedBefore = tmp.toFile().lastModified()
     Thread.sleep(10)
     val response = "import com.other.Thing\n\nval x = 1"
@@ -316,8 +318,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("response with matching first line is written to disk") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val response = "package com.example\n\nval x = 2 // revised"
 
     fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -328,8 +330,8 @@ val KDocsCommandTest by testSuite {
   // ── retry on validation failure ────────────────────────────────────────────
 
   test("when first-line mismatch and --max-retries 1, executor is called twice") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val badResponse = "import com.other.Thing\n\nval x = 1"
     val goodResponse = "package com.example\n\nval x = 2"
     val prompts = mutableListOf<String>()
@@ -341,8 +343,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("retry prompt includes the expected first line") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val badResponse = "import com.other.Thing\n\nval x = 1"
     val goodResponse = "NO_CHANGES"
     val prompts = mutableListOf<String>()
@@ -354,8 +356,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("when retry succeeds the file is written and listed under Modified") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val badResponse = "import com.other.Thing\n\nval x = 1"
     val goodResponse = "package com.example\n\nval x = 2 // revised"
 
@@ -368,8 +370,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("when all retries exhausted the file is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val badResponse = "import com.other.Thing\n\nval x = 1"
 
     val result =
@@ -380,8 +382,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("when non-Kotlin response occurs and --max-retries 1, executor is called twice") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\nval x = 1")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\nval x = 1")
     val badResponse = "I cannot process this file."
     val goodResponse = "package com.example\n\nval x = 2"
     val prompts = mutableListOf<String>()
@@ -394,8 +396,8 @@ val KDocsCommandTest by testSuite {
 
   test("kdocs with --log-level INFO emits an info log entry") {
     val sink = TestSink()
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     KDocs(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "NO_CHANGES" })
       .test("--agentId test-agent --log-level INFO ${tmp.toAbsolutePath()}")
@@ -407,8 +409,8 @@ val KDocsCommandTest by testSuite {
 
   @Suppress("detekt:SleepInsteadOfDelay")
   test("when executor returns NO_CHANGES sentinel the file is not written") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// original")
     val lastModifiedBefore = tmp.toFile().lastModified()
     Thread.sleep(10)
 
@@ -418,8 +420,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("when executor returns revised content the file is rewritten and listed under Modified") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// line 1\n// original line 2")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// line 1\n// original line 2")
 
     val result = fakeKDocs(response = "// line 1\n// line 2").test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -428,8 +430,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("when executor returns null the file is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs(response = null).test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -438,8 +440,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("when executor throws an exception the file is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result =
       KDocs(sinkFactory = { _, _ -> NoOpSink() }, executor = { _, _, _, _ -> throw NetworkException("network error") })
@@ -453,8 +455,8 @@ val KDocsCommandTest by testSuite {
   // ── code fence stripping ───────────────────────────────────────────────────
 
   test("response wrapped in kotlin code fences is written without the fences") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// line 1\n// original line 2")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// line 1\n// original line 2")
     val fenced = "```kotlin\n// line 1\n// line 2\n```"
 
     fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -463,8 +465,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("response wrapped in plain code fences is written without the fences") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// line 1\n// original line 2")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// line 1\n// original line 2")
     val fenced = "```\n// line 1\n// line 2\n```"
 
     fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -473,8 +475,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("response wrapped in code fence with trailing content containing backticks is stripped correctly") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// revised code")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// revised code")
     // After the closing ```, the model appended prose containing ```.
     // lastIndexOf("```") would find the wrong boundary; line-by-line finds the correct one.
     val response = "```kotlin\n// revised code\n```\nSee the ``` example above."
@@ -485,9 +487,9 @@ val KDocsCommandTest by testSuite {
   }
 
   test("code fences wrapping Kotlin with embedded triple-backtick are stripped correctly") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
     val kotlinCode = "package com.example\n\nval FENCE = \"\"\"\n```\nmarkdown\n```\n\"\"\""
-    tmp.toFile().writeText(kotlinCode)
+    tmp.writeText(kotlinCode)
     val response = "```kotlin\n$kotlinCode\n```"
 
     fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -498,8 +500,8 @@ val KDocsCommandTest by testSuite {
   // ── kotlin validity check ────────────────────────────────────────────────
 
   test("multi-line non-Kotlin response is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val response = "I cannot process this file.\nIt appears to have a syntax error."
 
     val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -509,8 +511,8 @@ val KDocsCommandTest by testSuite {
 
   @Suppress("detekt:SleepInsteadOfDelay")
   test("multi-line non-Kotlin response does not write to disk") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// original")
     val lastModifiedBefore = tmp.toFile().lastModified()
     Thread.sleep(10)
     val response = "I cannot process this file.\nIt appears to have a syntax error."
@@ -521,8 +523,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("multi-line non-Kotlin response reports first line as the error reason") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val response = "I cannot process this file.\nIt appears to have a syntax error."
 
     val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -531,8 +533,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("response starting with 'package' is treated as valid Kotlin and written") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("package com.example\n\n// original")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("package com.example\n\n// original")
     val response = "package com.example\n\n// revised"
 
     fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -543,8 +545,8 @@ val KDocsCommandTest by testSuite {
   // ── last-block extraction ──────────────────────────────────────────────────
 
   test("response with preamble before code fence extracts and writes the Kotlin code") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// revised\n// original content")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// revised\n// original content")
     val response = "Now I'll write the revised file.\n\n```kotlin\n// revised\n// content\n```"
 
     val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -554,8 +556,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("response with multiple code blocks uses the last block") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// revised\n// original")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// revised\n// original")
     val response = "First attempt:\n\n```kotlin\n// first\n```\n\nRevised:\n\n```kotlin\n// revised\n// better\n```"
 
     fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -564,8 +566,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("response with preamble and non-Kotlin fenced content is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val response = "Here is a summary:\n\n```\nNo route to host\n```"
 
     val result = fakeKDocs(response = response).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -575,8 +577,8 @@ val KDocsCommandTest by testSuite {
 
   @Suppress("detekt:SleepInsteadOfDelay")
   test("response with preamble and non-Kotlin fenced content does not write to disk") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// original")
     val lastModifiedBefore = tmp.toFile().lastModified()
     Thread.sleep(10)
     val response = "Here is a summary:\n\n```\nNo route to host\n```"
@@ -589,8 +591,8 @@ val KDocsCommandTest by testSuite {
   // ── single-line response ──────────────────────────────────────────────────
 
   test("when executor returns a single-line response the file is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs(response = "No route to host").test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -600,8 +602,8 @@ val KDocsCommandTest by testSuite {
 
   @Suppress("detekt:SleepInsteadOfDelay")
   test("when executor returns a single-line response the file is not written") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// original")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// original")
     val lastModifiedBefore = tmp.toFile().lastModified()
     Thread.sleep(10)
 
@@ -613,8 +615,8 @@ val KDocsCommandTest by testSuite {
   test(
     "when executor returns a single-line response wrapped in code fences the file is listed under Could Not Process"
   ) {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val fenced = "```\nNo route to host\n```"
 
     val result = fakeKDocs(response = fenced).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -624,8 +626,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("when executor returns a bare opening fence the file is listed under Could Not Process") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
 
     val result = fakeKDocs(response = "```").test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -635,10 +637,10 @@ val KDocsCommandTest by testSuite {
   // ── parallel flag ─────────────────────────────────────────────────────────
 
   test("--parallel flag processes all files and reports them") {
-    val tmp1 = Files.createTempFile("knosh-kdocs-parallel-a", ".kt")
-    val tmp2 = Files.createTempFile("knosh-kdocs-parallel-b", ".kt")
-    tmp1.toFile().writeText("// test")
-    tmp2.toFile().writeText("// test")
+    val tmp1 = createTempFile("knosh-kdocs-parallel-a", ".kt")
+    val tmp2 = createTempFile("knosh-kdocs-parallel-b", ".kt")
+    tmp1.writeText("// test")
+    tmp2.writeText("// test")
 
     val result = fakeKDocs().test("--agentId test-agent --parallel ${tmp1.toAbsolutePath()} ${tmp2.toAbsolutePath()}")
 
@@ -657,8 +659,8 @@ val KDocsCommandTest by testSuite {
 
   test("--log-full-prompts flag is passed to executor as true") {
     var receivedFlag = false
-    val tmp = Files.createTempFile("knosh-test", ".kt")
-    tmp.toFile().writeText("fun hello() {}")
+    val tmp = createTempFile("knosh-test", ".kt")
+    tmp.writeText("fun hello() {}")
 
     val capturedConfigs = mutableListOf<AgentRunConfig>()
     fakeKDocs(capturedConfigs = capturedConfigs)
@@ -670,8 +672,8 @@ val KDocsCommandTest by testSuite {
 
   test("without --log-full-prompts flag executor receives false") {
     var receivedFlag = true
-    val tmp = Files.createTempFile("knosh-test", ".kt")
-    tmp.toFile().writeText("fun hello() {}")
+    val tmp = createTempFile("knosh-test", ".kt")
+    tmp.writeText("fun hello() {}")
 
     val capturedConfigs = mutableListOf<AgentRunConfig>()
     fakeKDocs(capturedConfigs = capturedConfigs).test("kdocs --agentId test-agent ${tmp.toAbsolutePath()}")
@@ -689,8 +691,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("kdocs uses 0.2 as default temperature when --temperature is not supplied") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val configs = mutableListOf<AgentRunConfig>()
 
     fakeKDocs(capturedConfigs = configs).test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -699,8 +701,8 @@ val KDocsCommandTest by testSuite {
   }
 
   test("--temperature overrides the KDocs default") {
-    val tmp = Files.createTempFile("knosh-kdocs-test", ".kt")
-    tmp.toFile().writeText("// test")
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
     val configs = mutableListOf<AgentRunConfig>()
 
     fakeKDocs(capturedConfigs = configs).test("--agentId test-agent --temperature 0.5 ${tmp.toAbsolutePath()}")

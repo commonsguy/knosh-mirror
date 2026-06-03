@@ -3,10 +3,10 @@ package com.commonsware.knosh.app
 import dev.shivathapaa.logger.core.LogEvent
 import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.sink.LogSink
-import java.io.BufferedWriter
-import java.io.File
-import java.io.FileWriter
 import java.time.LocalDate
+import okio.FileSystem
+import okio.Path
+import okio.buffer
 
 /**
  * A [LogSink] that appends formatted log events to a date-named file within a configurable directory.
@@ -16,26 +16,28 @@ import java.time.LocalDate
  *
  * @param logDir The directory in which the log file is written.
  * @param formatter Converts each [LogEvent] to a single string line; a timestamp prefix is prepended automatically.
+ * @param fileSystem The filesystem to use for writing; defaults to [FileSystem.SYSTEM].
  */
-internal class FileSink(logDir: File, formatter: LogEventFormatter) : LogSink {
-  private val writer: BufferedWriter
-  private val timestampedFormatter = TimestampedFormatter(formatter)
-
-  init {
-    logDir.mkdirs()
-    val file = File(logDir, "${LocalDate.now()}.log")
-    writer = BufferedWriter(FileWriter(file, true))
+internal class FileSink(
+  logDir: Path,
+  formatter: LogEventFormatter,
+  private val fileSystem: FileSystem = FileSystem.SYSTEM,
+) : LogSink {
+  private val sink = run {
+    fileSystem.createDirectories(logDir)
+    fileSystem.appendingSink(logDir / "${LocalDate.now()}.log").buffer()
   }
+  private val timestampedFormatter = TimestampedFormatter(formatter)
 
   /** Formats [event] and appends it as a single line to the log file. */
   override fun emit(event: LogEvent) {
-    writer.write(timestampedFormatter.format(event))
-    writer.newLine()
-    writer.flush()
+    sink.writeUtf8(timestampedFormatter.format(event))
+    sink.writeUtf8("\n")
+    sink.flush()
   }
 
   /** Flushes buffered data to disk. */
   override fun flush() {
-    writer.flush()
+    sink.flush()
   }
 }
