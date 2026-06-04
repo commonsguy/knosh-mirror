@@ -338,4 +338,247 @@ val FilePromptedCommandTest by testSuite {
 
     result.statusCode shouldNotBe 0
   }
+
+  // --- Mustache interpolation tests ---
+
+  test("required string option value is interpolated into template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Hello {{ name }}",
+        options = listOf(CommandOptionSpec("name", null, OptionType.StringType, required = true, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("--name Alice")
+
+    capturedPrompt shouldBe "Hello Alice"
+  }
+
+  test("absent optional string option renders empty in template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Value: {{ name }}",
+        options = listOf(CommandOptionSpec("name", null, OptionType.StringType, required = false, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("")
+
+    capturedPrompt shouldBe "Value: "
+  }
+
+  test("required int option value is interpolated into template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Count: {{ count }}",
+        options = listOf(CommandOptionSpec("count", null, OptionType.IntType, required = true, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("--count 42")
+
+    capturedPrompt shouldBe "Count: 42"
+  }
+
+  test("absent optional int option renders empty in template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Count: {{ count }}",
+        options = listOf(CommandOptionSpec("count", null, OptionType.IntType, required = false, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("")
+
+    capturedPrompt shouldBe "Count: "
+  }
+
+  test("required float option value is interpolated into template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Ratio: {{ ratio }}",
+        options = listOf(CommandOptionSpec("ratio", null, OptionType.FloatType, required = true, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("--ratio 0.5")
+
+    capturedPrompt shouldBe "Ratio: 0.5"
+  }
+
+  test("absent optional float option renders empty in template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Ratio: {{ ratio }}",
+        options = listOf(CommandOptionSpec("ratio", null, OptionType.FloatType, required = false, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("")
+
+    capturedPrompt shouldBe "Ratio: "
+  }
+
+  test("boolean flag present enables section in template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "{{#verbose}}verbose on{{/verbose}}",
+        options =
+          listOf(CommandOptionSpec("verbose", null, OptionType.BooleanFlagType, required = false, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("--verbose")
+
+    capturedPrompt shouldBe "verbose on"
+  }
+
+  test("boolean flag absent suppresses section in template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "{{#verbose}}verbose on{{/verbose}}",
+        options =
+          listOf(CommandOptionSpec("verbose", null, OptionType.BooleanFlagType, required = false, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("")
+
+    capturedPrompt shouldBe ""
+  }
+
+  test("choice option value is interpolated into template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Color: {{ color }}",
+        options =
+          listOf(
+            CommandOptionSpec(
+              "color",
+              null,
+              OptionType.ChoiceType(listOf("red", "green", "blue")),
+              required = false,
+              multiple = false,
+            )
+          ),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("--color red")
+
+    capturedPrompt shouldBe "Color: red"
+  }
+
+  test("file option value is interpolated into template") {
+    var capturedPrompt: String? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "File: {{ output }}",
+        options = listOf(CommandOptionSpec("output", null, OptionType.FileType, required = false, multiple = false)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          capturedPrompt = prompt
+          "ok"
+        },
+      )
+      .test("--output out.txt")
+
+    capturedPrompt shouldBe "File: out.txt"
+  }
 }

@@ -67,6 +67,21 @@ You can write whatever instructions you need here.
     | `choice` | One of the listed values | Requires a `choices` list |
     | `file` | A filesystem path | The parent directory must exist; the file itself need not |
 
+### Prompt Body as Mustache Template
+
+The body of a command file is a [Mustache](https://mustache.github.io/) template. When the command runs, Knosh injects each scalar (non-`multiple`) option value into the template context using the option name as the key.
+
+- **String, int, float, choice, file** — `{{ optionName }}` is replaced with the supplied value. If an optional option is absent, the tag renders as an empty string.
+- **Boolean flags** — use `{{#flag}}…{{/flag}}` to include a section only when `--flag` is passed, and `{{^flag}}…{{/flag}}` for the inverse. The `{{ flag }}` interpolation tag always renders empty.
+
+Example prompt body:
+
+```markdown
+Summarise `{{ file }}` in {{ format }} format.
+{{#verbose}}Include a section-by-section breakdown.{{/verbose}}
+{{#max-words}}Keep the summary within {{ max-words }} words.{{/max-words}}
+```
+
 ### Command Name
 
 The subcommand name is derived from the filename: the `.md` extension is stripped. For example, `review-pr.md` becomes the `review-pr` subcommand.
@@ -139,10 +154,9 @@ options:
     type: boolean
 ---
 
-Summarise the file provided via --file.
-Use the format specified by --format (default: plain).
-If --max-words is given, keep the summary within that word count.
-If --verbose is set, include a section-by-section breakdown.
+Summarise `{{ file }}` in {{ format }} format.
+{{#verbose}}Include a section-by-section breakdown.{{/verbose}}
+{{#max-words}}Keep the summary within {{ max-words }} words.{{/max-words}}
 ```
 
 Then run:

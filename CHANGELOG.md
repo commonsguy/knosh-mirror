@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- File-defined commands: the prompt body is now a [Mustache](https://mustache.github.io/) template. Scalar (non-`multiple`) option values are injected into the template context by option name, so `{{ optionName }}` in the prompt body is replaced with the value supplied via `--optionName`. String, int, float, choice, and file option values are interpolated as text; boolean flag options control `{{#flag}}…{{/flag}}` sections (present = section renders; absent = section is suppressed).
 - File-defined commands can now declare typed CLI options in their YAML frontmatter via an `options` sequence. Each entry specifies a `name`, `type` (`string`, `int`, `float`, `boolean`, `choice`, or `file`), optional `help` text, and `required`/`multiple` flags. Options are parsed and validated by the CLI at invocation time; their values will be made available to the prompt template in a future release.
 - File-defined commands: drop Markdown files into `~/.config/knosh/commands/` to add new subcommands. Each file's body is the prompt; frontmatter selects the agent.
 - `list-commands` subcommand to list file-defined commands.

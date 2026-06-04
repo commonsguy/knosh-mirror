@@ -28,6 +28,9 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import net.orandja.ktm.Ktm
+import net.orandja.ktm.render
+import net.orandja.ktm.toMustacheDocument
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -76,14 +79,27 @@ internal class FilePromptedCommand(
     super.run()
 
     val resolvedAgent = agentIdOption ?: command.agentId
-    val ctx = LogContext(mapOf("agentId" to resolvedAgent, "requestId" to UUID.randomUUID().toString()))
+    val logContext = LogContext(mapOf("agentId" to resolvedAgent, "requestId" to UUID.randomUUID().toString()))
     val scope = CoroutineScope(SupervisorJob())
+    val templateContext =
+      Ktm.ctx.make {
+        for (spec in command.options.filterNot { it.multiple }) {
+          @Suppress("UNCHECKED_CAST") val rawValue = (optionDelegates[spec.name] as OptionDelegate<Any?>).value
+          when (spec.type) {
+            OptionType.BooleanFlagType -> spec.name by (rawValue as Boolean)
+            OptionType.IntType,
+            OptionType.FloatType -> spec.name by (rawValue as Number?)?.toString()
+            else -> spec.name by (rawValue as String?)
+          }
+        }
+      }
+    val template = command.promptBody.toMustacheDocument()
 
     try {
-      withLogContext(ctx) {
+      withLogContext(logContext) {
         val response =
           executor(
-            command.promptBody,
+            template.render(templateContext),
             resolvedAgent,
             scope,
             AgentRunConfig(
