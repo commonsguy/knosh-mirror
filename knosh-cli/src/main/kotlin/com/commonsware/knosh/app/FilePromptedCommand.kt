@@ -43,11 +43,13 @@ import okio.Path.Companion.toPath
  * dynamically with Clikt at construction time and their parsed values are available via [optionDelegates].
  *
  * @param command the parsed file-defined command this instance executes
+ * @param fileSystem the [FileSystem] used for reading and writing files; override in tests
  * @param sinkFactory creates the [LogSink] for this run; override in tests
  * @param executor runs the prompt against the agent; injected for testing
  */
 internal class FilePromptedCommand(
   private val command: CommandSpec,
+  private val fileSystem: FileSystem = FileSystem.SYSTEM,
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
@@ -89,8 +91,6 @@ internal class FilePromptedCommand(
     try {
       withLogContext(logContext) {
         for ((index, combo) in combinations.withIndex()) {
-          if (index > 0) echo("")
-
           val templateContext =
             Ktm.ctx.make {
               for ((name, value) in scalarBindings) when (value) {
@@ -113,7 +113,14 @@ internal class FilePromptedCommand(
               ),
             )
 
-          echo(response)
+          val outPath = command.outputFile?.let { resolveOutputPath(it, scalarBindings, combo) }
+
+          if (outPath != null) {
+            fileSystem.write(outPath.toPath()) { writeUtf8(response ?: "") }
+          } else {
+            if (index > 0) echo("")
+            echo(response)
+          }
         }
       }
     } finally {
@@ -154,7 +161,7 @@ internal class FilePromptedCommand(
         val path = value.toPath()
         val parent = path.parent
 
-        if (parent != null && !FileSystem.SYSTEM.exists(parent)) {
+        if (parent != null && !fileSystem.exists(parent)) {
           fail("parent directory does not exist: $parent")
         }
         value
@@ -186,7 +193,9 @@ internal class FilePromptedCommand(
       if (strings.isNotEmpty()) dims += spec.name to strings
     }
 
-    if (extraArgs.isNotEmpty()) dims += "__extra" to extraArgs
+    val extraKey = command.trailingArgsName ?: "__extra"
+
+    if (extraArgs.isNotEmpty()) dims += extraKey to extraArgs
 
     return dims
   }
@@ -211,4 +220,25 @@ internal class FilePromptedCommand(
     dims.fold(listOf(emptyList())) { acc, (name, values) ->
       acc.flatMap { combo -> values.map { combo + (name to it) } }
     }
+
+  private fun resolveOutputPath(
+    outputFile: String,
+    scalarBindings: List<Pair<String, Any?>>,
+    combo: List<Pair<String, String>>,
+  ): String {
+    if (command.options.any { it.multiple && it.name == outputFile }) {
+      return combo.first { it.first == outputFile }.second
+    }
+
+    val ctx =
+      Ktm.ctx.make {
+        for ((name, value) in scalarBindings) when (value) {
+          is Boolean -> name by value
+          else -> name by (value as String?)
+        }
+        for ((name, value) in combo) name by value
+      }
+
+    return outputFile.toMustacheDocument().render(ctx)
+  }
 }

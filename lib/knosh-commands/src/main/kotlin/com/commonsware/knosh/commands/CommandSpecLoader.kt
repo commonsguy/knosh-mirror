@@ -65,6 +65,12 @@ private sealed interface OptionParseResult {
   class Err(val error: CommandLoadError) : OptionParseResult
 }
 
+private sealed interface ValidationResult {
+  class Ok : ValidationResult
+
+  class Err(val error: CommandLoadError) : ValidationResult
+}
+
 @Suppress("ReturnCount", "UnreachableCode")
 private fun parseOne(
   name: String,
@@ -109,7 +115,21 @@ private fun parseOne(
     }
   }
 
-  return ParseResult.Ok(CommandSpec(name, description, agentId, body.trim(), options))
+  val trailingArgsName = frontmatter.trailingArgsName?.trim()?.takeIf { it.isNotEmpty() }
+
+  val trailingArgsValidation = validateTrailingArgsName(name, trailingArgsName, options)
+  if (trailingArgsValidation is ValidationResult.Err) {
+    return ParseResult.Err(trailingArgsValidation.error)
+  }
+
+  val outputFile = frontmatter.outputFile?.trim()?.takeIf { it.isNotEmpty() }
+
+  val outputFileValidation = validateOutputFile(name, outputFile, options)
+  if (outputFileValidation is ValidationResult.Err) {
+    return ParseResult.Err(outputFileValidation.error)
+  }
+
+  return ParseResult.Ok(CommandSpec(name, description, agentId, body.trim(), options, trailingArgsName, outputFile))
 }
 
 @Suppress("ReturnCount")
@@ -146,4 +166,41 @@ private fun parseOptionEntry(commandName: String, index: Int, dto: OptionEntryDt
     }
 
   return OptionParseResult.Ok(CommandOptionSpec(dto.name, dto.help, optionType, dto.required, dto.multiple))
+}
+
+private fun validateTrailingArgsName(
+  name: String,
+  trailingArgsName: String?,
+  options: List<CommandOptionSpec>,
+): ValidationResult {
+  if (trailingArgsName != null) {
+    val optionNames = options.map { it.name }.toSet()
+
+    if (trailingArgsName in optionNames) {
+      return ValidationResult.Err(
+        CommandLoadError.Malformed(
+          name,
+          "trailingArgsName '$trailingArgsName' conflicts with the declared option name '$trailingArgsName'",
+        )
+      )
+    }
+  }
+  return ValidationResult.Ok()
+}
+
+private fun validateOutputFile(name: String, outputFile: String?, options: List<CommandOptionSpec>): ValidationResult {
+  if (outputFile != null) {
+    val isMultipleName = options.any { it.multiple && it.name == outputFile }
+    val isMustache = outputFile.contains("{{")
+
+    if (!isMultipleName && !isMustache) {
+      return ValidationResult.Err(
+        CommandLoadError.Malformed(
+          name,
+          "outputFile '$outputFile' must either match a multiple option name or be a Mustache template containing '{{'",
+        )
+      )
+    }
+  }
+  return ValidationResult.Ok()
 }

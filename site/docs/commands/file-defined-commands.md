@@ -55,6 +55,8 @@ You can write whatever instructions you need here.
     | `required` | no | When `true`, the CLI fails if the option is not supplied. Default: `false`. Ignored for `boolean`. |
     | `multiple` | no | When `true`, the option may be supplied multiple times; values are collected as a list. Default: `false`. Ignored for `boolean`. |
     | `choices` | when `type: choice` | List of accepted values. Required and must be non-empty when `type` is `choice`. |
+    | `trailingArgsName` | no | Name used as the Mustache context key for trailing positional arguments. Defaults to `__extra` when absent. Must not conflict with any declared option name. |
+    | `outputFile` | no | Where to write each iteration's LLM output instead of stdout. Must either match the name of a `multiple` option exactly, or be a Mustache template (contains `{{ }}`). The file is overwritten silently if it already exists. |
 
     **Type reference:**
 
@@ -86,7 +88,7 @@ Summarise `{{ file }}` in {{ format }} format.
 
 When a command declares one or more options with `multiple: true`, Knosh renders the prompt body once for each element of the Cartesian product of all `multiple`-option value lists. Each iteration's value is bound into the template context under the option name, so `{{ optionName }}` resolves to that iteration's value.
 
-Trailing positional arguments (everything after the named options) participate in the product as a `multiple` dimension named `__extra`. The option name `__extra` is therefore reserved — declaring an option with that name in YAML frontmatter is a load-time error.
+Trailing positional arguments (everything after the named options) participate in the product as a `multiple` dimension. By default the key is `__extra`; set `trailingArgsName` in the frontmatter to use a different key. The name `__extra` remains reserved and cannot be declared as a regular option name regardless of whether `trailingArgsName` is set.
 
 An empty `multiple`-option value list (none supplied on the command line) is dropped from the product instead of zeroing it out, so a command with no `multiple` values supplied still renders exactly once and the corresponding `{{ name }}` tag renders as an empty string.
 
@@ -115,6 +117,32 @@ invoking `knosh <cmd> --tag foo --tag bar --output a.txt --output b.txt` renders
 - `Tag foo → b.txt`
 - `Tag bar → a.txt`
 - `Tag bar → b.txt`
+
+### Output File
+
+Set `outputFile` in the frontmatter to direct each iteration's LLM response to a file instead of stdout:
+
+- **Option-name form** — set `outputFile` to the exact name of a `multiple` option (without `--`). Each iteration writes to the path that option supplied for that iteration.
+- **Mustache template form** — set `outputFile` to a Mustache template (any value containing `{{ }}`). The template is rendered with the same context used for the prompt; the result is used as the file path.
+
+If the file already exists it is overwritten silently. No output is printed to stdout for iterations that write to a file.
+
+Example:
+
+```markdown
+---
+agent: kdoc-updater
+outputFile: src
+options:
+  - name: src
+    type: file
+    multiple: true
+---
+
+Update the KDoc comments in `{{ src }}`. Return the entire file with updated comments only.
+```
+
+Invoking `knosh <cmd> --src Foo.kt --src Bar.kt` sends two prompts and writes each response back to `Foo.kt` and `Bar.kt` respectively.
 
 ### Command Name
 

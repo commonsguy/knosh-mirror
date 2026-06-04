@@ -10,6 +10,9 @@ import dev.drewhamilton.poko.Poko
  * @property agentId the agent ID to run the prompt against, from the `agent` frontmatter key
  * @property promptBody the Markdown body that is sent verbatim as the prompt
  * @property options the CLI options declared in the `options` frontmatter key; empty when absent
+ * @property trailingArgsName the name used as the Mustache context key for trailing positional arguments, or `null` to
+ *   default to `__extra`
+ * @property outputFile the output file path (option name or Mustache template), or `null` to print responses to stdout
  */
 @Poko
 public class CommandSpec(
@@ -18,4 +21,6 @@ public class CommandSpec(
   public val agentId: String,
   public val promptBody: String,
   public val options: List<CommandOptionSpec> = emptyList(),
+  public val trailingArgsName: String? = null,
+  public val outputFile: String? = null,
 )

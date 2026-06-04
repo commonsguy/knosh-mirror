@@ -598,4 +598,209 @@ val CommandSpecLoaderTest by testSuite {
     ex.errors.single() shouldBe instanceOf<CommandLoadError.Malformed>()
     ex.errors.single().message shouldContain "__extra"
   }
+
+  test("trailingArgsName is loaded from frontmatter") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        trailingArgsName: files
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().trailingArgsName shouldBe "files"
+  }
+
+  test("trailingArgsName defaults to null when absent") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") { writeUtf8("---\nagent: a\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().trailingArgsName shouldBe null
+  }
+
+  test("trailingArgsName that conflicts with a declared option name is a load error") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        trailingArgsName: tag
+        options:
+          - name: tag
+            type: string
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+      }
+
+    ex.errors.single() shouldBe instanceOf<CommandLoadError.Malformed>()
+    ex.errors.single().message shouldContain "trailingArgsName"
+  }
+
+  test("whitespace-only trailingArgsName is treated as absent") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") { writeUtf8("---\nagent: a\ntrailingArgsName: \"   \"\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().trailingArgsName shouldBe null
+  }
+
+  test("outputFile matching a multiple option name is valid") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        outputFile: src
+        options:
+          - name: src
+            type: file
+            multiple: true
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().outputFile shouldBe "src"
+  }
+
+  test("outputFile that is a Mustache template is valid") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        outputFile: "{{ name }}.txt"
+        options:
+          - name: name
+            type: string
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().outputFile shouldBe "{{ name }}.txt"
+  }
+
+  test("outputFile defaults to null when absent") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") { writeUtf8("---\nagent: a\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().outputFile shouldBe null
+  }
+
+  test("outputFile that is neither a multiple option name nor a Mustache template is a load error") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        outputFile: out.txt
+        options:
+          - name: src
+            type: file
+            multiple: true
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+      }
+
+    ex.errors.single() shouldBe instanceOf<CommandLoadError.Malformed>()
+    ex.errors.single().message shouldContain "outputFile"
+  }
+
+  test("outputFile that names a non-multiple option is a load error") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        outputFile: src
+        options:
+          - name: src
+            type: file
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+      }
+
+    ex.errors.single() shouldBe instanceOf<CommandLoadError.Malformed>()
+    ex.errors.single().message shouldContain "outputFile"
+  }
+
+  test("whitespace-only outputFile is treated as absent") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") { writeUtf8("---\nagent: a\noutputFile: \"   \"\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().outputFile shouldBe null
+  }
 }

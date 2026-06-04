@@ -11,12 +11,16 @@ import kotlinx.serialization.Serializable
  * @property agent the agent ID from the `agent` key, or `null` when the key is absent
  * @property description optional human-readable description from the `description` key
  * @property options the list of option entries; empty when the `options` key is absent
+ * @property trailingArgsName optional name used as the Mustache context key for trailing positional arguments
+ * @property outputFile optional path (option name or Mustache template) for each iteration's LLM output
  */
 @Serializable
 internal data class CommandFrontmatter(
   val agent: String? = null,
   val description: String? = null,
   val options: List<OptionEntryDto> = emptyList(),
+  val trailingArgsName: String? = null,
+  val outputFile: String? = null,
 )
 
 /**

@@ -10,6 +10,8 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.CoroutineScope
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 val FilePromptedCommandTest by testSuite {
   val sampleCommand = CommandSpec("review", "Review changes", "code-reviewer", "Please review my code.")
@@ -835,5 +837,134 @@ val FilePromptedCommandTest by testSuite {
         .test("--tag a --tag b --tag c")
 
     result.output shouldBe "resp1\n\nresp2\n\nresp3\n"
+  }
+
+  test("trailingArgsName is used as the template key for extra args") {
+    val prompts = mutableListOf<String>()
+    val cmd = CommandSpec("cmd", null, "code-reviewer", "File: {{ src }}", trailingArgsName = "src")
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("alpha beta")
+
+    prompts shouldBe listOf("File: alpha", "File: beta")
+  }
+
+  test("__extra is used when trailingArgsName is null") {
+    val prompts = mutableListOf<String>()
+    val cmd = CommandSpec("cmd", null, "code-reviewer", "Arg: {{ __extra }}")
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("x y")
+
+    prompts shouldBe listOf("Arg: x", "Arg: y")
+  }
+
+  test("outputFile matching a multiple option name writes output to the option's path per iteration") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Process {{ src }}",
+        options = listOf(CommandOptionSpec("src", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "src",
+      )
+
+    val result =
+      FilePromptedCommand(
+          command = cmd,
+          fileSystem = fs,
+          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig -> "result for $prompt" },
+        )
+        .test("--src /out/a.txt --src /out/b.txt")
+
+    result.output shouldBe ""
+    fs.read("/out/a.txt".toPath()) { readUtf8() } shouldBe "result for Process /out/a.txt"
+    fs.read("/out/b.txt".toPath()) { readUtf8() } shouldBe "result for Process /out/b.txt"
+  }
+
+  test("outputFile as Mustache template renders path per iteration and writes output there") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Process {{ name }}",
+        options = listOf(CommandOptionSpec("name", null, OptionType.StringType, required = false, multiple = true)),
+        outputFile = "/out/{{ name }}.txt",
+      )
+
+    val result =
+      FilePromptedCommand(
+          command = cmd,
+          fileSystem = fs,
+          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig -> "done: $prompt" },
+        )
+        .test("--name foo --name bar")
+
+    result.output shouldBe ""
+    fs.read("/out/foo.txt".toPath()) { readUtf8() } shouldBe "done: Process foo"
+    fs.read("/out/bar.txt".toPath()) { readUtf8() } shouldBe "done: Process bar"
+  }
+
+  test("null outputFile still prints responses to stdout with blank-line separators") {
+    var i = 0
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Tag: {{ tag }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    val result =
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "r${++i}" })
+        .test("--tag a --tag b")
+
+    result.output shouldBe "r1\n\nr2\n"
+  }
+
+  test("outputFile overwrites existing file content") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+    fs.write("/out/a.txt".toPath()) { writeUtf8("old content") }
+
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "body",
+        options = listOf(CommandOptionSpec("src", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "src",
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        fileSystem = fs,
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "new content" },
+      )
+      .test("--src /out/a.txt")
+
+    fs.read("/out/a.txt".toPath()) { readUtf8() } shouldBe "new content"
   }
 }
