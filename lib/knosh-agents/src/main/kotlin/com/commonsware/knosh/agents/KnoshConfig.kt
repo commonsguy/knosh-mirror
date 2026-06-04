@@ -48,6 +48,7 @@ private fun readJsonEntries(file: Path, fileSystem: FileSystem, strict: Boolean)
 
   return try {
     val text = fileSystem.read(file) { readUtf8() }
+
     (json.parseToJsonElement(text) as JsonObject).toMap()
   } catch (e: OkioIOException) {
     handleConfigReadError(file, e, strict)

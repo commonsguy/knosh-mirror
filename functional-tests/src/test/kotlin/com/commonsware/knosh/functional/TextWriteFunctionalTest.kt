@@ -12,6 +12,7 @@ import kotlin.io.path.readText
 val TextWriteFunctionalTest by testSuite {
   test("agent calls text-write tool and creates the file with the requested content") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       val targetFile = workDir.resolve("result.txt")
 

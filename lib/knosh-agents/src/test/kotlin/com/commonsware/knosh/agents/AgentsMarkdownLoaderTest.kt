@@ -30,6 +30,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("returns global body when only global file exists") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(configDir, "Always be concise.")
 
     val result = loadAgentsMarkdown(configDir, workingDir, fs)
@@ -39,6 +40,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("returns local body when only local file exists") {
     val fs = FakeFileSystem()
+
     fs.writeLocal(workingDir, "Prefer short answers.")
 
     val result = loadAgentsMarkdown(configDir, workingDir, fs)
@@ -48,6 +50,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("returns global first then local when both files exist") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(configDir, "Global instructions.")
     fs.writeLocal(workingDir, "Local instructions.")
 
@@ -58,6 +61,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("strips frontmatter from global file") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(configDir, "---\nkey: value\n---\nGlobal body.")
 
     val result = loadAgentsMarkdown(configDir, workingDir, fs)
@@ -67,6 +71,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("strips frontmatter from local file") {
     val fs = FakeFileSystem()
+
     fs.writeLocal(workingDir, "---\nkey: value\n---\nLocal body.")
 
     val result = loadAgentsMarkdown(configDir, workingDir, fs)
@@ -76,6 +81,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("uses full content when global file has no frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(configDir, "No frontmatter here.")
 
     val result = loadAgentsMarkdown(configDir, workingDir, fs)
@@ -85,6 +91,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("excludes blank global file") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(configDir, "   \n  ")
     fs.writeLocal(workingDir, "Local content.")
 
@@ -95,6 +102,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("excludes blank local file") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(configDir, "Global content.")
     fs.writeLocal(workingDir, "   \n  ")
 
@@ -105,6 +113,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("returns empty list when both files are blank") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(configDir, "   ")
     fs.writeLocal(workingDir, "   ")
 
@@ -153,6 +162,7 @@ val AgentsMarkdownLoaderTest by testSuite {
 
   test("file with frontmatter but blank body is excluded from results") {
     val fs = FakeFileSystem()
+
     fs.writeGlobal(
       configDir,
       """

@@ -44,6 +44,7 @@ val SinksTest by testSuite {
     sink.flush()
 
     val expectedName = "${LocalDate.now()}.log"
+
     FileSystem.SYSTEM.exists(dir / expectedName).shouldBeTrue()
   }
 
@@ -55,6 +56,7 @@ val SinksTest by testSuite {
     sink.flush()
 
     val expectedName = "${LocalDate.now()}.log"
+
     FileSystem.SYSTEM.source(dir / expectedName).buffer().use { it.readUtf8() } shouldContain "hello from test"
   }
 
@@ -104,12 +106,14 @@ val SinksTest by testSuite {
     val sink = FileSink(dir, LogFormatters.compact(showEmoji = false))
 
     val event = sampleEvent("ts-test")
+
     sink.emit(event)
     sink.flush()
 
     val expectedName = "${LocalDate.now()}.log"
     val content = FileSystem.SYSTEM.source(dir / expectedName).buffer().use { it.readUtf8() }.trim()
     val pattern = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z .*""")
+
     content shouldMatch pattern
   }
 }

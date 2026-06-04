@@ -8,6 +8,7 @@ import kotlin.io.path.writeText
 val TextReadFunctionalTest by testSuite {
   test("agent calls text-read tool when asked to read a file") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       val testFile = workDir.resolve("secret.txt")
 

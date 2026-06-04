@@ -22,6 +22,7 @@ val GlobToolTest by testSuite {
       test("simple pattern matches files at root level by extension") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "simple-pattern"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.write(root / "a.kt") { writeUtf8("") }
         fakeCtx.fakeFs.write(root / "b.kt") { writeUtf8("") }
@@ -37,6 +38,7 @@ val GlobToolTest by testSuite {
       test("recursive glob matches files in subdirectories") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "recursive-glob"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.createDirectories(root / "src" / "sub")
         fakeCtx.fakeFs.write(root / "src" / "Foo.kt") { writeUtf8("") }
@@ -51,6 +53,7 @@ val GlobToolTest by testSuite {
       test("non-recursive pattern does not match files in subdirectories") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "non-recursive"
+
         fakeCtx.fakeFs.createDirectories(root / "src")
         fakeCtx.fakeFs.write(root / "Foo.kt") { writeUtf8("") }
         fakeCtx.fakeFs.write(root / "src" / "Bar.kt") { writeUtf8("") }
@@ -66,6 +69,7 @@ val GlobToolTest by testSuite {
       test("pattern with no matches returns 'No files found'") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "no-matches"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.write(root / "Foo.kt") { writeUtf8("") }
         fakeCtx.fakeFs.write(root / "Bar.kt") { writeUtf8("") }
@@ -80,6 +84,7 @@ val GlobToolTest by testSuite {
       test("results are sorted with most recently modified file first") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "sort-test"
+
         fakeCtx.fakeFs.createDirectories(root)
 
         fakeCtx.fakeFs.write(root / "older.kt") { writeUtf8("") }
@@ -98,7 +103,9 @@ val GlobToolTest by testSuite {
       test("results are truncated at 100 with note appended") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "truncation-test"
+
         fakeCtx.fakeFs.createDirectories(root)
+
         for (i in 1..101) {
           fakeCtx.fakeFs.write(root / "file$i.kt") { writeUtf8("") }
         }
@@ -114,6 +121,7 @@ val GlobToolTest by testSuite {
       test("explicit path argument scopes search to that subdirectory") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "scoped-search"
+
         fakeCtx.fakeFs.createDirectories(root / "src" / "sub")
         fakeCtx.fakeFs.createDirectories(root / "other" / "sub")
         fakeCtx.fakeFs.write(root / "src" / "sub" / "Foo.kt") { writeUtf8("") }
@@ -128,6 +136,7 @@ val GlobToolTest by testSuite {
       test("relative path argument is resolved against working directory") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val subDir = fakeCtx.workDir / "my-project"
+
         fakeCtx.fakeFs.createDirectories(subDir)
 
         val result = tool.execute(args("*.nonexistent_ext_xyz", "my-project"))
@@ -156,6 +165,7 @@ val GlobToolTest by testSuite {
       test("path pointing to a file instead of a directory throws") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "file-test"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.write(root / "Foo.kt") { writeUtf8("") }
 
@@ -167,6 +177,7 @@ val GlobToolTest by testSuite {
       test("directories are excluded even when their name matches the pattern") { fakeCtx ->
         val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "dir-exclusion"
+
         fakeCtx.fakeFs.createDirectories(root / "foo.kt")
         fakeCtx.fakeFs.write(root / "bar.kt") { writeUtf8("") }
 

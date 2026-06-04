@@ -99,6 +99,7 @@ val InitResultTest by testSuite {
 
   test("initKnoshConfig returns Failure using FakeFileSystem when config already exists") {
     val fs = FakeFileSystem()
+
     initKnoshConfig(global = false, fileSystem = fs)
 
     val result = initKnoshConfig(global = false, fileSystem = fs)

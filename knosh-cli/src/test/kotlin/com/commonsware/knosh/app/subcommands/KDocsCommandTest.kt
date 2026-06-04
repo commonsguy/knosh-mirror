@@ -38,6 +38,7 @@ private fun fakeKDocs(
 ): KDocs {
   val responseList = if (responses.isNotEmpty()) responses else listOf(response)
   var callIndex = 0
+
   return KDocs(
     sinkFactory = sinkFactory,
     executor = { prompt, agentId, _: CoroutineScope, config ->
@@ -45,6 +46,7 @@ private fun fakeKDocs(
       capturedAgentIds += agentId
       capturedConfigs += config
       val result = responseList[minOf(callIndex, responseList.size - 1)]
+
       callIndex++
       result
     },
@@ -309,6 +311,7 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-kdocs-test", ".kt")
     tmp.writeText("package com.example\n\nval x = 1")
     val lastModifiedBefore = tmp.toFile().lastModified()
+
     Thread.sleep(10)
     val response = "import com.other.Thing\n\nval x = 1"
 
@@ -412,6 +415,7 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-kdocs-test", ".kt")
     tmp.writeText("// original")
     val lastModifiedBefore = tmp.toFile().lastModified()
+
     Thread.sleep(10)
 
     fakeKDocs(response = "NO_CHANGES").test("--agentId test-agent ${tmp.toAbsolutePath()}")
@@ -514,6 +518,7 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-kdocs-test", ".kt")
     tmp.writeText("// original")
     val lastModifiedBefore = tmp.toFile().lastModified()
+
     Thread.sleep(10)
     val response = "I cannot process this file.\nIt appears to have a syntax error."
 
@@ -580,6 +585,7 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-kdocs-test", ".kt")
     tmp.writeText("// original")
     val lastModifiedBefore = tmp.toFile().lastModified()
+
     Thread.sleep(10)
     val response = "Here is a summary:\n\n```\nNo route to host\n```"
 

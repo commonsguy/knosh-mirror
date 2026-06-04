@@ -22,16 +22,20 @@ private const val PROMPT_PREFIX_LENGTH = 80
 @Suppress("ReturnCount")
 private fun maybeRedact(text: String, full: Boolean): String {
   if (full) return text
+
   val newlineIndex = text.indexOf('\n')
   val hasNewline = newlineIndex >= 0
   val isLong = text.length > LONG_PROMPT_THRESHOLD
+
   if (!hasNewline && !isLong) return text
+
   val cutAt =
     when {
       hasNewline && isLong -> minOf(newlineIndex, PROMPT_PREFIX_LENGTH)
       hasNewline -> newlineIndex
       else -> PROMPT_PREFIX_LENGTH
     }
+
   return "${text.take(cutAt)}<redacted: ${text.length} chars>"
 }
 
@@ -94,6 +98,7 @@ public class KnoshApi(
     },
   ): String {
     val start = System.currentTimeMillis()
+
     promptLogger.info(attrs = { attr("agentId", agentId) }) { "prompt: ${maybeRedact(prompt, config.logFullPrompts)}" }
 
     var attempt = 0

@@ -47,6 +47,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("malformed frontmatter YAML throws AgentConfigException mentioning malformed frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "bad-yaml",
       """
@@ -65,6 +66,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("file with no frontmatter throws AgentConfigException mentioning frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeAgent("no-frontmatter", "Just a plain Markdown file with no YAML.")
 
     val ex = shouldThrow<AgentConfigException> { loadAgentConfig("no-frontmatter", allToolNames, agentsDir, fs) }
@@ -74,6 +76,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("missing model property throws AgentConfigException mentioning model") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "no-model",
       """
@@ -91,6 +94,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("model without slash throws AgentConfigException mentioning model") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "no-slash",
       """
@@ -108,6 +112,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("disable true throws AgentConfigException mentioning disabled") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "disabled",
       """
@@ -126,6 +131,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("minimal config with only model loads successfully") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "minimal",
       """
@@ -148,6 +154,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("all scalar properties are parsed correctly") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "full",
       """
@@ -170,6 +177,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("contextLength is parsed from YAML when present") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "with-context-length",
       """
@@ -188,6 +196,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("contextLength defaults to 131072 when absent") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "no-context-length",
       """
@@ -205,6 +214,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("non-integer contextLength throws AgentConfigException mentioning contextLength") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "bad-context-length",
       """
@@ -223,6 +233,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("system prompt is extracted from Markdown body") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "with-prompt",
       """
@@ -241,6 +252,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("simple permissions become single-entry lists with wildcard pattern") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "simple-perms",
       """
@@ -263,6 +275,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("complex permissions preserve pattern order") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "complex-perms",
       """
@@ -290,6 +303,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("mixed simple and complex permissions both parse") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "mixed-perms",
       """
@@ -316,6 +330,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("unknown tool names are filtered out of permission map") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "unknown-tool",
       """
@@ -337,6 +352,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("ask permission throws AgentConfigException mentioning ask and not supported") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "ask-perm",
       """
@@ -357,6 +373,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("invalid permission value throws AgentConfigException with value and tool name") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "bad-perm",
       """
@@ -377,6 +394,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("invalid permission value in complex entry throws AgentConfigException") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "bad-perm-complex",
       """
@@ -399,6 +417,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("external_directory entries are collected into externalDirectories map") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "ext-dirs",
       """
@@ -422,6 +441,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("external_directory does not appear in tool permissions map") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "ext-dirs-not-in-perms",
       """
@@ -446,6 +466,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("scalar external_directory value throws AgentConfigException") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "ext-dir-scalar",
       """
@@ -465,6 +486,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("no external_directory in YAML results in empty externalDirectories map") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "no-ext-dirs",
       """
@@ -482,6 +504,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("unknown frontmatter properties are ignored") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "extra-props",
       """
@@ -502,6 +525,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("file with opening --- but no closing --- throws AgentConfigException mentioning frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "unclosed-frontmatter",
       """
@@ -518,6 +542,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("external_directory entry with null value throws AgentConfigException mentioning external_directory") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "null-ext-dir-value",
       """
@@ -538,6 +563,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("complex tool permission with null value throws AgentConfigException mentioning tool name") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "null-complex-perm",
       """
@@ -558,6 +584,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("description is null when not in frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "no-desc",
       """
@@ -576,6 +603,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("description is parsed from frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "has-desc",
       """
@@ -595,6 +623,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("agent with temperature in frontmatter parses temperature correctly") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "temp-agent",
       """
@@ -614,6 +643,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("agent with contextLength in frontmatter parses contextLength correctly") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "ctx-agent",
       """
@@ -633,6 +663,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("agent with non-literal disable field treats disable as false") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "nondisable-agent",
       """
@@ -653,6 +684,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("agent with model as YAML map throws AgentConfigException mentioning model") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "mapmodel-agent",
       """
@@ -673,6 +705,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("agent with YAML list as tool permission value silently skips that entry") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "listperm-agent",
       """
@@ -694,6 +727,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("agent with invalid temperature value parses it as null") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "invalid-temp",
       """
@@ -713,6 +747,7 @@ val AgentConfigLoaderTest by testSuite {
 
   test("agent with non-boolean-string disable value treats agent as not disabled") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "maybe-disabled",
       """

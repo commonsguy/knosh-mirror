@@ -8,6 +8,7 @@ import kotlin.io.path.writeText
 val ListDirectoryTreeFunctionalTest by testSuite {
   test("agent calls list-directory-tree tool when asked to list a directory tree") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       workDir.resolve("file1.txt").writeText("one")
       workDir.resolve("file2.txt").writeText("two")

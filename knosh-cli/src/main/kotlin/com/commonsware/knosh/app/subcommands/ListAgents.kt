@@ -36,6 +36,7 @@ internal class ListAgents(
   /** Executes the command. */
   override suspend fun run() {
     val listing = executor()
+
     echo(formatListing(listing))
   }
 }
@@ -52,6 +53,7 @@ private fun formatListing(listing: AgentListing): String = buildString {
       agent.description?.let { appendLine("- **Description:** $it") }
       appendLine("- **Model:** ${agent.model}")
     }
+
     for (error in listing.errors) {
       appendLine()
       appendLine("## ${error.name}")

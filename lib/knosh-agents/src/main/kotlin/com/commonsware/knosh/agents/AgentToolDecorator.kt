@@ -13,16 +13,20 @@ private const val TOOL_RESULT_PREFIX_LENGTH = 80
 @Suppress("ReturnCount")
 private fun maybeRedact(text: String, full: Boolean): String {
   if (full) return text
+
   val newlineIndex = text.indexOf('\n')
   val hasNewline = newlineIndex >= 0
   val isLong = text.length > LONG_TOOL_RESULT_THRESHOLD
+
   if (!hasNewline && !isLong) return text
+
   val cutAt =
     when {
       hasNewline && isLong -> minOf(newlineIndex, TOOL_RESULT_PREFIX_LENGTH)
       hasNewline -> newlineIndex
       else -> TOOL_RESULT_PREFIX_LENGTH
     }
+
   return "${text.take(cutAt)}<redacted: ${text.length} chars>"
 }
 

@@ -11,6 +11,7 @@ import kotlin.io.path.writeText
 val MoveContentFunctionalTest by testSuite {
   test("agent calls move-content tool and moves the file") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       val sourceFile = workDir.resolve("source.txt")
       val destFile = workDir.resolve("destination.txt")

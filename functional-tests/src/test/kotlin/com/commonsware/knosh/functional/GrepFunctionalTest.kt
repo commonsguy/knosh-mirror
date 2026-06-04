@@ -8,6 +8,7 @@ import kotlin.io.path.writeText
 val GrepFunctionalTest by testSuite {
   test("agent calls grep tool when asked to search for text in files") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       workDir.resolve("haystack.txt").writeText("Looking for SEARCHME in this file")
 

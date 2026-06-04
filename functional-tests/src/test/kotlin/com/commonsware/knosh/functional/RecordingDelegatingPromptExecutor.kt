@@ -26,9 +26,11 @@ internal class RecordingDelegatingPromptExecutor(private val delegate: PromptExe
 
   override suspend fun execute(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Message.Assistant {
     val result = delegate.execute(prompt, model, tools)
+
     result.parts.filterIsInstance<MessagePart.Tool.Call>().forEach { toolCall ->
       recordedToolCallNames.add(toolCall.tool)
     }
+
     return result
   }
 

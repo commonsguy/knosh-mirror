@@ -22,6 +22,7 @@ val FileInfoToolTest by testSuite {
       test("existing file reports exists: true") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("hello") }
 
         val result = tool.execute(args(file.toString()))
@@ -55,6 +56,7 @@ val FileInfoToolTest by testSuite {
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
         val content = "hello world"
+
         fakeCtx.fakeFs.write(file) { writeUtf8(content) }
 
         val result = tool.execute(args(file.toString()))
@@ -65,6 +67,7 @@ val FileInfoToolTest by testSuite {
       test("directory size is reported as 0 bytes") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val dir = fakeCtx.workDir / "testdir"
+
         fakeCtx.fakeFs.createDirectories(dir)
 
         val result = tool.execute(args(dir.toString()))
@@ -77,6 +80,7 @@ val FileInfoToolTest by testSuite {
       test("regular file reports is-regular-file: true") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString()))
@@ -87,6 +91,7 @@ val FileInfoToolTest by testSuite {
       test("regular file reports is-directory: false") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString()))
@@ -97,6 +102,7 @@ val FileInfoToolTest by testSuite {
       test("regular file reports is-symbolic-link: N/A for FakeFileSystem") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString()))
@@ -107,6 +113,7 @@ val FileInfoToolTest by testSuite {
       test("NIO-only fields output N/A for FakeFileSystem-backed path") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "sample.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("hello") }
 
         val result = tool.execute(args(file.toString()))
@@ -120,6 +127,7 @@ val FileInfoToolTest by testSuite {
       test("directory reports is-directory: true") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val dir = fakeCtx.workDir / "testdir"
+
         fakeCtx.fakeFs.createDirectories(dir)
 
         val result = tool.execute(args(dir.toString()))
@@ -130,6 +138,7 @@ val FileInfoToolTest by testSuite {
       test("directory reports is-regular-file: false") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val dir = fakeCtx.workDir / "testdir"
+
         fakeCtx.fakeFs.createDirectories(dir)
 
         val result = tool.execute(args(dir.toString()))
@@ -142,6 +151,7 @@ val FileInfoToolTest by testSuite {
       test("last-modified timestamp matches ISO 8601 UTC format") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString()))
@@ -152,6 +162,7 @@ val FileInfoToolTest by testSuite {
       test("created timestamp outputs N/A for FakeFileSystem") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString()))
@@ -164,6 +175,7 @@ val FileInfoToolTest by testSuite {
       test("readable file reports readable: N/A for FakeFileSystem") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString()))
@@ -174,6 +186,7 @@ val FileInfoToolTest by testSuite {
       test("writable file reports writable: N/A for FakeFileSystem") { fakeCtx ->
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         val result = tool.execute(args(file.toString()))
@@ -187,6 +200,7 @@ val FileInfoToolTest by testSuite {
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val file1 = fakeCtx.workDir / "one.txt"
         val file2 = fakeCtx.workDir / "two.txt"
+
         fakeCtx.fakeFs.write(file1) { writeUtf8("one") }
         fakeCtx.fakeFs.write(file2) { writeUtf8("two") }
 
@@ -200,6 +214,7 @@ val FileInfoToolTest by testSuite {
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val existing = fakeCtx.workDir / "exists.txt"
         val missing = fakeCtx.workDir / "missing.txt"
+
         fakeCtx.fakeFs.write(existing) { writeUtf8("hi") }
 
         val result = tool.execute(args(existing.toString(), missing.toString()))
@@ -223,6 +238,7 @@ val FileInfoToolTest by testSuite {
         val tool = FileInfoTool(Dispatchers.Unconfined, fakeCtx.context)
         val relativeName = "relative-test.txt"
         val absolutePath = fakeCtx.workDir / relativeName
+
         fakeCtx.fakeFs.write(absolutePath) { writeUtf8("content") }
 
         val result = tool.execute(args(relativeName))

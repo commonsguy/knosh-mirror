@@ -23,6 +23,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/empty.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("{}") }
 
@@ -36,6 +37,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/ollama.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("""{"ollamaURL": "http://192.168.1.100:11434"}""") }
 
@@ -48,6 +50,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/agents.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("""{"agentsDir": "/custom/agents"}""") }
 
@@ -60,6 +63,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/both.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434", "agentsDir": "/my/agents"}""") }
 
@@ -73,6 +77,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/unknown.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434", "unknownKey": "value"}""") }
 
@@ -85,6 +90,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/invalid.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("not json {{{") }
 
@@ -97,6 +103,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/invalid2.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("not json {{{") }
 
@@ -110,6 +117,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/apikeys.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("{}") }
 
@@ -124,6 +132,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/anthropic.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("""{"anthropicApiKey": "sk-ant-test"}""") }
 
@@ -136,6 +145,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/mistral.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("""{"mistralApiKey": "mk-test"}""") }
 
@@ -148,6 +158,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val file = "/knosh-config-test/openai.json".toPath()
     val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(file.parent!!)
     fs.write(file) { writeUtf8("""{"openAiApiKey": "sk-test"}""") }
 
@@ -160,6 +171,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val globalFile = "/knosh-config-test/global.json".toPath()
     val localFile = "/knosh-config-test/local.json".toPath()
+
     fs.createDirectories(globalFile.parent!!)
     fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
     fs.write(localFile) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434"}""") }
@@ -173,6 +185,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val globalFile = "/knosh-config-test/global2.json".toPath()
     val localFile = "/knosh-config-test/local2.json".toPath()
+
     fs.createDirectories(globalFile.parent!!)
     fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
     fs.write(localFile) { writeUtf8("{}") }
@@ -186,6 +199,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val globalFile = "/knosh-config-test/global3.json".toPath()
     val localFile = "/knosh-config-test/local3.json".toPath()
+
     fs.createDirectories(globalFile.parent!!)
     fs.write(globalFile) { writeUtf8("{}") }
     fs.write(localFile) { writeUtf8("""{"ollamaURL": "http://10.0.0.1:11434"}""") }
@@ -199,6 +213,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val globalFile = "/knosh-config-test/global4.json".toPath()
     val localFile = "/knosh-config-test/local4.json".toPath()
+
     fs.createDirectories(globalFile.parent!!)
     fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
     fs.write(localFile) { writeUtf8("not json {{{") }
@@ -212,6 +227,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val globalFile = "/knosh-config-test/global5.json".toPath()
     val noLocal = "/knosh-config-test/missing.json".toPath()
+
     fs.createDirectories(globalFile.parent!!)
     fs.write(globalFile) { writeUtf8("""{"ollamaURL": "http://192.168.1.1:11434"}""") }
 
@@ -224,6 +240,7 @@ val KnoshConfigTest by testSuite {
     val fs = FakeFileSystem()
     val dir = "/knosh-config-dir-test".toPath()
     val noLocal = "/knosh-no-local/.knosh.json".toPath()
+
     fs.createDirectories(dir)
 
     shouldThrow<KnoshConfigException> {
@@ -246,6 +263,7 @@ val KnoshConfigTest by testSuite {
   test("KnoshConfig honors commandsDir override from JSON") {
     val fs = FakeFileSystem()
     val globalFile = "/k-cfg/knosh.json".toPath()
+
     fs.createDirectories(globalFile.parent!!)
     fs.write(globalFile) { writeUtf8("""{"commandsDir": "/custom/commands"}""") }
 

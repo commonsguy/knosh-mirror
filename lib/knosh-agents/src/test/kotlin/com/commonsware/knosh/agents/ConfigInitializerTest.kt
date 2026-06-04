@@ -43,10 +43,12 @@ val ConfigInitializerTest by testSuite {
 
   test("writeDefaultConfig throws ConfigInitException when file already exists") {
     val fs = FakeFileSystem()
+
     fs.createDirectories(defaultLocalConfigFile.parent!!)
     fs.write(defaultLocalConfigFile) { writeUtf8("{}") }
 
     val ex = shouldThrow<ConfigInitException> { writeDefaultConfig(global = false, fileSystem = fs) }
+
     ex.message shouldContain "already exists"
   }
 
@@ -69,6 +71,7 @@ val ConfigInitializerTest by testSuite {
 
   test("createGlobalAgentsDir is idempotent when directory already exists") {
     val fs = FakeFileSystem()
+
     fs.createDirectories(defaultGlobalAgentsDir)
 
     val result = createGlobalAgentsDir(fileSystem = fs)
@@ -90,6 +93,7 @@ val ConfigInitializerTest by testSuite {
 
   test("createGlobalCommandsDir is idempotent when directory already exists") {
     val fs = FakeFileSystem()
+
     fs.createDirectories(defaultGlobalCommandsDir)
 
     val path = createGlobalCommandsDir(fileSystem = fs)

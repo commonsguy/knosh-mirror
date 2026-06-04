@@ -21,12 +21,14 @@ val TextReadToolTest by testSuite {
 
       test("offset less than 1 throws") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "file.txt") { writeUtf8("hello") }
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/file.txt", offset = 0)) }
       }
 
       test("limit less than 1 throws") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "file.txt") { writeUtf8("hello") }
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/file.txt", limit = 0)) }
       }
@@ -53,6 +55,7 @@ val TextReadToolTest by testSuite {
 
       test("missing file with similar names includes suggestions") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "config.json") { writeUtf8("content") }
         // "config" is a substring of "config.json", so it matches the suggestion filter
         val missing = "/work/config"
@@ -63,6 +66,7 @@ val TextReadToolTest by testSuite {
 
       test("missing file whose name contains an existing entry's name includes that entry as a suggestion") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "bar.kt") { writeUtf8("content") }
 
         val missing = "/work/foobar.kt"
@@ -76,6 +80,7 @@ val TextReadToolTest by testSuite {
 
       test("reading a directory lists sorted entries with trailing slash for subdirs") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "beta.txt") { writeUtf8("b") }
         fakeCtx.fakeFs.write(fakeCtx.workDir / "alpha.txt") { writeUtf8("a") }
         fakeCtx.fakeFs.createDirectories(fakeCtx.workDir / "subdir")
@@ -93,6 +98,7 @@ val TextReadToolTest by testSuite {
 
       test("directory listing shows entry count when not truncated") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "a.txt") { writeUtf8("a") }
         fakeCtx.fakeFs.write(fakeCtx.workDir / "b.txt") { writeUtf8("b") }
 
@@ -103,6 +109,7 @@ val TextReadToolTest by testSuite {
 
       test("directory listing applies offset and limit") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "a.txt") { writeUtf8("a") }
         fakeCtx.fakeFs.write(fakeCtx.workDir / "b.txt") { writeUtf8("b") }
         fakeCtx.fakeFs.write(fakeCtx.workDir / "c.txt") { writeUtf8("c") }
@@ -116,6 +123,7 @@ val TextReadToolTest by testSuite {
 
       test("directory listing shows truncation message when limit exceeded") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "a.txt") { writeUtf8("a") }
         fakeCtx.fakeFs.write(fakeCtx.workDir / "b.txt") { writeUtf8("b") }
         fakeCtx.fakeFs.write(fakeCtx.workDir / "c.txt") { writeUtf8("c") }
@@ -132,6 +140,7 @@ val TextReadToolTest by testSuite {
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         // 0x01 bytes: non-printable (< 0x09 TAB), not null — 50 of 100 = 50% > 30% threshold
         val bytes = ByteArray(100) { i -> if (i < 50) 0x01.toByte() else 'A'.code.toByte() }
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "non-binary-ext.xyz") { write(bytes) }
 
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/non-binary-ext.xyz")) }
@@ -142,8 +151,11 @@ val TextReadToolTest by testSuite {
       test("binary file by extension throws") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         val bytes = ByteArray(100) { if (it == 10) 0x00 else 0x41 }
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "data.bin") { write(bytes) }
+
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/data.bin")) }
+
         ex.message shouldContain "Cannot read binary file"
       }
 
@@ -151,6 +163,7 @@ val TextReadToolTest by testSuite {
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         // .bin is in BINARY_EXTENSIONS; content is all printable so content detection would not flag it
         val bytes = ByteArray(100) { 'A'.code.toByte() }
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "data.bin") { write(bytes) }
 
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/data.bin")) }
@@ -160,6 +173,7 @@ val TextReadToolTest by testSuite {
 
       test("binary file detected by null byte throws") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "data.bin") {
           write(byteArrayOf(0x00.toByte(), 0x01.toByte(), 0x02.toByte()))
         }
@@ -175,6 +189,7 @@ val TextReadToolTest by testSuite {
         // It is in [14, 32), so the second OR condition is true and it counts as non-printable.
         // 50 of 100 bytes = 50% exceeds the 30% threshold → detected as binary.
         val bytes = ByteArray(100) { i -> if (i < 50) 0x1E.toByte() else 'A'.code.toByte() }
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "data.xyz") { write(bytes) }
 
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/data.xyz")) }
@@ -186,6 +201,7 @@ val TextReadToolTest by testSuite {
 
       test("reading a file returns structured output with line numbers") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "hello.txt") { writeUtf8("line one\nline two\nline three") }
 
         val result = tool.execute(args("/work/hello.txt"))
@@ -201,6 +217,7 @@ val TextReadToolTest by testSuite {
 
       test("offset skips earlier lines and starts numbering correctly") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "lines.txt") { writeUtf8("one\ntwo\nthree\nfour") }
 
         val result = tool.execute(args("/work/lines.txt", offset = 3))
@@ -213,6 +230,7 @@ val TextReadToolTest by testSuite {
 
       test("limit caps number of lines returned") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "lines.txt") { writeUtf8("one\ntwo\nthree\nfour") }
 
         val result = tool.execute(args("/work/lines.txt", limit = 2))
@@ -224,6 +242,7 @@ val TextReadToolTest by testSuite {
 
       test("end-of-file message shown when all lines read") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "small.txt") { writeUtf8("only\ntwo") }
 
         val result = tool.execute(args("/work/small.txt"))
@@ -233,6 +252,7 @@ val TextReadToolTest by testSuite {
 
       test("has-more-lines message shown with offset hint when limit reached") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "lines.txt") { writeUtf8("one\ntwo\nthree") }
 
         val result = tool.execute(args("/work/lines.txt", limit = 2))
@@ -244,6 +264,7 @@ val TextReadToolTest by testSuite {
       test("line longer than 2000 chars is truncated with suffix") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         val longLine = "x".repeat(2100)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "long.txt") { writeUtf8(longLine) }
 
         val result = tool.execute(args("/work/long.txt"))
@@ -257,6 +278,7 @@ val TextReadToolTest by testSuite {
         // Write enough lines to exceed 50 KB: 100 chars per line × 600 lines = ~60 KB
         val line = "a".repeat(99) // 99 chars + newline = 100 bytes per line
         val content = (1..600).joinToString("\n") { line }
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "big.txt") { writeUtf8(content) }
 
         val result = tool.execute(args("/work/big.txt"))
@@ -267,6 +289,7 @@ val TextReadToolTest by testSuite {
 
       test("empty file returns end-of-file message with 0 lines") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "empty.txt") { writeUtf8("") }
 
         val result = tool.execute(args("/work/empty.txt"))
@@ -276,6 +299,7 @@ val TextReadToolTest by testSuite {
 
       test("offset out of range throws") { fakeCtx ->
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.write(fakeCtx.workDir / "short.txt") { writeUtf8("one\ntwo") }
 
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/short.txt", offset = 10)) }

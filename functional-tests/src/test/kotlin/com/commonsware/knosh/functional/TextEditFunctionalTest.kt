@@ -11,6 +11,7 @@ import kotlin.io.path.writeText
 val TextEditFunctionalTest by testSuite {
   test("agent calls text-edit tool and modifies the file") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       val testFile = workDir.resolve("edit-me.txt")
 

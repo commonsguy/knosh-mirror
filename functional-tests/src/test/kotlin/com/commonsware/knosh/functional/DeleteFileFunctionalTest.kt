@@ -11,6 +11,7 @@ import kotlin.io.path.writeText
 val DeleteFileFunctionalTest by testSuite {
   test("agent calls delete-file tool and removes the file") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       val testFile = workDir.resolve("to-delete.txt")
 

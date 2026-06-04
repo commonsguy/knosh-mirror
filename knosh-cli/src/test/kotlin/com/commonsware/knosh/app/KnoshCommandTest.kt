@@ -135,16 +135,19 @@ val KnoshCommandTest by testSuite {
     val cmdsDir = home / ".config" / "knosh" / "commands"
     val agentsDir = home / ".config" / "knosh" / "agents"
     val fs = FakeFileSystem()
+
     if (commands.isNotEmpty()) {
       fs.createDirectories(cmdsDir)
       commands.forEach { (name, content) -> fs.write(cmdsDir / name) { writeUtf8(content) } }
     }
+
     if (agentIds.isNotEmpty()) {
       fs.createDirectories(agentsDir)
       agentIds.forEach { id ->
         fs.write(agentsDir / "$id.md") { writeUtf8("---\nmodel: ollama/test-model\n---\nAgent $id.") }
       }
     }
+
     return fs
   }
 

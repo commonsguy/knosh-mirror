@@ -8,6 +8,7 @@ import kotlin.io.path.writeText
 val GlobFunctionalTest by testSuite {
   test("agent calls glob tool when asked to find files matching a pattern") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       workDir.resolve("alpha.txt").writeText("alpha")
       workDir.resolve("beta.txt").writeText("beta")

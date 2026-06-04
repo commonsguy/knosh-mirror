@@ -163,6 +163,7 @@ public class WebFetchTool(private val client: HttpClient) :
     val doc = Ksoup.parse(body)
 
     doc.select(STRIP_SELECTOR).remove()
+
     return if (format == "markdown") KHtmlToMarkdown.Builder().build().convert(doc.html()) else doc.body().text()
   }
 }

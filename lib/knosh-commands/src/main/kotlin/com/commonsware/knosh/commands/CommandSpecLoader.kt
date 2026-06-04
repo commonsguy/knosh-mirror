@@ -100,8 +100,8 @@ private fun parseOne(
   }
 
   val description = frontmatter.description?.trim()?.takeIf { it.isNotEmpty() }
-
   val options = mutableListOf<CommandOptionSpec>()
+
   for ((index, dto) in frontmatter.options.withIndex()) {
     when (val result = parseOptionEntry(name, index, dto)) {
       is OptionParseResult.Ok -> options += result.spec
@@ -115,6 +115,7 @@ private fun parseOne(
 @Suppress("ReturnCount")
 private fun parseOptionEntry(commandName: String, index: Int, dto: OptionEntryDto): OptionParseResult {
   val label = "option ${index + 1} ('${dto.name}')"
+
   if (dto.name == "__extra") {
     return OptionParseResult.Err(
       CommandLoadError.Malformed(
@@ -123,6 +124,7 @@ private fun parseOptionEntry(commandName: String, index: Int, dto: OptionEntryDt
       )
     )
   }
+
   val optionType =
     when (dto.type.trim().lowercase()) {
       "string" -> OptionType.StringType
@@ -142,5 +144,6 @@ private fun parseOptionEntry(commandName: String, index: Int, dto: OptionEntryDt
       else ->
         return OptionParseResult.Err(CommandLoadError.Malformed(commandName, "$label: unknown type '${dto.type}'"))
     }
+
   return OptionParseResult.Ok(CommandOptionSpec(dto.name, dto.help, optionType, dto.required, dto.multiple))
 }

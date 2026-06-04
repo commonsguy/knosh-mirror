@@ -82,6 +82,7 @@ val GrepToolTest by testSuite {
       test("results are sorted with most recently modified file first") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "sort-test"
+
         fakeCtx.fakeFs.createDirectories(root)
 
         fakeCtx.fakeFs.write(root / "older.txt") { writeUtf8("target line\n") }
@@ -98,8 +99,11 @@ val GrepToolTest by testSuite {
       test("results are truncated at 100 with note appended") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "truncation-test"
+
         fakeCtx.fakeFs.createDirectories(root)
+
         val content = (1..101).joinToString("\n") { "matching line $it" } + "\n"
+
         fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8(content) }
 
         val result = tool.execute(args("matching line", root.toString()))
@@ -113,6 +117,7 @@ val GrepToolTest by testSuite {
       test("include glob restricts which files are searched") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "include-filter"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.write(root / "source.kt") { writeUtf8("target match\n") }
         fakeCtx.fakeFs.write(root / "notes.txt") { writeUtf8("target match\n") }
@@ -126,6 +131,7 @@ val GrepToolTest by testSuite {
       test("null include searches all files") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "include-all"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.write(root / "source.kt") { writeUtf8("target match\n") }
         fakeCtx.fakeFs.write(root / "notes.txt") { writeUtf8("target match\n") }
@@ -141,6 +147,7 @@ val GrepToolTest by testSuite {
       test("explicit path argument scopes search to that subdirectory") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "scoped-search"
+
         fakeCtx.fakeFs.createDirectories(root / "src" / "sub")
         fakeCtx.fakeFs.createDirectories(root / "other" / "sub")
         fakeCtx.fakeFs.write(root / "src" / "sub" / "Foo.kt") { writeUtf8("target match\n") }
@@ -157,6 +164,7 @@ val GrepToolTest by testSuite {
       test("invalid regex pattern throws") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "invalid-regex"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("content\n") }
 
@@ -174,6 +182,7 @@ val GrepToolTest by testSuite {
       test("path pointing to a file instead of a directory throws") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "file-test"
+
         fakeCtx.fakeFs.createDirectories(root)
         fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("content\n") }
 
@@ -185,6 +194,7 @@ val GrepToolTest by testSuite {
       test("binary files are silently skipped") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "binary-skip"
+
         fakeCtx.fakeFs.createDirectories(root)
 
         fakeCtx.fakeFs.write(root / "data.bin") {
@@ -203,8 +213,11 @@ val GrepToolTest by testSuite {
       test("very long matching lines are truncated to 2000 chars with ellipsis appended") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
         val root = fakeCtx.workDir / "long-line"
+
         fakeCtx.fakeFs.createDirectories(root)
+
         val longLine = "match " + "x".repeat(3000)
+
         fakeCtx.fakeFs.write(root / "file.txt") { writeUtf8("$longLine\n") }
 
         val result = tool.execute(args("match", root.toString()))

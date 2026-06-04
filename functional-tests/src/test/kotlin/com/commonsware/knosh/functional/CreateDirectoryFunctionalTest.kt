@@ -11,6 +11,7 @@ import kotlin.io.path.isDirectory
 val CreateDirectoryFunctionalTest by testSuite {
   test("agent calls create-directory tool and creates the directory") {
     val parentDir = createWorkDir("knosh-functional-work")
+
     try {
       val targetDir = parentDir.resolve("new-directory")
 

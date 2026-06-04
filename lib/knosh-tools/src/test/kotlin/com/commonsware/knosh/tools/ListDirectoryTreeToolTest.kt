@@ -22,6 +22,7 @@ val ListDirectoryTreeToolTest by testSuite {
       test("root directory name appears on first line with trailing slash") { fakeCtx ->
         val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
         val root = fakeCtx.workDir / "tree-tool-test"
+
         fakeCtx.fakeFs.createDirectories(root)
 
         val result = tool.execute(args(root.toString(), 0))
@@ -62,6 +63,7 @@ val ListDirectoryTreeToolTest by testSuite {
       test("depth=0 with empty directory returns just the root line") { fakeCtx ->
         val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
         val root = fakeCtx.workDir / "tree-tool-test"
+
         fakeCtx.fakeFs.createDirectories(root)
 
         val result = tool.execute(args(root.toString(), 0))
@@ -179,6 +181,7 @@ val ListDirectoryTreeToolTest by testSuite {
       test("file path throws with 'not a directory' message") { fakeCtx ->
         val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
         val file = fakeCtx.workDir / "file.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("content") }
 
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args(file.toString(), 0)) }.message shouldContain
@@ -188,6 +191,7 @@ val ListDirectoryTreeToolTest by testSuite {
       test("negative depth throws with 'non-negative' message") { fakeCtx ->
         val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
         val root = fakeCtx.workDir / "tree-tool-test"
+
         fakeCtx.fakeFs.createDirectories(root)
 
         shouldThrow<ToolException.ValidationFailure> { tool.execute(args(root.toString(), -1)) }.message shouldContain
@@ -200,6 +204,7 @@ val ListDirectoryTreeToolTest by testSuite {
         val tool = ListDirectoryTreeTool(Dispatchers.IO, fakeCtx.context)
         val relPath = "relative-tree-tool-test"
         val root = fakeCtx.workDir / relPath
+
         fakeCtx.fakeFs.createDirectories(root)
 
         val result = tool.execute(args(relPath, 0))

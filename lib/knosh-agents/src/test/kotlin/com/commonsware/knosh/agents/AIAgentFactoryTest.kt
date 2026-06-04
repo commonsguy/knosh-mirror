@@ -244,6 +244,7 @@ val AIAgentFactoryTest by testSuite {
   test("buildAgent() resolves canonical LLModel for known Anthropic model") {
     val anthropicFs = FakeFileSystem()
     val anthropicAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     anthropicFs.createDirectories(anthropicAgentsDir)
     anthropicFs.write(anthropicAgentsDir / "anthropic-agent.md") {
       writeUtf8("---\nmodel: anthropic/claude-sonnet-4-6\n---\nSystem prompt.")
@@ -338,6 +339,7 @@ val AIAgentFactoryTest by testSuite {
   test("buildAgent() throws AgentConfigException when anthropic agent has no API key") {
     val noKeyFs = FakeFileSystem()
     val noKeyAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     noKeyFs.createDirectories(noKeyAgentsDir)
     noKeyFs.write(noKeyAgentsDir / "anthropic-agent.md") {
       writeUtf8("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
@@ -353,6 +355,7 @@ val AIAgentFactoryTest by testSuite {
   test("buildAgent() throws AgentConfigException when openai agent has no API key") {
     val noKeyFs = FakeFileSystem()
     val noKeyAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     noKeyFs.createDirectories(noKeyAgentsDir)
     noKeyFs.write(noKeyAgentsDir / "openai-agent.md") {
       writeUtf8("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.")
@@ -368,6 +371,7 @@ val AIAgentFactoryTest by testSuite {
   test("buildAgent() throws AgentConfigException when mistral agent has no API key") {
     val noKeyFs = FakeFileSystem()
     val noKeyAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     noKeyFs.createDirectories(noKeyAgentsDir)
     noKeyFs.write(noKeyAgentsDir / "mistral-agent.md") {
       writeUtf8("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
@@ -398,6 +402,7 @@ val AIAgentFactoryTest by testSuite {
     val scope = CoroutineScope(SupervisorJob())
     val listFs = FakeFileSystem()
     val defaultAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     listFs.createDirectories(defaultAgentsDir)
     val localFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = listFs))
 
@@ -412,6 +417,7 @@ val AIAgentFactoryTest by testSuite {
     val scope = CoroutineScope(SupervisorJob())
     val listFs = FakeFileSystem()
     val defaultAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     listFs.createDirectories(defaultAgentsDir)
     listFs.write(defaultAgentsDir / "my-agent.md") {
       writeUtf8(
@@ -441,6 +447,7 @@ val AIAgentFactoryTest by testSuite {
     val scope = CoroutineScope(SupervisorJob())
     val listFs = FakeFileSystem()
     val defaultAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     listFs.createDirectories(defaultAgentsDir)
     listFs.write(defaultAgentsDir / "bad.md") {
       writeUtf8(
@@ -527,6 +534,7 @@ val AIAgentFactoryTest by testSuite {
     val scope = CoroutineScope(SupervisorJob())
     val permsFs = FakeFileSystem()
     val defaultAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     permsFs.createDirectories(defaultAgentsDir)
     permsFs.write(defaultAgentsDir / "my-agent.md") { writeUtf8("---\nmodel: ollama/llama3.2\n---\nSystem prompt.") }
     val localFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = permsFs))
@@ -556,6 +564,7 @@ val AIAgentFactoryTest by testSuite {
     val scope = CoroutineScope(SupervisorJob())
     val idsFs = FakeFileSystem()
     val defaultAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     idsFs.createDirectories(defaultAgentsDir)
     idsFs.write(defaultAgentsDir / "alpha.md") { writeUtf8("---\nmodel: ollama/test-model\n---\nAgent alpha.") }
     idsFs.write(defaultAgentsDir / "beta.md") { writeUtf8("---\nmodel: ollama/test-model\n---\nAgent beta.") }
@@ -572,6 +581,7 @@ val AIAgentFactoryTest by testSuite {
     val scope = CoroutineScope(SupervisorJob())
     val idsFs = FakeFileSystem()
     val defaultAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     idsFs.createDirectories(defaultAgentsDir)
     val localFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = idsFs))
 
@@ -633,6 +643,7 @@ val AIAgentFactoryTest by testSuite {
   test("buildAgent() with known provider and unregistered model ID uses fallback LLModel") {
     val fallbackFs = FakeFileSystem()
     val fallbackAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     fallbackFs.createDirectories(fallbackAgentsDir)
     fallbackFs.write(fallbackAgentsDir / "custom-anthropic.md") {
       writeUtf8("---\nmodel: anthropic/claude-custom-9999\n---\nSystem prompt.")

@@ -27,6 +27,7 @@ val AgentListerTest by testSuite {
 
   test("returns empty list when agents dir has no .md files") {
     val fs = FakeFileSystem()
+
     fs.createDirectories(agentsDir)
     fs.write(agentsDir / "readme.txt") { writeUtf8("not an agent") }
 
@@ -37,6 +38,7 @@ val AgentListerTest by testSuite {
 
   test("returns entry for valid agent with model and description") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "my-agent",
       """
@@ -59,6 +61,7 @@ val AgentListerTest by testSuite {
 
   test("description is null when not present in frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "no-desc-agent",
       """
@@ -79,6 +82,7 @@ val AgentListerTest by testSuite {
 
   test("skips file with no frontmatter") {
     val fs = FakeFileSystem()
+
     fs.writeAgent("no-frontmatter", "Just prose, no YAML.")
 
     val names = listAgentEntries(agentsDir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
@@ -88,6 +92,7 @@ val AgentListerTest by testSuite {
 
   test("skips file with missing model") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "no-model",
       """
@@ -106,6 +111,7 @@ val AgentListerTest by testSuite {
 
   test("skips disabled agent") {
     val fs = FakeFileSystem()
+
     fs.writeAgent(
       "disabled-agent",
       """
@@ -126,6 +132,7 @@ val AgentListerTest by testSuite {
   test("returns ParseError for file with malformed frontmatter YAML") {
     val fs = FakeFileSystem()
     val dir = "/test/bad-yaml".toPath()
+
     fs.writeAgent("bad-yaml", "---\nmodel: ollama/name:tag\n---\n", dir)
 
     val results = listAgentEntries(dir, fs)
@@ -137,6 +144,7 @@ val AgentListerTest by testSuite {
 
   test("entries are sorted by name") {
     val fs = FakeFileSystem()
+
     fs.writeAgent("zebra", "---\nmodel: ollama/llama3.2\n---\n")
     fs.writeAgent("alpha", "---\nmodel: ollama/llama3.2\n---\n")
 
@@ -149,6 +157,7 @@ val AgentListerTest by testSuite {
 
   test("name is derived from filename without .md extension") {
     val fs = FakeFileSystem()
+
     fs.writeAgent("my-cool-agent", "---\nmodel: ollama/llama3.2\n---\n")
 
     val names = listAgentEntries(agentsDir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
@@ -159,6 +168,7 @@ val AgentListerTest by testSuite {
   test("agent with unquoted colon in model value returns ParseError result") {
     val fs = FakeFileSystem()
     val dir = "/test/colon-error".toPath()
+
     fs.writeAgent(
       "general",
       """
@@ -185,6 +195,7 @@ val AgentListerTest by testSuite {
   test("valid agents and parse errors are both returned from the same directory") {
     val fs = FakeFileSystem()
     val dir = "/test/mixed".toPath()
+
     fs.writeAgent("good", "---\nmodel: ollama/llama3.2\n---\nGood agent.", dir)
     fs.writeAgent("bad", "---\nmodel: ollama/name:tag\n---\nBad agent.", dir)
 
@@ -198,6 +209,7 @@ val AgentListerTest by testSuite {
   test("listAgentEntries includes agent with non-literal disable field") {
     val fs = FakeFileSystem()
     val dir = "/test/nondisable".toPath()
+
     fs.writeAgent("agent", "---\nmodel: ollama/test-model\ndisable:\n  key: value\n---\n", dir)
 
     val results = listAgentEntries(dir, fs)
@@ -211,6 +223,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries returns empty list when agents dir is empty") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-empty".toPath()
+
     fs.createDirectories(dir)
 
     val entries = listAgentPermissionsEntries(dir, setOf("text-read", "text-write"), fs)
@@ -221,6 +234,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries returns empty permissions for agent without permission block") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-no-perms".toPath()
+
     fs.writeAgent("simple", "---\nmodel: ollama/llama3.2\n---\nSystem prompt.", dir)
 
     val entries = listAgentPermissionsEntries(dir, setOf("text-read", "text-write"), fs)
@@ -233,6 +247,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries captures allow:* rule") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-allow".toPath()
+
     fs.writeAgent(
       "permissioned",
       """
@@ -258,6 +273,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries captures deny:* rule") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-deny".toPath()
+
     fs.writeAgent(
       "restricted",
       """
@@ -281,6 +297,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries captures pattern-based rules") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-patterns".toPath()
+
     fs.writeAgent(
       "pattern-agent",
       """
@@ -309,6 +326,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries skips agents with YAML parse errors") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-skip-error".toPath()
+
     fs.writeAgent("bad", "---\nmodel: ollama/bad:name\n---\n", dir)
 
     val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
@@ -319,6 +337,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries skips disabled agents") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-disabled".toPath()
+
     fs.writeAgent("disabled", "---\nmodel: ollama/llama3.2\ndisable: true\n---\n", dir)
 
     val entries = listAgentPermissionsEntries(dir, setOf("text-write"), fs)
@@ -329,6 +348,7 @@ val AgentListerTest by testSuite {
   test("listAgentEntries includes agent with non-boolean-string disable value") {
     val fs = FakeFileSystem()
     val dir = "/test/maybe-disable".toPath()
+
     fs.writeAgent("maybe-disabled", "---\nmodel: ollama/test-model\ndisable: maybe\n---\nSystem prompt.", dir)
 
     val results = listAgentEntries(dir, fs)
@@ -340,6 +360,7 @@ val AgentListerTest by testSuite {
   test("listAgentPermissionsEntries skips agent when loadAgentConfig throws due to invalid permission") {
     val fs = FakeFileSystem()
     val dir = "/test/perms-ask".toPath()
+
     fs.writeAgent(
       "agent-with-ask",
       """

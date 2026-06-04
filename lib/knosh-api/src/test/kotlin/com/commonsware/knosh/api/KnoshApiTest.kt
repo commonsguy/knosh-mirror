@@ -213,6 +213,7 @@ val KnoshApiTest by testSuite {
     val testScope = CoroutineScope(SupervisorJob())
     val colonFs = FakeFileSystem()
     val colonAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     colonFs.createDirectories(colonAgentsDir)
     colonFs.write(colonAgentsDir / "colon-agent.md") {
       writeUtf8(
@@ -269,6 +270,7 @@ val KnoshApiTest by testSuite {
     val sink = TestSink()
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
     val testApi = KnoshApi(scope, factory = factory)
+
     writeTestAgent("echo-agent")
 
     testApi.runPrompt("hello world", "echo-agent") { agentId ->
@@ -283,6 +285,7 @@ val KnoshApiTest by testSuite {
     val sink = TestSink()
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
     val testApi = KnoshApi(scope, factory = factory)
+
     writeTestAgent("echo-agent")
 
     testApi.runPrompt("hello", "echo-agent") { agentId ->
@@ -298,6 +301,7 @@ val KnoshApiTest by testSuite {
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
     val testApi = KnoshApi(scope, factory = factory)
     val longPrompt = "a".repeat(300)
+
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(longPrompt, "echo-agent") { agentId ->
@@ -313,6 +317,7 @@ val KnoshApiTest by testSuite {
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
     val testApi = KnoshApi(scope, factory = factory)
     val longPrompt = "a".repeat(300)
+
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(longPrompt, "echo-agent", config = AgentRunConfig(logFullPrompts = true)) { agentId ->
@@ -328,6 +333,7 @@ val KnoshApiTest by testSuite {
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
     val testApi = KnoshApi(scope, factory = factory)
     val multiLinePrompt = "first line\nsecond line\nthird line"
+
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(multiLinePrompt, "echo-agent") { agentId ->
@@ -344,6 +350,7 @@ val KnoshApiTest by testSuite {
     val sink = TestSink()
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
     val testApi = KnoshApi(scope, factory = factory)
+
     writeTestAgent("echo-agent")
     val executor = CapturingPromptExecutor(response = "first line\nsecond line")
 
@@ -369,6 +376,7 @@ val KnoshApiTest by testSuite {
     LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
     val testApi = KnoshApi(scope, factory = factory)
     val longPromptWithNewline = "a".repeat(100) + "\n" + "b".repeat(100)
+
     writeTestAgent("echo-agent")
 
     testApi.runPrompt(longPromptWithNewline, "echo-agent") { agentId ->
@@ -436,6 +444,7 @@ val KnoshApiTest by testSuite {
     val testScope = CoroutineScope(SupervisorJob())
     val agentFs = FakeFileSystem()
     val helperAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     agentFs.createDirectories(helperAgentsDir)
     agentFs.write(helperAgentsDir / "helper.md") {
       writeUtf8(
@@ -466,6 +475,7 @@ val KnoshApiTest by testSuite {
     val testScope = CoroutineScope(SupervisorJob())
     val silentFs = FakeFileSystem()
     val silentAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     silentFs.createDirectories(silentAgentsDir)
     silentFs.write(silentAgentsDir / "silent.md") {
       writeUtf8(
@@ -492,6 +502,7 @@ val KnoshApiTest by testSuite {
     val testScope = CoroutineScope(SupervisorJob())
     val sampleFs = FakeFileSystem()
     val sampleAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     sampleFs.createDirectories(sampleAgentsDir)
     sampleFs.write(sampleAgentsDir / "sample.md") {
       writeUtf8(
@@ -518,6 +529,7 @@ val KnoshApiTest by testSuite {
     val testScope = CoroutineScope(SupervisorJob())
     val badFs = FakeFileSystem()
     val badAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     badFs.createDirectories(badAgentsDir)
     badFs.write(badAgentsDir / "bad.md") {
       writeUtf8(
@@ -547,6 +559,7 @@ val KnoshApiTest by testSuite {
     val testScope = CoroutineScope(SupervisorJob())
     val okFs = FakeFileSystem()
     val okAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
     okFs.createDirectories(okAgentsDir)
     okFs.write(okAgentsDir / "ok.md") {
       writeUtf8(

@@ -8,6 +8,7 @@ import kotlin.io.path.writeText
 val FileInfoFunctionalTest by testSuite {
   test("agent calls file-info tool when asked for information about a file") {
     val workDir = createWorkDir("knosh-functional-work")
+
     try {
       val testFile = workDir.resolve("info-me.txt")
 

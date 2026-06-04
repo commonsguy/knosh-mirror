@@ -34,6 +34,7 @@ val TextWriteToolTest by testSuite {
       test("writing to an existing file overwrites its content") { fakeCtx ->
         val tool = TextWriteTool(Dispatchers.IO, fakeCtx.context)
         val file = fakeCtx.workDir / "output.txt"
+
         fakeCtx.fakeFs.write(file) { writeUtf8("original content") }
 
         tool.execute(args(file.toString(), "new content"))

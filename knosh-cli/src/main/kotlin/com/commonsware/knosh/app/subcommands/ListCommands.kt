@@ -11,6 +11,7 @@ import kotlinx.coroutines.cancel
 internal class ListCommands(
   private val executor: suspend () -> CommandListing = {
     val scope = CoroutineScope(SupervisorJob())
+
     try {
       KnoshApi(scope).use { it.listCommandSpecs(reservedNames = emptySet()) }
     } finally {
@@ -23,6 +24,7 @@ internal class ListCommands(
 
   override suspend fun run() {
     val listing = executor()
+
     echo(formatListing(listing))
   }
 }
@@ -30,10 +32,12 @@ internal class ListCommands(
 private fun formatListing(listing: CommandListing): String = buildString {
   appendLine("Commands directory: ${listing.commandsDir}")
   appendLine()
+
   if (listing.commands.isEmpty()) {
     appendLine("No commands found.")
     return@buildString
   }
+
   listing.commands
     .sortedBy { it.name }
     .forEach { cmd ->

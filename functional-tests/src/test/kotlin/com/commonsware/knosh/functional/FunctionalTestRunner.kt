@@ -37,6 +37,7 @@ internal suspend fun runFunctionalTest(prompt: String): FunctionalTestResult {
 
   val fakeFs = FakeFileSystem()
   val agentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
   fakeFs.createDirectories(agentsDir)
   fakeFs.write(agentsDir / "$FUNCTIONAL_AGENT_ID.md") {
     writeUtf8(agentMarkdown("You are a helpful assistant. Use available tools to answer questions accurately."))

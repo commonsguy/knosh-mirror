@@ -90,6 +90,7 @@ internal class FilePromptedCommand(
       withLogContext(logContext) {
         for ((index, combo) in combinations.withIndex()) {
           if (index > 0) echo("")
+
           val templateContext =
             Ktm.ctx.make {
               for ((name, value) in scalarBindings) when (value) {
@@ -111,6 +112,7 @@ internal class FilePromptedCommand(
                 temperature = temperature,
               ),
             )
+
           echo(response)
         }
       }
@@ -140,7 +142,9 @@ internal class FilePromptedCommand(
           )
         is OptionType.FileType -> buildFileOption(spec)
       }
+
     registerOption(delegate as GroupableOption)
+
     return delegate
   }
 
@@ -149,6 +153,7 @@ internal class FilePromptedCommand(
       option("--${spec.name}", help = spec.help.orEmpty()).convert("PATH") { value ->
         val path = value.toPath()
         val parent = path.parent
+
         if (parent != null && !FileSystem.SYSTEM.exists(parent)) {
           fail("parent directory does not exist: $parent")
         }
@@ -173,12 +178,16 @@ internal class FilePromptedCommand(
 
   private fun multipleDimensions(): List<Pair<String, List<String>>> {
     val dims = mutableListOf<Pair<String, List<String>>>()
+
     for (spec in command.options.filter { it.multiple }) {
       @Suppress("UNCHECKED_CAST") val values = (optionDelegates[spec.name] as OptionDelegate<List<Any?>>).value
       val strings = values.mapNotNull { stringifyValue(spec, it) }
+
       if (strings.isNotEmpty()) dims += spec.name to strings
     }
+
     if (extraArgs.isNotEmpty()) dims += "__extra" to extraArgs
+
     return dims
   }
 
@@ -194,6 +203,7 @@ internal class FilePromptedCommand(
             OptionType.FloatType -> (rawValue as Number?)?.toString()
             else -> rawValue as String?
           }
+
         spec.name to bound
       }
 

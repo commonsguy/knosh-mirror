@@ -71,6 +71,7 @@ internal class Prompt(
                 osName.startsWith("windows") -> "Ctrl+Z then Enter"
                 else -> "Enter then Ctrl+D (macOS/Linux) or Ctrl+Z then Enter (Windows)"
               }
+
             echo("Reading prompt from stdin. Type your prompt, then press $submitHint to submit.", err = true)
           }
           System.`in`.bufferedReader().use { it.readText() }.trim()

@@ -14,6 +14,7 @@ import kotlinx.coroutines.cancel
 internal class ListTools(
   private val executor: suspend () -> ToolListing = {
     val scope = CoroutineScope(SupervisorJob())
+
     try {
       KnoshApi(scope).use { it.listTools() }
     } finally {
@@ -28,6 +29,7 @@ internal class ListTools(
 
   override suspend fun run() {
     val listing = executor()
+
     echo(formatListing(listing))
   }
 }
@@ -54,6 +56,7 @@ private fun formatAccess(tool: ToolSummary): String =
     is ToolAccessSummary.Breakdown ->
       buildString {
           appendLine("- **Agent access:**")
+
           for (agentAccess in access.perAgent) {
             when (val level = agentAccess.access) {
               AgentToolAccessLevel.FullAccess -> appendLine("  - ${agentAccess.agentName}: allowed")

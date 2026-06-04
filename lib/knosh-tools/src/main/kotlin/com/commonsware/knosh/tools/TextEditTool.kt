@@ -61,13 +61,16 @@ private fun maybeRedact(text: String): String {
   val newlineIndex = text.indexOf('\n')
   val hasNewline = newlineIndex >= 0
   val isLong = text.length > LONG_CONTENT_THRESHOLD
+
   if (!hasNewline && !isLong) return text
+
   val cutAt =
     when {
       hasNewline && isLong -> minOf(newlineIndex, CONTENT_PREFIX_LENGTH)
       hasNewline -> newlineIndex
       else -> CONTENT_PREFIX_LENGTH
     }
+
   return "${text.take(cutAt)}<redacted: ${text.length} chars>"
 }
 
@@ -152,7 +155,6 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher, private v
       val normalizedContent = normalizeLineEndings(content)
       val normalizedOld = normalizeLineEndings(args.oldString)
       val normalizedNew = normalizeLineEndings(args.newString)
-
       val count = countOccurrences(normalizedContent, normalizedOld)
 
       when {

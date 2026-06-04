@@ -27,6 +27,7 @@ val FilePromptedCommandTest by testSuite {
           "ok"
         },
       )
+
     cmd.test("")
 
     capturedAgent shouldBe "code-reviewer"

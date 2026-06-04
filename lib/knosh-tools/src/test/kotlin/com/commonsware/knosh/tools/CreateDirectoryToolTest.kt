@@ -67,6 +67,7 @@ val CreateDirectoryToolTest by testSuite {
 
       test("existing directory is treated as success (idempotent)") { fakeCtx ->
         val tool = CreateDirectoryTool(Dispatchers.IO, fakeCtx.context)
+
         fakeCtx.fakeFs.createDirectories(fakeCtx.workDir / "existing")
 
         val result = tool.execute(args(listOf((fakeCtx.workDir / "existing").toString())))

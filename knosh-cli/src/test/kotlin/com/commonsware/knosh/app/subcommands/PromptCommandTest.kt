@@ -97,6 +97,7 @@ val PromptCommandTest by testSuite {
 
   test("default stdin reads from piped stdin") {
     val original = System.`in`
+
     try {
       System.setIn("hello from stdin".byteInputStream())
       var received = ""
@@ -123,6 +124,7 @@ val PromptCommandTest by testSuite {
 
   test("--promptFile - reads from stdin explicitly") {
     val original = System.`in`
+
     try {
       System.setIn("explicit stdin".byteInputStream())
       var received = ""
@@ -137,6 +139,7 @@ val PromptCommandTest by testSuite {
 
   test("prompt text is trimmed") {
     val original = System.`in`
+
     try {
       System.setIn("  trimmed   \n".byteInputStream())
       var received = ""
@@ -469,6 +472,7 @@ val PromptCommandTest by testSuite {
 
   test("stdin fallback does not print hint when not in interactive terminal") {
     val original = System.`in`
+
     try {
       System.setIn("piped input".byteInputStream())
       var received = ""

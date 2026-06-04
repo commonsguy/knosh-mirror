@@ -47,6 +47,7 @@ private fun kdocsPrompt(filePath: String, preamble: String? = null): String = bu
     appendLine(preamble)
     appendLine()
   }
+
   append(
     """
       Process the Kotlin source file at: $filePath
@@ -88,10 +89,12 @@ private fun kdocsRetryPrompt(filePath: String, failureReason: String): String =
  */
 private fun stripCodeFences(response: String): String {
   val trimmed = response.trim()
+
   if (!trimmed.startsWith("```")) return trimmed
 
   val lines = trimmed.lines()
   val closingIndex = lines.indexOfLast { it.trim() == "```" }
+
   return if (closingIndex > 0) {
     lines.subList(1, closingIndex).joinToString("\n").trim()
   } else {
@@ -147,15 +150,18 @@ private fun looksLikeKotlin(text: String): Boolean = KOTLIN_LEADING_TOKENS.any {
 private fun extractLastCodeBlock(response: String): String? {
   val lines = response.lines()
   val closingIndex = lines.indexOfLast { it.trim() == "```" }
+
   if (closingIndex < 0) return null
 
   var openingIndex = -1
+
   for (i in closingIndex - 1 downTo 0) {
     if (lines[i].trim().startsWith("```")) {
       openingIndex = i
       break
     }
   }
+
   return if (openingIndex >= 0) {
     lines.subList(openingIndex + 1, closingIndex).joinToString("\n").trim()
   } else {
@@ -181,6 +187,7 @@ private fun validateKotlinResponse(revised: String, expectedFirstLine: String?):
 
   if (expectedFirstLine != null) {
     val actualFirstLine = firstNonBlankLine(revised)
+
     if (actualFirstLine != expectedFirstLine) {
       return "Response must begin with: $expectedFirstLine"
     }
@@ -256,7 +263,6 @@ internal class KDocs(
         val modified = mutableListOf<File>()
         val unmodified = mutableListOf<File>()
         val couldNotProcess = mutableListOf<Pair<String, String>>()
-
         val validFiles = mutableListOf<File>()
 
         for (path in files) {
@@ -296,10 +302,12 @@ internal class KDocs(
         }
 
         val report = formatKDocsReport(modified, unmodified, couldNotProcess)
+
         logger.info {
           "KDocs report: ${modified.size} modified, ${unmodified.size} not modified, " +
             "${couldNotProcess.size} could not process"
         }
+
         echo(report)
       }
     } finally {
@@ -375,24 +383,30 @@ private fun formatKDocsReport(
 ): String = buildString {
   appendLine("## Modified (${modified.size})")
   appendLine()
+
   if (modified.isEmpty()) {
     appendLine("*(none)*")
   } else {
     for (file in modified) appendLine("- `${file.canonicalPath}`")
   }
+
   appendLine()
   appendLine("## Not Modified (${unmodified.size})")
   appendLine()
+
   if (unmodified.isEmpty()) {
     appendLine("*(none)*")
   } else {
     for (file in unmodified) appendLine("- `${file.canonicalPath}`")
   }
+
   appendLine()
   append("## Could Not Process (${couldNotProcess.size})")
+
   if (couldNotProcess.isNotEmpty()) {
     appendLine()
     appendLine()
+
     couldNotProcess.forEachIndexed { index, (path, reason) ->
       if (index == couldNotProcess.lastIndex) {
         append("- `$path`: $reason")
