@@ -7,9 +7,13 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.instanceOf
+import java.io.IOException
 import java.nio.file.Files
 import okio.FileSystem
+import okio.ForwardingFileSystem
+import okio.Path
 import okio.Path.Companion.toPath
+import okio.Source
 import okio.fakefilesystem.FakeFileSystem
 
 val CommandSpecLoaderTest by testSuite {
@@ -55,6 +59,7 @@ val CommandSpecLoaderTest by testSuite {
     cmds[0].description shouldBe "Review changes"
     cmds[0].agentId shouldBe "code-reviewer"
     cmds[0].promptBody shouldBe "Please review the recent changes."
+    cmds[0].options shouldBe emptyList()
   }
 
   test("description is optional") {
@@ -222,6 +227,30 @@ val CommandSpecLoaderTest by testSuite {
     }
   }
 
+  test("whitespace-only description is treated as absent") {
+    val fs = FakeFileSystem()
+    val commandsDir = "/cmds".toPath()
+    fs.createDirectories(commandsDir)
+    fs.write(commandsDir / "review.md") {
+      writeUtf8(
+        """
+        ---
+        agent: code-reviewer
+        description: "   "
+        ---
+
+        Body.
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds =
+      loadCommandSpecs(commandsDir, knownAgentIds = setOf("code-reviewer"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().description shouldBe null
+  }
+
   test("empty-string description is treated as absent") {
     val fs = FakeFileSystem()
     val dir = "/test/cmds".toPath()
@@ -256,5 +285,289 @@ val CommandSpecLoaderTest by testSuite {
 
     ex.errors shouldHaveSize 1
     ex.errors[0].commandName shouldBe "null-agent"
+  }
+
+  test("loads a command with description and options both present") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "full.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        description: Full command
+        options:
+          - name: tag
+            help: A tag value
+            type: string
+            required: true
+            multiple: true
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].description shouldBe "Full command"
+    cmds[0].options shouldHaveSize 1
+    cmds[0].options[0].name shouldBe "tag"
+    cmds[0].options[0].help shouldBe "A tag value"
+    cmds[0].options[0].required shouldBe true
+    cmds[0].options[0].multiple shouldBe true
+  }
+
+  test("loads a choice option with help, required, multiple, and choices all set") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "all-fields.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        options:
+          - name: color
+            help: Pick a color
+            type: choice
+            required: true
+            multiple: true
+            choices: [red, green, blue]
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].options[0].help shouldBe "Pick a color"
+    cmds[0].options[0].type shouldBe OptionType.ChoiceType(listOf("red", "green", "blue"))
+    cmds[0].options[0].required shouldBe true
+    cmds[0].options[0].multiple shouldBe true
+  }
+
+  test("command without options key has empty options list") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "simple.md") { writeUtf8("---\nagent: a\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].options shouldBe emptyList()
+  }
+
+  test("loads a command with a string option") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        options:
+          - name: format
+            help: Output format
+            type: string
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].options shouldHaveSize 1
+    cmds[0].options[0].name shouldBe "format"
+    cmds[0].options[0].help shouldBe "Output format"
+    cmds[0].options[0].type shouldBe OptionType.StringType
+    cmds[0].options[0].required shouldBe false
+    cmds[0].options[0].multiple shouldBe false
+  }
+
+  test("loads int, float, boolean, and file option types") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "multi.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        options:
+          - name: count
+            type: int
+          - name: ratio
+            type: float
+          - name: verbose
+            type: boolean
+          - name: output
+            type: file
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].options shouldHaveSize 4
+    cmds[0].options[0].type shouldBe OptionType.IntType
+    cmds[0].options[1].type shouldBe OptionType.FloatType
+    cmds[0].options[2].type shouldBe OptionType.BooleanFlagType
+    cmds[0].options[3].type shouldBe OptionType.FileType
+  }
+
+  test("loads a choice option with its choices list") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "choose.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        options:
+          - name: color
+            type: choice
+            choices: [red, green, blue]
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].options[0].type shouldBe OptionType.ChoiceType(listOf("red", "green", "blue"))
+  }
+
+  test("loads required and multiple flags") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "flags.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        options:
+          - name: tag
+            type: string
+            required: true
+            multiple: true
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].options[0].required shouldBe true
+    cmds[0].options[0].multiple shouldBe true
+  }
+
+  test("option help defaults to null when absent") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "nohelp.md") { writeUtf8("---\nagent: a\noptions:\n  - name: flag\n    type: boolean\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].options[0].help shouldBe null
+  }
+
+  test("throws Malformed for unknown option type") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "bad-type.md") { writeUtf8("---\nagent: a\noptions:\n  - name: foo\n    type: uuid\n---\nbody") }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+      }
+
+    ex.errors[0] shouldBe instanceOf<CommandLoadError.Malformed>()
+    ex.errors[0].message shouldContain "unknown type"
+  }
+
+  test("throws Malformed for choice option without choices list") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "no-choices.md") {
+      writeUtf8("---\nagent: a\noptions:\n  - name: color\n    type: choice\n---\nbody")
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+      }
+
+    ex.errors[0] shouldBe instanceOf<CommandLoadError.Malformed>()
+    ex.errors[0].message shouldContain "choices"
+  }
+
+  test("whitespace-only agent is treated as missing") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "ws-agent.md") { writeUtf8("---\nagent: \"   \"\n---\nbody") }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+      }
+
+    ex.errors[0] shouldBe instanceOf<CommandLoadError.MissingAgent>()
+  }
+
+  test("ReadFailed uses class name when IOException has null message") {
+    val delegate = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    delegate.createDirectories(dir)
+    delegate.write(dir / "cmd.md") { writeUtf8("---\nagent: a\n---\nbody") }
+
+    val throwingFs =
+      object : ForwardingFileSystem(delegate) {
+        override fun source(file: Path): Source = throw IOException()
+      }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = throwingFs)
+      }
+
+    val error = ex.errors[0] as CommandLoadError.ReadFailed
+    error.message shouldContain "IOException"
+  }
+
+  test("throws Malformed for choice option with empty choices list") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "empty-choices.md") {
+      writeUtf8("---\nagent: a\noptions:\n  - name: color\n    type: choice\n    choices: []\n---\nbody")
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+      }
+
+    ex.errors[0] shouldBe instanceOf<CommandLoadError.Malformed>()
   }
 }

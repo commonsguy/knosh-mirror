@@ -44,6 +44,29 @@ You can write whatever instructions you need here.
 `description` *(optional)*
 :   A short description shown in `--help` output and by [`list-commands`](list-commands.md).
 
+`options` *(optional)*
+:   A sequence of option definitions. Each option is a YAML mapping with the following keys:
+
+    | Key | Required | Description |
+    |-----|----------|-------------|
+    | `name` | yes | Option name, without the `--` prefix. Becomes `--<name>` on the CLI. |
+    | `type` | yes | Value type: `string`, `int`, `float`, `boolean`, `choice`, or `file`. |
+    | `help` | no | Help text shown in `--help` output. |
+    | `required` | no | When `true`, the CLI fails if the option is not supplied. Default: `false`. Ignored for `boolean`. |
+    | `multiple` | no | When `true`, the option may be supplied multiple times; values are collected as a list. Default: `false`. Ignored for `boolean`. |
+    | `choices` | when `type: choice` | List of accepted values. Required and must be non-empty when `type` is `choice`. |
+
+    **Type reference:**
+
+    | Type | CLI value | Notes |
+    |------|-----------|-------|
+    | `string` | Any text | |
+    | `int` | Integer | Rejects non-integer input |
+    | `float` | Decimal number | |
+    | `boolean` | *(flag — no value)* | Present = `true`; absent = `false`. `required` and `multiple` are ignored. |
+    | `choice` | One of the listed values | Requires a `choices` list |
+    | `file` | A filesystem path | The parent directory must exist; the file itself need not |
+
 ### Command Name
 
 The subcommand name is derived from the filename: the `.md` extension is stripped. For example, `review-pr.md` becomes the `review-pr` subcommand.
@@ -89,6 +112,43 @@ Then run:
 ```sh
 cd my-project
 knosh review-pr
+```
+
+## Example with Options
+
+Create `~/.config/knosh/commands/summarise.md`:
+
+```markdown
+---
+agent: summariser
+description: Summarise a file in the chosen format
+options:
+  - name: file
+    help: Path to the file to summarise
+    type: file
+    required: true
+  - name: format
+    help: Output format
+    type: choice
+    choices: [markdown, plain, json]
+  - name: max-words
+    help: Maximum words in the summary
+    type: int
+  - name: verbose
+    help: Include section-by-section breakdown
+    type: boolean
+---
+
+Summarise the file provided via --file.
+Use the format specified by --format (default: plain).
+If --max-words is given, keep the summary within that word count.
+If --verbose is set, include a section-by-section breakdown.
+```
+
+Then run:
+
+```sh
+knosh summarise --file ./README.md --format markdown --verbose
 ```
 
 ## Failure Modes

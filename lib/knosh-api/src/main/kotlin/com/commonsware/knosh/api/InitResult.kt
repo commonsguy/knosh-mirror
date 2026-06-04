@@ -33,11 +33,11 @@ public sealed interface InitResult {
  *
  * @param global when `true` writes to the global config location and creates the agents and commands directories; when
  *   `false` writes to the local (project-level) config location only
- * @param fileSystem the [FileSystem] to use for all I/O; defaults to [FileSystem.SYSTEM]
+ * @param fileSystem the [FileSystem] to use for all I/O
  * @return [InitResult.Success] with the written [Path] and, when [global] is `true`, the agents and commands directory
  *   paths; or [InitResult.Failure] with a human-readable message if any disk operation fails
  */
-public fun initKnoshConfig(global: Boolean, fileSystem: FileSystem = FileSystem.SYSTEM): InitResult =
+public fun initKnoshConfig(global: Boolean, fileSystem: FileSystem): InitResult =
   try {
     val path = writeDefaultConfig(global, fileSystem)
     val agentsDir = if (global) createGlobalAgentsDir(fileSystem) else null

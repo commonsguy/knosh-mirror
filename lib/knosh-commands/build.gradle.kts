@@ -18,10 +18,25 @@ dependencies {
 
 kotlin { explicitApi = ExplicitApiMode.Strict }
 
+kover {
+  reports {
+    filters {
+      excludes {
+        classes(
+          "com.commonsware.knosh.commands.CommandFrontmatter",
+          "com.commonsware.knosh.commands.CommandFrontmatter\$*",
+          "com.commonsware.knosh.commands.OptionEntryDto",
+          "com.commonsware.knosh.commands.OptionEntryDto\$*",
+        )
+      }
+    }
+  }
+}
+
 koverGate {
-  minBranchCoverage.set(81)
+  minBranchCoverage.set(94)
   minClassCoverage.set(100)
-  minInstructionCoverage.set(95)
+  minInstructionCoverage.set(98)
   minLineCoverage.set(100)
   minMethodCoverage.set(100)
 }

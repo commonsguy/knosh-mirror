@@ -17,4 +17,18 @@ val CommandSpecTest by testSuite {
 
     (a == b) shouldBe false
   }
+
+  test("CommandSpec with different options are not equal") {
+    val a =
+      CommandSpec(
+        "x",
+        "desc",
+        "agent-1",
+        "body",
+        options = listOf(CommandOptionSpec("flag", null, OptionType.BooleanFlagType, false, false)),
+      )
+    val b = CommandSpec("x", "desc", "agent-1", "body")
+
+    (a == b) shouldBe false
+  }
 }

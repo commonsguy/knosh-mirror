@@ -3,12 +3,23 @@ package com.commonsware.knosh.app
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
+import com.commonsware.knosh.commands.CommandOptionSpec
 import com.commonsware.knosh.commands.CommandSpec
+import com.commonsware.knosh.commands.OptionType
 import com.github.ajalt.clikt.core.Context
-import com.github.ajalt.clikt.core.UsageError
+import com.github.ajalt.clikt.core.GroupableOption
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.multiple
+import com.github.ajalt.clikt.parameters.options.OptionDelegate
+import com.github.ajalt.clikt.parameters.options.OptionWithValues
+import com.github.ajalt.clikt.parameters.options.convert
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.required
+import com.github.ajalt.clikt.parameters.types.choice
+import com.github.ajalt.clikt.parameters.types.float
+import com.github.ajalt.clikt.parameters.types.int
 import dev.shivathapaa.logger.core.LogContext
 import dev.shivathapaa.logger.coroutines.withLogContext
 import dev.shivathapaa.logger.formatters.LogEventFormatter
@@ -17,13 +28,16 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 
 /**
  * Knosh subcommand backing a single file-defined command.
  *
  * The Markdown body in [command] is the prompt. The `agent` frontmatter value is the default agent ID, but `--agentId`
- * overrides it. All [PromptedCommand] options apply.
+ * overrides it. All [PromptedCommand] options apply. Options declared in [CommandSpec.options] are registered
+ * dynamically with Clikt at construction time and their parsed values are available via [optionDelegates].
  *
  * @param command the parsed file-defined command this instance executes
  * @param sinkFactory creates the [LogSink] for this run; override in tests
@@ -45,13 +59,21 @@ internal class FilePromptedCommand(
   val agentIdOption: String? by
     option("--agentId", help = "Override the agent ID from the command file. Default: '${command.agentId}'.")
 
-  /** Reject trailing positional arguments. */
+  /** Collect trailing positional arguments. */
   val extraArgs: List<String> by argument("extra").multiple()
+
+  /**
+   * Parsed values for each option declared in [CommandSpec.options], keyed by option name (without `--`). Values are
+   * set by Clikt during argument parsing and accessible after [run] begins.
+   */
+  val optionDelegates: Map<String, OptionDelegate<*>>
+
+  init {
+    optionDelegates = command.options.associate { spec -> spec.name to buildAndRegisterOption(spec) }
+  }
 
   override suspend fun run() {
     super.run()
-
-    if (extraArgs.isNotEmpty()) throw UsageError("'${command.name}' does not accept positional arguments")
 
     val resolvedAgent = agentIdOption ?: command.agentId
     val ctx = LogContext(mapOf("agentId" to resolvedAgent, "requestId" to UUID.randomUUID().toString()))
@@ -79,4 +101,49 @@ internal class FilePromptedCommand(
       scope.cancel()
     }
   }
+
+  /**
+   * Builds a Clikt [OptionDelegate] from [spec] and registers it with this command.
+   *
+   * @param spec the option specification to build from
+   * @return the registered delegate whose [OptionDelegate.value] holds the parsed value after parsing
+   */
+  private fun buildAndRegisterOption(spec: CommandOptionSpec): OptionDelegate<*> {
+    val delegate =
+      when (val type = spec.type) {
+        is OptionType.StringType -> applyCardinality(option("--${spec.name}", help = spec.help.orEmpty()), spec)
+        is OptionType.IntType -> applyCardinality(option("--${spec.name}", help = spec.help.orEmpty()).int(), spec)
+        is OptionType.FloatType -> applyCardinality(option("--${spec.name}", help = spec.help.orEmpty()).float(), spec)
+        is OptionType.BooleanFlagType -> option("--${spec.name}", help = spec.help.orEmpty()).flag()
+        is OptionType.ChoiceType ->
+          @Suppress("SpreadOperator")
+          applyCardinality(
+            option("--${spec.name}", help = spec.help.orEmpty()).choice(*type.choices.toTypedArray()),
+            spec,
+          )
+        is OptionType.FileType -> buildFileOption(spec)
+      }
+    registerOption(delegate as GroupableOption)
+    return delegate
+  }
+
+  private fun buildFileOption(spec: CommandOptionSpec): OptionDelegate<*> =
+    applyCardinality(
+      option("--${spec.name}", help = spec.help.orEmpty()).convert("PATH") { value ->
+        val path = value.toPath()
+        val parent = path.parent
+        if (parent != null && !FileSystem.SYSTEM.exists(parent)) {
+          fail("parent directory does not exist: $parent")
+        }
+        value
+      },
+      spec,
+    )
+
+  private fun <T> applyCardinality(option: OptionWithValues<T?, T, T>, spec: CommandOptionSpec): OptionDelegate<*> =
+    when {
+      spec.multiple -> option.multiple(required = spec.required)
+      spec.required -> option.required()
+      else -> option
+    }
 }

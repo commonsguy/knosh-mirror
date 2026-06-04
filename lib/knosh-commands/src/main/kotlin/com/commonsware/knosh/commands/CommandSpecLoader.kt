@@ -57,7 +57,15 @@ private sealed interface ParseResult {
   class Err(val error: CommandLoadError) : ParseResult
 }
 
-@Suppress("ReturnCount")
+private sealed interface OptionParseResult {
+  /** @property spec the successfully parsed [CommandOptionSpec] */
+  class Ok(val spec: CommandOptionSpec) : OptionParseResult
+
+  /** @property error the [CommandLoadError] describing the failure */
+  class Err(val error: CommandLoadError) : OptionParseResult
+}
+
+@Suppress("ReturnCount", "UnreachableCode")
 private fun parseOne(
   name: String,
   file: Path,
@@ -77,20 +85,54 @@ private fun parseOne(
   val (frontText, body) =
     extractFrontmatter(content) ?: return ParseResult.Err(CommandLoadError.Malformed(name, "no YAML frontmatter found"))
 
-  val yamlMap =
+  val frontmatter =
     try {
-      Yaml.decodeYamlMapFromString(frontText)
+      Yaml.decodeFromString(CommandFrontmatter.serializer(), frontText)
     } catch (e: YamlDecodingException) {
       return ParseResult.Err(CommandLoadError.Malformed(name, e.message ?: "YAML parse failed"))
     }
 
-  val agentValue = yamlMap["agent"]?.toString()?.trim() ?: return ParseResult.Err(CommandLoadError.MissingAgent(name))
+  val agentId =
+    frontmatter.agent?.trim()?.takeIf { it.isNotEmpty() } ?: return ParseResult.Err(CommandLoadError.MissingAgent(name))
 
-  if (agentValue !in knownAgentIds) {
-    return ParseResult.Err(CommandLoadError.UnknownAgent(name, agentValue))
+  if (agentId !in knownAgentIds) {
+    return ParseResult.Err(CommandLoadError.UnknownAgent(name, agentId))
   }
 
-  val description = yamlMap["description"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+  val description = frontmatter.description?.trim()?.takeIf { it.isNotEmpty() }
 
-  return ParseResult.Ok(CommandSpec(name, description, agentValue, body.trim()))
+  val options = mutableListOf<CommandOptionSpec>()
+  for ((index, dto) in frontmatter.options.withIndex()) {
+    when (val result = parseOptionEntry(name, index, dto)) {
+      is OptionParseResult.Ok -> options += result.spec
+      is OptionParseResult.Err -> return ParseResult.Err(result.error)
+    }
+  }
+
+  return ParseResult.Ok(CommandSpec(name, description, agentId, body.trim(), options))
+}
+
+@Suppress("ReturnCount")
+private fun parseOptionEntry(commandName: String, index: Int, dto: OptionEntryDto): OptionParseResult {
+  val label = "option ${index + 1} ('${dto.name}')"
+  val optionType =
+    when (dto.type.trim().lowercase()) {
+      "string" -> OptionType.StringType
+      "int" -> OptionType.IntType
+      "float" -> OptionType.FloatType
+      "boolean" -> OptionType.BooleanFlagType
+      "choice" -> {
+        val choices = dto.choices?.filter { it.isNotBlank() }
+        if (choices.isNullOrEmpty()) {
+          return OptionParseResult.Err(
+            CommandLoadError.Malformed(commandName, "$label: 'choice' type requires a non-empty 'choices' list")
+          )
+        }
+        OptionType.ChoiceType(choices)
+      }
+      "file" -> OptionType.FileType
+      else ->
+        return OptionParseResult.Err(CommandLoadError.Malformed(commandName, "$label: unknown type '${dto.type}'"))
+    }
+  return OptionParseResult.Ok(CommandOptionSpec(dto.name, dto.help, optionType, dto.required, dto.multiple))
 }
