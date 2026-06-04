@@ -81,37 +81,38 @@ internal class FilePromptedCommand(
     val resolvedAgent = agentIdOption ?: command.agentId
     val logContext = LogContext(mapOf("agentId" to resolvedAgent, "requestId" to UUID.randomUUID().toString()))
     val scope = CoroutineScope(SupervisorJob())
-    val templateContext =
-      Ktm.ctx.make {
-        for (spec in command.options.filterNot { it.multiple }) {
-          @Suppress("UNCHECKED_CAST") val rawValue = (optionDelegates[spec.name] as OptionDelegate<Any?>).value
-          when (spec.type) {
-            OptionType.BooleanFlagType -> spec.name by (rawValue as Boolean)
-            OptionType.IntType,
-            OptionType.FloatType -> spec.name by (rawValue as Number?)?.toString()
-            else -> spec.name by (rawValue as String?)
-          }
-        }
-      }
+    val scalarBindings = scalarBindings()
     val template = command.promptBody.toMustacheDocument()
+    val dims = multipleDimensions()
+    val combinations = cartesianProduct(dims)
 
     try {
       withLogContext(logContext) {
-        val response =
-          executor(
-            template.render(templateContext),
-            resolvedAgent,
-            scope,
-            AgentRunConfig(
-              logFullPrompts = logFullPrompts,
-              logFullToolCalls = logFullToolCalls,
-              maxIterations = maxIterations,
-              retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
-              temperature = temperature,
-            ),
-          )
-
-        echo(response)
+        for ((index, combo) in combinations.withIndex()) {
+          if (index > 0) echo("")
+          val templateContext =
+            Ktm.ctx.make {
+              for ((name, value) in scalarBindings) when (value) {
+                is Boolean -> name by value
+                else -> name by (value as String?)
+              }
+              for ((name, value) in combo) name by value
+            }
+          val response =
+            executor(
+              template.render(templateContext),
+              resolvedAgent,
+              scope,
+              AgentRunConfig(
+                logFullPrompts = logFullPrompts,
+                logFullToolCalls = logFullToolCalls,
+                maxIterations = maxIterations,
+                retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
+                temperature = temperature,
+              ),
+            )
+          echo(response)
+        }
       }
     } finally {
       scope.cancel()
@@ -161,5 +162,43 @@ internal class FilePromptedCommand(
       spec.multiple -> option.multiple(required = spec.required)
       spec.required -> option.required()
       else -> option
+    }
+
+  private fun stringifyValue(spec: CommandOptionSpec, rawValue: Any?): String? =
+    when (spec.type) {
+      OptionType.IntType,
+      OptionType.FloatType -> (rawValue as Number?)?.toString()
+      else -> rawValue as String?
+    }
+
+  private fun multipleDimensions(): List<Pair<String, List<String>>> {
+    val dims = mutableListOf<Pair<String, List<String>>>()
+    for (spec in command.options.filter { it.multiple }) {
+      @Suppress("UNCHECKED_CAST") val values = (optionDelegates[spec.name] as OptionDelegate<List<Any?>>).value
+      val strings = values.mapNotNull { stringifyValue(spec, it) }
+      if (strings.isNotEmpty()) dims += spec.name to strings
+    }
+    if (extraArgs.isNotEmpty()) dims += "__extra" to extraArgs
+    return dims
+  }
+
+  private fun scalarBindings(): List<Pair<String, Any?>> =
+    command.options
+      .filterNot { it.multiple }
+      .map { spec ->
+        @Suppress("UNCHECKED_CAST") val rawValue = (optionDelegates[spec.name] as OptionDelegate<Any?>).value
+        val bound: Any? =
+          when (spec.type) {
+            OptionType.BooleanFlagType -> rawValue as Boolean
+            OptionType.IntType,
+            OptionType.FloatType -> (rawValue as Number?)?.toString()
+            else -> rawValue as String?
+          }
+        spec.name to bound
+      }
+
+  private fun cartesianProduct(dims: List<Pair<String, List<String>>>): List<List<Pair<String, String>>> =
+    dims.fold(listOf(emptyList())) { acc, (name, values) ->
+      acc.flatMap { combo -> values.map { combo + (name to it) } }
     }
 }

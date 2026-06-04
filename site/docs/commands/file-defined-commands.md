@@ -82,6 +82,40 @@ Summarise `{{ file }}` in {{ format }} format.
 {{#max-words}}Keep the summary within {{ max-words }} words.{{/max-words}}
 ```
 
+### Iteration Across Multiple-Option Values
+
+When a command declares one or more options with `multiple: true`, Knosh renders the prompt body once for each element of the Cartesian product of all `multiple`-option value lists. Each iteration's value is bound into the template context under the option name, so `{{ optionName }}` resolves to that iteration's value.
+
+Trailing positional arguments (everything after the named options) participate in the product as a `multiple` dimension named `__extra`. The option name `__extra` is therefore reserved — declaring an option with that name in YAML frontmatter is a load-time error.
+
+An empty `multiple`-option value list (none supplied on the command line) is dropped from the product instead of zeroing it out, so a command with no `multiple` values supplied still renders exactly once and the corresponding `{{ name }}` tag renders as an empty string.
+
+Each rendered prompt is sent to the agent sequentially. Responses are printed to stdout in iteration order, separated by a blank line.
+
+For example, given:
+
+~~~markdown
+---
+agent: summariser
+options:
+  - name: tag
+    type: string
+    multiple: true
+  - name: output
+    type: file
+    multiple: true
+---
+
+Tag `{{ tag }}` → `{{ output }}`
+~~~
+
+invoking `knosh <cmd> --tag foo --tag bar --output a.txt --output b.txt` renders four prompts in this order:
+
+- `Tag foo → a.txt`
+- `Tag foo → b.txt`
+- `Tag bar → a.txt`
+- `Tag bar → b.txt`
+
 ### Command Name
 
 The subcommand name is derived from the filename: the `.md` extension is stripped. For example, `review-pr.md` becomes the `review-pr` subcommand.

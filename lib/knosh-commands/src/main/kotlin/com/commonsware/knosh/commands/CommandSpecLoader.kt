@@ -115,6 +115,14 @@ private fun parseOne(
 @Suppress("ReturnCount")
 private fun parseOptionEntry(commandName: String, index: Int, dto: OptionEntryDto): OptionParseResult {
   val label = "option ${index + 1} ('${dto.name}')"
+  if (dto.name == "__extra") {
+    return OptionParseResult.Err(
+      CommandLoadError.Malformed(
+        commandName,
+        "$label: option name '__extra' is reserved for trailing positional arguments",
+      )
+    )
+  }
   val optionType =
     when (dto.type.trim().lowercase()) {
       "string" -> OptionType.StringType

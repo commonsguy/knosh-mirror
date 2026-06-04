@@ -581,4 +581,258 @@ val FilePromptedCommandTest by testSuite {
 
     capturedPrompt shouldBe "File: out.txt"
   }
+
+  // --- Multiple-option cross-product tests ---
+
+  test("no multiple options and no extraArgs renders exactly once") {
+    val prompts = mutableListOf<String>()
+    val cmd = CommandSpec("cmd", null, "code-reviewer", "Hello")
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("")
+
+    prompts shouldBe listOf("Hello")
+  }
+
+  test("extraArgs alone drives iteration when no other multiple options exist") {
+    val prompts = mutableListOf<String>()
+    val cmd = CommandSpec("cmd", null, "code-reviewer", "Arg: {{ __extra }}")
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("alpha beta")
+
+    prompts shouldBe listOf("Arg: alpha", "Arg: beta")
+  }
+
+  test("single multiple option iterates over its supplied values") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Tag: {{ tag }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--tag foo --tag bar --tag baz")
+
+    prompts shouldBe listOf("Tag: foo", "Tag: bar", "Tag: baz")
+  }
+
+  test("single multiple option with one supplied value renders once") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Tag: {{ tag }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--tag foo")
+
+    prompts shouldBe listOf("Tag: foo")
+  }
+
+  test("single multiple option with zero supplied values renders once with empty interpolation") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Tag: {{ tag }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("")
+
+    prompts shouldBe listOf("Tag: ")
+  }
+
+  test("two multiple options produce the Cartesian product of their values") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "tag={{ tag }} output={{ output }}",
+        options =
+          listOf(
+            CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true),
+            CommandOptionSpec("output", null, OptionType.StringType, required = false, multiple = true),
+          ),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--tag foo --tag bar --output /tmp/a.txt --output /tmp/b.txt")
+
+    prompts shouldBe
+      listOf(
+        "tag=foo output=/tmp/a.txt",
+        "tag=foo output=/tmp/b.txt",
+        "tag=bar output=/tmp/a.txt",
+        "tag=bar output=/tmp/b.txt",
+      )
+  }
+
+  test("multiple option and extraArgs together produce the Cartesian product") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "tag={{ tag }} arg={{ __extra }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--tag foo --tag bar alpha beta")
+
+    prompts shouldBe listOf("tag=foo arg=alpha", "tag=foo arg=beta", "tag=bar arg=alpha", "tag=bar arg=beta")
+  }
+
+  test("empty multiple option is excluded from the cross-product") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "tag={{ tag }} output={{ output }}",
+        options =
+          listOf(
+            CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true),
+            CommandOptionSpec("output", null, OptionType.StringType, required = false, multiple = true),
+          ),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--tag foo --tag bar")
+
+    prompts shouldBe listOf("tag=foo output=", "tag=bar output=")
+  }
+
+  test("scalar options remain bound on every iteration") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "fmt={{ format }} tag={{ tag }}",
+        options =
+          listOf(
+            CommandOptionSpec("format", null, OptionType.StringType, required = true, multiple = false),
+            CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true),
+          ),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--format json --tag foo --tag bar")
+
+    prompts shouldBe listOf("fmt=json tag=foo", "fmt=json tag=bar")
+  }
+
+  test("multiple int option values are stringified per iteration") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "n={{ n }}",
+        options = listOf(CommandOptionSpec("n", null, OptionType.IntType, required = false, multiple = true)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--n 1 --n 2 --n 3")
+
+    prompts shouldBe listOf("n=1", "n=2", "n=3")
+  }
+
+  test("each response is printed separated by a blank line") {
+    var i = 0
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Tag: {{ tag }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    val result =
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "resp${++i}" })
+        .test("--tag a --tag b --tag c")
+
+    result.output shouldBe "resp1\n\nresp2\n\nresp3\n"
+  }
 }

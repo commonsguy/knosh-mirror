@@ -570,4 +570,32 @@ val CommandSpecLoaderTest by testSuite {
 
     ex.errors[0] shouldBe instanceOf<CommandLoadError.Malformed>()
   }
+
+  test("option named __extra is rejected as reserved") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: code-reviewer
+        options:
+          - name: __extra
+            type: string
+        ---
+        body
+        """
+          .trimIndent()
+      )
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(dir, knownAgentIds = setOf("code-reviewer"), reservedNames = emptySet(), fileSystem = fs)
+      }
+
+    ex.errors.single() shouldBe instanceOf<CommandLoadError.Malformed>()
+    ex.errors.single().message shouldContain "__extra"
+  }
 }
