@@ -1,6 +1,4 @@
-package com.commonsware.knosh.agents
-
-import ai.koog.agents.core.tools.fail
+package com.commonsware.knosh.common
 
 /**
  * Checks per-tool permission rules from [permissions] for [toolName] against [paths].
@@ -16,14 +14,9 @@ import ai.koog.agents.core.tools.fail
  * [ToolPermission.pattern] matches the path determines the outcome. If no rule matches a path, that is a configuration
  * error (the user omitted a `"*"` base rule).
  *
- * Throws [ai.koog.agents.core.tools.ToolException.ValidationFailure] (via [fail]) if the tool is not permitted or if
- * the configuration is invalid.
+ * Throws [PermissionCheckException] if the tool is not permitted or if the configuration is invalid.
  */
-internal fun checkToolPermissions(
-  toolName: String,
-  paths: List<String>,
-  permissions: Map<String, List<ToolPermission>>,
-) {
+public fun checkToolPermissions(toolName: String, paths: List<String>, permissions: Map<String, List<ToolPermission>>) {
   val rules = permissions[toolName] ?: return
 
   if (paths.isEmpty()) {
@@ -34,6 +27,8 @@ internal fun checkToolPermissions(
     }
   }
 }
+
+private fun fail(message: String): Nothing = throw PermissionCheckException(message)
 
 private fun checkNoPathToolPermissions(toolName: String, rules: List<ToolPermission>) {
   if (rules.size != 1) {

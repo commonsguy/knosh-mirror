@@ -122,6 +122,8 @@ internal class FilePromptedCommand(
                 maxIterations = maxIterations,
                 retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
                 temperature = temperature,
+                commandPermissions = command.permissions,
+                commandExternalDirectories = command.externalDirectories,
               ),
             )
 
@@ -131,11 +133,11 @@ internal class FilePromptedCommand(
             echo("# Output File: `$outPath`")
             echo("")
             echo("```")
-            echo(response ?: "")
+            echo(response.orEmpty())
             echo("```")
             echo("")
           } else if (outPath != null) {
-            fileSystem.write(outPath.toPath()) { writeUtf8(response ?: "") }
+            fileSystem.write(outPath.toPath()) { writeUtf8(response.orEmpty()) }
           } else {
             if (index > 0) echo("")
             echo(response)

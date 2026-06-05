@@ -57,6 +57,7 @@ You can write whatever instructions you need here.
     | `choices` | when `type: choice` | List of accepted values. Required and must be non-empty when `type` is `choice`. |
     | `trailingArgsName` | no | Name used as the Mustache context key for trailing positional arguments. Defaults to `__extra` when absent. Must not conflict with any declared option name. |
     | `outputFile` | no | Where to write each iteration's LLM output instead of stdout. Must either match the name of a `multiple` option exactly, or be a Mustache template (contains `{{ }}`). The file is overwritten silently if it already exists. |
+    | `permission` | no | Per-tool access rules. Uses the same syntax as agent permissions: a map from tool name (or `external_directory`) to `allow`/`deny` or a pattern map. See [Permissions](#permissions) below. |
 
     **Type reference:**
 
@@ -180,6 +181,40 @@ knosh kdoc-updater --dry-run --src Foo.kt --src Bar.kt
 ```
 ```
 
+### Permissions
+
+Set `permission:` in the frontmatter to restrict which tools the LLM may use for this command and which filesystem paths it may access. The syntax is identical to agent permissions.
+
+Both the agent's permissions and the command's permissions must allow a tool invocation for it to proceed. Use command permissions to enforce stricter limits for a specific command without loosening the agent's global settings.
+
+**Tool-level allow/deny:**
+
+```yaml
+permission:
+  text-write: deny
+  glob: allow
+```
+
+**Path-pattern rules** (last matching pattern wins):
+
+```yaml
+permission:
+  text-write:
+    "src/**": allow
+    "*": deny
+```
+
+**External directory access** (`deny` wins; relative paths are always allowed):
+
+```yaml
+permission:
+  external_directory:
+    "~/projects/**": allow
+    "*": deny
+```
+
+Tool names not listed in `permission:` are unrestricted at the command level (the agent's own permissions still apply). Command permissions are enforced automatically — no CLI flag is needed.
+
 ### Command Name
 
 The subcommand name is derived from the filename: the `.md` extension is stripped. For example, `review-pr.md` becomes the `review-pr` subcommand.
@@ -195,6 +230,8 @@ knosh <command-name>
 All of the [common options](index.md#action-command-common-options) apply: `--agentId`, `--max-iterations`, `--temperature`, retry flags, and logging flags.
 
 Use `--dry-run` to preview what would be written to output files without touching the filesystem (see [Dry Run](#dry-run) below).
+
+Command permissions declared in the `permission:` frontmatter key are enforced automatically alongside the agent's own permissions.
 
 ### Overriding the Agent
 

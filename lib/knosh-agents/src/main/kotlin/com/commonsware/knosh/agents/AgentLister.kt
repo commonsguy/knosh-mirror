@@ -2,6 +2,7 @@
 
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.ToolPermission
 import com.commonsware.knosh.common.extractFrontmatter
 import dev.drewhamilton.poko.Poko
 import net.mamoe.yamlkt.Yaml

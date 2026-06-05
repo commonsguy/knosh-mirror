@@ -1,6 +1,5 @@
-package com.commonsware.knosh.agents
+package com.commonsware.knosh.common
 
-import ai.koog.agents.core.tools.ToolException
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.string.shouldContain
@@ -27,14 +26,14 @@ val ToolPermissionsTest by testSuite {
   test("no-path tool with single deny-all rule is blocked") {
     val permissions = mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = false)))
 
-    shouldThrow<ToolException.ValidationFailure> { checkToolPermissions("my-tool", emptyList(), permissions) }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", emptyList(), permissions) }
       .message shouldContain "my-tool"
   }
 
   test("no-path tool with single deny-all rule error message identifies the rule") {
     val permissions = mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = false)))
 
-    shouldThrow<ToolException.ValidationFailure> { checkToolPermissions("my-tool", emptyList(), permissions) }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", emptyList(), permissions) }
       .message shouldContain "*"
   }
 
@@ -44,14 +43,14 @@ val ToolPermissionsTest by testSuite {
     val permissions =
       mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = true), ToolPermission("other", isAllowed = false)))
 
-    shouldThrow<ToolException.ValidationFailure> { checkToolPermissions("my-tool", emptyList(), permissions) }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", emptyList(), permissions) }
       .message shouldContain "my-tool"
   }
 
   test("no-path tool with single non-wildcard rule is a config error") {
     val permissions = mapOf("my-tool" to listOf(ToolPermission("/some/pattern", isAllowed = true)))
 
-    shouldThrow<ToolException.ValidationFailure> { checkToolPermissions("my-tool", emptyList(), permissions) }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", emptyList(), permissions) }
       .message shouldContain "/some/pattern"
   }
 
@@ -74,9 +73,7 @@ val ToolPermissionsTest by testSuite {
     val permissions =
       mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = true), ToolPermission("/denied/**", isAllowed = false)))
 
-    shouldThrow<ToolException.ValidationFailure> {
-        checkToolPermissions("my-tool", listOf("/denied/file.kt"), permissions)
-      }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", listOf("/denied/file.kt"), permissions) }
       .message shouldContain "my-tool"
   }
 
@@ -84,9 +81,7 @@ val ToolPermissionsTest by testSuite {
     val permissions =
       mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = true), ToolPermission("/denied/**", isAllowed = false)))
 
-    shouldThrow<ToolException.ValidationFailure> {
-        checkToolPermissions("my-tool", listOf("/denied/file.kt"), permissions)
-      }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", listOf("/denied/file.kt"), permissions) }
       .message shouldContain "/denied/file.kt"
   }
 
@@ -94,9 +89,7 @@ val ToolPermissionsTest by testSuite {
     val permissions =
       mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = true), ToolPermission("/denied/**", isAllowed = false)))
 
-    shouldThrow<ToolException.ValidationFailure> {
-        checkToolPermissions("my-tool", listOf("/denied/file.kt"), permissions)
-      }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", listOf("/denied/file.kt"), permissions) }
       .message shouldContain "/denied/**"
   }
 
@@ -105,18 +98,14 @@ val ToolPermissionsTest by testSuite {
   test("path-bearing tool with no matching rule for a path is a config error") {
     val permissions = mapOf("my-tool" to listOf(ToolPermission("/specific/**", isAllowed = true)))
 
-    shouldThrow<ToolException.ValidationFailure> {
-        checkToolPermissions("my-tool", listOf("/unmatched/file.kt"), permissions)
-      }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", listOf("/unmatched/file.kt"), permissions) }
       .message shouldContain "my-tool"
   }
 
   test("no-matching-rule config error message identifies the path") {
     val permissions = mapOf("my-tool" to listOf(ToolPermission("/specific/**", isAllowed = true)))
 
-    shouldThrow<ToolException.ValidationFailure> {
-        checkToolPermissions("my-tool", listOf("/unmatched/file.kt"), permissions)
-      }
+    shouldThrow<PermissionCheckException> { checkToolPermissions("my-tool", listOf("/unmatched/file.kt"), permissions) }
       .message shouldContain "/unmatched/file.kt"
   }
 
@@ -131,7 +120,7 @@ val ToolPermissionsTest by testSuite {
     val permissions =
       mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = true), ToolPermission("/denied/**", isAllowed = false)))
 
-    shouldThrow<ToolException.ValidationFailure> {
+    shouldThrow<PermissionCheckException> {
         checkToolPermissions("my-tool", listOf("/allowed/file.kt", "/denied/secret.kt"), permissions)
       }
       .message shouldContain "/denied/secret.kt"

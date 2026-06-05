@@ -1,6 +1,8 @@
 package com.commonsware.knosh.commands
 
+import com.commonsware.knosh.common.PermissionsParseException
 import com.commonsware.knosh.common.extractFrontmatter
+import com.commonsware.knosh.common.parsePermissionsYaml
 import net.mamoe.yamlkt.Yaml
 import net.mamoe.yamlkt.YamlDecodingException
 import okio.FileSystem
@@ -17,6 +19,8 @@ import okio.Path
  * @param commandsDir the directory to scan for `*.md` command files
  * @param knownAgentIds the set of valid agent IDs; each file's `agent` frontmatter value is checked against this set
  * @param reservedNames command names that must not be used by file-defined commands (e.g. built-in command names)
+ * @param knownToolNames registered tool names; entries for unknown tools in `permission:` blocks are silently ignored;
+ *   `null` accepts all tool names
  * @param fileSystem the [FileSystem] used to read command files; defaults to [FileSystem.SYSTEM]
  * @throws CommandLoadException if any file has a load error
  */
@@ -24,6 +28,7 @@ public fun loadCommandSpecs(
   commandsDir: Path,
   knownAgentIds: Set<String>,
   reservedNames: Set<String>,
+  knownToolNames: Set<String>? = null,
   fileSystem: FileSystem = FileSystem.SYSTEM,
 ): List<CommandSpec> {
   if (!fileSystem.exists(commandsDir)) return emptyList()
@@ -40,7 +45,7 @@ public fun loadCommandSpecs(
   files.forEach { file ->
     val name = file.name.removeSuffix(".md")
 
-    when (val result = parseOne(name, file, knownAgentIds, reservedNames, fileSystem)) {
+    when (val result = parseOne(name, file, knownAgentIds, reservedNames, knownToolNames, fileSystem)) {
       is ParseResult.Ok -> successes.add(result.command)
       is ParseResult.Err -> errors.add(result.error)
     }
@@ -77,6 +82,7 @@ private fun parseOne(
   file: Path,
   knownAgentIds: Set<String>,
   reservedNames: Set<String>,
+  knownToolNames: Set<String>?,
   fileSystem: FileSystem,
 ): ParseResult {
   if (name in reservedNames) return ParseResult.Err(CommandLoadError.DuplicateName(name))
@@ -106,14 +112,9 @@ private fun parseOne(
   }
 
   val description = frontmatter.description?.trim()?.takeIf { it.isNotEmpty() }
-  val options = mutableListOf<CommandOptionSpec>()
-
-  for ((index, dto) in frontmatter.options.withIndex()) {
-    when (val result = parseOptionEntry(name, index, dto)) {
-      is OptionParseResult.Ok -> options += result.spec
-      is OptionParseResult.Err -> return ParseResult.Err(result.error)
-    }
-  }
+  val optionsResult = parseOptions(name, frontmatter.options)
+  if (optionsResult is OptionsParseResult.Err) return ParseResult.Err(optionsResult.error)
+  val options = (optionsResult as OptionsParseResult.Ok).options
 
   val trailingArgsName = frontmatter.trailingArgsName?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -129,7 +130,45 @@ private fun parseOne(
     return ParseResult.Err(outputFileValidation.error)
   }
 
-  return ParseResult.Ok(CommandSpec(name, description, agentId, body.trim(), options, trailingArgsName, outputFile))
+  val permissionsSpec =
+    try {
+      parsePermissionsYaml("Command '$name'", knownToolNames, Yaml.decodeYamlMapFromString(frontText))
+    } catch (e: PermissionsParseException) {
+      return ParseResult.Err(CommandLoadError.Malformed(name, e.message ?: "invalid permission"))
+    }
+
+  return ParseResult.Ok(
+    CommandSpec(
+      name,
+      description,
+      agentId,
+      body.trim(),
+      options,
+      trailingArgsName,
+      outputFile,
+      permissionsSpec.permissions,
+      permissionsSpec.externalDirectories,
+    )
+  )
+}
+
+private sealed interface OptionsParseResult {
+  class Ok(val options: List<CommandOptionSpec>) : OptionsParseResult
+
+  class Err(val error: CommandLoadError) : OptionsParseResult
+}
+
+private fun parseOptions(commandName: String, dtos: List<OptionEntryDto>): OptionsParseResult {
+  val options = mutableListOf<CommandOptionSpec>()
+
+  for ((index, dto) in dtos.withIndex()) {
+    when (val result = parseOptionEntry(commandName, index, dto)) {
+      is OptionParseResult.Ok -> options += result.spec
+      is OptionParseResult.Err -> return OptionsParseResult.Err(result.error)
+    }
+  }
+
+  return OptionsParseResult.Ok(options)
 }
 
 @Suppress("ReturnCount")

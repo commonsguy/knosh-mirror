@@ -1,7 +1,7 @@
 package com.commonsware.knosh.api
 
 import com.commonsware.knosh.agents.AgentPermissionsEntry
-import com.commonsware.knosh.agents.ToolPermission
+import com.commonsware.knosh.common.ToolPermission
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe

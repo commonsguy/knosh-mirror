@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- File-defined commands: new `permission:` frontmatter key enforces per-tool access rules for a specific command. Uses the same syntax as agent permissions (tool-level `allow`/`deny`, path-pattern rules, and `external_directory` restrictions). Both the agent's permissions and the command's permissions must allow a tool invocation for it to proceed.
 - File-defined commands: new `trailingArgsName` frontmatter key customises the Mustache context key used for trailing positional arguments. Defaults to `__extra` when absent. A load-time error is raised if the value conflicts with a declared option name.
 - File-defined commands: new `outputFile` frontmatter key directs each iteration's LLM output to a file instead of stdout. The value must either exactly match the name of a `multiple` option (its per-iteration value becomes the output path) or be a Mustache template (rendered with the same context as the prompt). Existing files are overwritten silently. A load-time validation error is raised if the value matches neither form.
 - File-defined commands: new `--dry-run` flag. When `outputFile` is set, prints each iteration's LLM response to stdout as a Markdown header and fenced code block instead of writing to disk. Has no effect when `outputFile` is not set.

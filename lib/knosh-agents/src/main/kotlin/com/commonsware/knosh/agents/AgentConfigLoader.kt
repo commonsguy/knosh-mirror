@@ -1,6 +1,8 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.PermissionsParseException
 import com.commonsware.knosh.common.extractFrontmatter
+import com.commonsware.knosh.common.parsePermissionsYaml
 import net.mamoe.yamlkt.Yaml
 import net.mamoe.yamlkt.YamlDecodingException
 import net.mamoe.yamlkt.YamlLiteral
@@ -68,7 +70,12 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
   val contextLength = parseContextLength(agentId, yamlMap)
   val temperature = (yamlMap["temperature"] as? YamlLiteral)?.content?.toDoubleOrNull()
   val description = (yamlMap["description"] as? YamlLiteral)?.content
-  val permissionsResult = parsePermissions(agentId, knownToolNames, yamlMap)
+  val permissionsResult =
+    try {
+      parsePermissionsYaml("Agent '$agentId'", knownToolNames, yamlMap)
+    } catch (e: PermissionsParseException) {
+      throw AgentConfigException(e.message ?: "permission parse error", e)
+    }
 
   return AgentConfig(
     modelProvider = modelProvider,
@@ -104,92 +111,4 @@ private fun parseContextLength(agentId: String, yamlMap: YamlMap): Long {
 
   return raw.toLongOrNull()
     ?: throw AgentConfigException("Agent '$agentId' has invalid 'contextLength' value '$raw': expected an integer")
-}
-
-private data class PermissionsResult(
-  val permissions: Map<String, List<ToolPermission>>,
-  val externalDirectories: Map<String, Boolean>,
-)
-
-private fun parsePermissions(agentId: String, knownToolNames: Set<String>, yamlMap: YamlMap): PermissionsResult {
-  val permissionElement = yamlMap["permission"] as? YamlMap ?: return PermissionsResult(emptyMap(), emptyMap())
-  val permissions = mutableMapOf<String, List<ToolPermission>>()
-  val externalDirectories = mutableMapOf<String, Boolean>()
-
-  for ((keyElement, valueElement) in permissionElement.content) {
-    val key = (keyElement as? YamlLiteral)?.content ?: continue
-
-    when (key) {
-      "external_directory" -> {
-        if (valueElement !is YamlMap) {
-          throw AgentConfigException(
-            "Agent '$agentId' has invalid 'external_directory' permission: expected a map of patterns"
-          )
-        }
-
-        for ((patternElement, permElement) in valueElement.content) {
-          val pattern = (patternElement as? YamlLiteral)?.content ?: continue
-          val isAllowed =
-            parseIsAllowed(agentId, "external_directory", pattern, (permElement as? YamlLiteral)?.content.orEmpty())
-
-          externalDirectories[expandHome(pattern)] = isAllowed
-        }
-      }
-
-      in knownToolNames ->
-        when (valueElement) {
-          is YamlLiteral -> {
-            val isAllowed = parseIsAllowed(agentId, key, null, valueElement.content)
-
-            permissions[key] = listOf(ToolPermission("*", isAllowed = isAllowed))
-          }
-
-          is YamlMap -> {
-            permissions[key] = parsePatternPermissions(agentId, key, valueElement)
-          }
-
-          else -> Unit
-        }
-    }
-  }
-
-  return PermissionsResult(permissions, externalDirectories)
-}
-
-private fun parsePatternPermissions(agentId: String, toolName: String, valueElement: YamlMap): List<ToolPermission> {
-  val patterns = mutableListOf<ToolPermission>()
-
-  for ((patternElement, permElement) in valueElement.content) {
-    val pattern = (patternElement as? YamlLiteral)?.content ?: continue
-    val isAllowed = parseIsAllowed(agentId, toolName, pattern, (permElement as? YamlLiteral)?.content.orEmpty())
-
-    patterns += ToolPermission(pattern, isAllowed = isAllowed)
-  }
-
-  return patterns
-}
-
-/**
- * Parses a permission string value into a Boolean.
- *
- * @param agentId the agent identifier, used in error messages
- * @param toolName the tool name, used in error messages
- * @param pattern the pattern context if parsing a pattern-level permission, or null for simple permissions; used in
- *   error messages
- * @param value the raw permission string from the YAML
- * @return `true` for `allow`, `false` for `deny`
- * @throws AgentConfigException if the value is `ask` (not supported) or unrecognised
- */
-private fun parseIsAllowed(agentId: String, toolName: String, pattern: String?, value: String): Boolean {
-  val context = if (pattern != null) "tool '$toolName' pattern '$pattern'" else "tool '$toolName'"
-
-  return when (value.lowercase()) {
-    "allow" -> true
-    "deny" -> false
-    "ask" ->
-      throw AgentConfigException(
-        "Agent '$agentId' uses 'ask' for $context: interactive permission prompts are not supported"
-      )
-    else -> throw AgentConfigException("Agent '$agentId' has invalid permission value '$value' for $context")
-  }
 }

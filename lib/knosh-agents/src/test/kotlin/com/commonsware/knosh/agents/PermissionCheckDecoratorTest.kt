@@ -4,6 +4,7 @@ import ai.koog.agents.core.tools.SimpleTool
 import ai.koog.agents.core.tools.ToolException
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.serialization.typeToken
+import com.commonsware.knosh.common.ToolPermission
 import com.commonsware.knosh.tools.HasFilesystemPaths
 import com.commonsware.knosh.tools.LoggableContent
 import de.infix.testBalloon.framework.core.testSuite
@@ -84,10 +85,10 @@ private fun installTestSink(): TestSink {
   return sink
 }
 
-val AgentToolDecoratorTest by testSuite {
+val PermissionCheckDecoratorTest by testSuite {
   test("execute delegates to wrapped tool") {
     val stub = StubTool()
-    val tool = AgentToolDecorator(stub, minimalConfig())
+    val tool = PermissionCheckDecorator(stub, minimalConfig())
     val args = StubTool.Args("hello")
 
     val result = tool.execute(args)
@@ -98,21 +99,21 @@ val AgentToolDecoratorTest by testSuite {
 
   test("name matches the wrapped tool") {
     val stub = StubTool()
-    val tool = AgentToolDecorator(stub, minimalConfig())
+    val tool = PermissionCheckDecorator(stub, minimalConfig())
 
     tool.name shouldBe "stub-tool"
   }
 
   test("descriptor is the wrapped tool's descriptor") {
     val stub = StubTool()
-    val tool = AgentToolDecorator(stub, minimalConfig())
+    val tool = PermissionCheckDecorator(stub, minimalConfig())
 
     tool.descriptor shouldBe stub.descriptor
   }
 
   test("execute calls fail() when path is denied") {
     val stub = PathStubTool()
-    val tool = AgentToolDecorator(stub, configWithAllowedPrefix("/allowed"))
+    val tool = PermissionCheckDecorator(stub, configWithAllowedPrefix("/allowed"))
 
     shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
       .message shouldContain "/denied/file.kt"
@@ -120,7 +121,7 @@ val AgentToolDecoratorTest by testSuite {
 
   test("execute delegates when path is allowed") {
     val stub = PathStubTool()
-    val tool = AgentToolDecorator(stub, configWithAllowedPrefix("/allowed"))
+    val tool = PermissionCheckDecorator(stub, configWithAllowedPrefix("/allowed"))
 
     val result = tool.execute(PathStubTool.Args("/allowed/file.kt"))
 
@@ -129,7 +130,7 @@ val AgentToolDecoratorTest by testSuite {
 
   test("execute delegates when args does not implement HasFilesystemPaths") {
     val stub = StubTool()
-    val tool = AgentToolDecorator(stub, minimalConfig())
+    val tool = PermissionCheckDecorator(stub, minimalConfig())
 
     val result = tool.execute(StubTool.Args("hello"))
 
@@ -151,7 +152,7 @@ val AgentToolDecoratorTest by testSuite {
         externalDirectories = emptyMap(),
         systemPrompt = "",
       )
-    val tool = AgentToolDecorator(stub, config)
+    val tool = PermissionCheckDecorator(stub, config)
 
     shouldThrow<ToolException.ValidationFailure> { tool.execute(StubTool.Args("hello")) }.message shouldContain
       "stub-tool"
@@ -170,7 +171,7 @@ val AgentToolDecoratorTest by testSuite {
         externalDirectories = emptyMap(),
         systemPrompt = "",
       )
-    val tool = AgentToolDecorator(stub, config)
+    val tool = PermissionCheckDecorator(stub, config)
 
     val result = tool.execute(StubTool.Args("hello"))
 
@@ -196,7 +197,7 @@ val AgentToolDecoratorTest by testSuite {
         externalDirectories = mapOf("/**" to true),
         systemPrompt = "",
       )
-    val tool = AgentToolDecorator(stub, config)
+    val tool = PermissionCheckDecorator(stub, config)
 
     shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
       .message shouldContain "/denied/file.kt"
@@ -215,7 +216,7 @@ val AgentToolDecoratorTest by testSuite {
         externalDirectories = mapOf("/any/**" to true),
         systemPrompt = "",
       )
-    val tool = AgentToolDecorator(stub, config)
+    val tool = PermissionCheckDecorator(stub, config)
 
     val result = tool.execute(PathStubTool.Args("/any/file.kt"))
 
@@ -235,7 +236,7 @@ val AgentToolDecoratorTest by testSuite {
         externalDirectories = mapOf("/allowed/**" to true),
         systemPrompt = "",
       )
-    val tool = AgentToolDecorator(stub, config)
+    val tool = PermissionCheckDecorator(stub, config)
 
     shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
       .message shouldContain "Path not permitted"
@@ -246,7 +247,7 @@ val AgentToolDecoratorTest by testSuite {
   test("execute logs an INFO event with the tool name after successful execution") {
     val sink = installTestSink()
     val stub = StubTool()
-    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = true)
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), logFullToolCalls = true)
 
     tool.execute(StubTool.Args("hello"))
 
@@ -258,7 +259,7 @@ val AgentToolDecoratorTest by testSuite {
     val sink = installTestSink()
     val stub = StubTool()
     stub.returnValue = "the result"
-    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = true)
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), logFullToolCalls = true)
 
     tool.execute(StubTool.Args("my-arg"))
 
@@ -273,7 +274,7 @@ val AgentToolDecoratorTest by testSuite {
     val sink = installTestSink()
     val stub = StubTool()
     stub.returnValue = "a".repeat(300)
-    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = false)
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), logFullToolCalls = false)
 
     tool.execute(StubTool.Args("hello"))
 
@@ -288,7 +289,7 @@ val AgentToolDecoratorTest by testSuite {
     val sink = installTestSink()
     val stub = StubTool()
     stub.returnValue = "short"
-    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = false)
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), logFullToolCalls = false)
 
     tool.execute(StubTool.Args("hello"))
 
@@ -300,7 +301,7 @@ val AgentToolDecoratorTest by testSuite {
   test("execute logs args using toString() when args does not implement LoggableContent") {
     val sink = installTestSink()
     val stub = PathStubTool()
-    val tool = AgentToolDecorator(stub, configWithAllowedPrefix("/tmp"), logFullToolCalls = true)
+    val tool = PermissionCheckDecorator(stub, configWithAllowedPrefix("/tmp"), logFullToolCalls = true)
 
     tool.execute(PathStubTool.Args("/tmp/file.kt"))
 
@@ -316,7 +317,7 @@ val AgentToolDecoratorTest by testSuite {
       object : StubTool() {
         override suspend fun execute(args: Args): String = throw cause
       }
-    val tool = AgentToolDecorator(stub, minimalConfig())
+    val tool = PermissionCheckDecorator(stub, minimalConfig())
 
     val ex = shouldThrow<KnoshToolException> { tool.execute(StubTool.Args("hello")) }
     ex.cause shouldBe cause
@@ -328,7 +329,7 @@ val AgentToolDecoratorTest by testSuite {
       object : StubTool() {
         override suspend fun execute(args: Args): String = throw ToolException.ValidationFailure("validation failed")
       }
-    val tool = AgentToolDecorator(stub, minimalConfig())
+    val tool = PermissionCheckDecorator(stub, minimalConfig())
 
     shouldThrow<ToolException.ValidationFailure> { tool.execute(StubTool.Args("hello")) }
   }
@@ -338,7 +339,7 @@ val AgentToolDecoratorTest by testSuite {
       object : StubTool() {
         override suspend fun execute(args: Args): String = throw DiskFullException("disk full")
       }
-    val tool = AgentToolDecorator(throwingStub, minimalConfig())
+    val tool = PermissionCheckDecorator(throwingStub, minimalConfig())
 
     shouldThrow<KnoshToolException> { tool.execute(StubTool.Args("x")) }.message shouldContain "disk full"
   }
@@ -347,7 +348,7 @@ val AgentToolDecoratorTest by testSuite {
     val sink = installTestSink()
     val stub = StubTool()
     stub.returnValue = "first line\nsecond line"
-    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = false)
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), logFullToolCalls = false)
 
     tool.execute(StubTool.Args("hello"))
 
@@ -361,7 +362,7 @@ val AgentToolDecoratorTest by testSuite {
     val sink = installTestSink()
     val stub = StubTool()
     stub.returnValue = "a".repeat(100) + "\n" + "b".repeat(100)
-    val tool = AgentToolDecorator(stub, minimalConfig(), logFullToolCalls = false)
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), logFullToolCalls = false)
 
     tool.execute(StubTool.Args("hello"))
 
@@ -376,10 +377,107 @@ val AgentToolDecoratorTest by testSuite {
       object : StubTool() {
         override suspend fun execute(args: Args): String = throw NullMessageException()
       }
-    val tool = AgentToolDecorator(stub, minimalConfig())
+    val tool = PermissionCheckDecorator(stub, minimalConfig())
 
     val ex = shouldThrow<KnoshToolException> { tool.execute(StubTool.Args("hello")) }
 
     ex.message shouldContain "NullMessageException"
+  }
+
+  // ── command permission checks ─────────────────────────────────────────────
+
+  test("no-path tool blocked by command deny rule even when agent has no permissions") {
+    val stub = StubTool()
+    val commandPermissions = mapOf("stub-tool" to listOf(ToolPermission("*", isAllowed = false)))
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), commandPermissions = commandPermissions)
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(StubTool.Args("hello")) }.message shouldContain
+      "stub-tool"
+  }
+
+  test("no-path tool allowed when both agent and command allow") {
+    val stub = StubTool()
+    val agentConfig =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        disable = false,
+        permissions = mapOf("stub-tool" to listOf(ToolPermission("*", isAllowed = true))),
+        externalDirectories = emptyMap(),
+        systemPrompt = "",
+      )
+    val commandPermissions = mapOf("stub-tool" to listOf(ToolPermission("*", isAllowed = true)))
+    val tool = PermissionCheckDecorator(stub, agentConfig, commandPermissions = commandPermissions)
+
+    tool.execute(StubTool.Args("hello")) shouldBe "stub result"
+  }
+
+  test("path-bearing tool blocked by command path rule even when agent allows") {
+    val stub = PathStubTool()
+    val agentConfig =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        disable = false,
+        permissions = mapOf("path-stub-tool" to listOf(ToolPermission("*", isAllowed = true))),
+        externalDirectories = mapOf("/**" to true),
+        systemPrompt = "",
+      )
+    val commandPermissions =
+      mapOf(
+        "path-stub-tool" to
+          listOf(ToolPermission("*", isAllowed = true), ToolPermission("/denied/**", isAllowed = false))
+      )
+    val tool = PermissionCheckDecorator(stub, agentConfig, commandPermissions = commandPermissions)
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
+      .message shouldContain "/denied/file.kt"
+  }
+
+  test("path-bearing tool blocked by command externalDirectories even when agent allows") {
+    val stub = PathStubTool()
+    val agentConfig =
+      AgentConfig(
+        modelProvider = "ollama",
+        modelName = "test",
+        contextLength = 131_072L,
+        temperature = null,
+        disable = false,
+        permissions = emptyMap(),
+        externalDirectories = mapOf("/allowed/**" to true),
+        systemPrompt = "",
+      )
+    val commandExtDirs = mapOf("/allowed/**" to false)
+    val tool = PermissionCheckDecorator(stub, agentConfig, commandExternalDirectories = commandExtDirs)
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/allowed/file.kt")) }
+  }
+
+  test("path-bearing tool allowed by command externalDirectories proceeds normally") {
+    val stub = PathStubTool()
+    val agentConfig = configWithAllowedPrefix("/allowed")
+    val commandExtDirs = mapOf("/allowed/**" to true)
+    val tool = PermissionCheckDecorator(stub, agentConfig, commandExternalDirectories = commandExtDirs)
+
+    val result = tool.execute(PathStubTool.Args("/allowed/file.kt"))
+
+    result shouldBe "ok"
+  }
+
+  test("empty command permissions do not affect execution") {
+    val stub = StubTool()
+    val tool =
+      PermissionCheckDecorator(
+        stub,
+        minimalConfig(),
+        commandPermissions = emptyMap(),
+        commandExternalDirectories = emptyMap(),
+      )
+
+    tool.execute(StubTool.Args("hello")) shouldBe "stub result"
   }
 }

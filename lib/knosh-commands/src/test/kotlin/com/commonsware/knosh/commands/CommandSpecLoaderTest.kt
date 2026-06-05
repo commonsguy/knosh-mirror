@@ -1,12 +1,17 @@
 package com.commonsware.knosh.commands
 
+import com.commonsware.knosh.common.ToolPermission
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.maps.shouldContainKey
+import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.instanceOf
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.IOException
 import java.nio.file.Files
 import okio.FileSystem
@@ -802,5 +807,177 @@ val CommandSpecLoaderTest by testSuite {
     val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
 
     cmds.single().outputFile shouldBe null
+  }
+
+  // ── permission: parsing ──────────────────────────────────────────────────────
+
+  test("command with permission block loads tool permissions") {
+    val fs = FakeFileSystem()
+    val dir = "/cmd".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        permission:
+          text-write: deny
+          glob: allow
+        ---
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds =
+      loadCommandSpecs(
+        dir,
+        knownAgentIds = setOf("a"),
+        reservedNames = emptySet(),
+        knownToolNames = setOf("text-write", "glob"),
+        fileSystem = fs,
+      )
+
+    cmds.single().permissions["text-write"] shouldBe listOf(ToolPermission("*", isAllowed = false))
+    cmds.single().permissions["glob"] shouldBe listOf(ToolPermission("*", isAllowed = true))
+  }
+
+  test("command with external_directory permission loads externalDirectories") {
+    val fs = FakeFileSystem()
+    val dir = "/cmd".toPath()
+    val home = System.getProperty("user.home")
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        permission:
+          external_directory:
+            "~/projects/**": allow
+            "*": deny
+        ---
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds =
+      loadCommandSpecs(
+        dir,
+        knownAgentIds = setOf("a"),
+        reservedNames = emptySet(),
+        knownToolNames = null,
+        fileSystem = fs,
+      )
+
+    cmds.single().externalDirectories["$home/projects/**"] shouldBe true
+    cmds.single().externalDirectories["*"] shouldBe false
+  }
+
+  test("command without permission block has empty permissions and externalDirectories") {
+    val fs = FakeFileSystem()
+    val dir = "/cmd".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") { writeUtf8("---\nagent: a\n---\n") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = emptySet(), fileSystem = fs)
+
+    cmds.single().permissions.shouldBeEmpty()
+    cmds.single().externalDirectories.shouldBeEmpty()
+  }
+
+  test("unknown tool names in permission block filtered by knownToolNames") {
+    val fs = FakeFileSystem()
+    val dir = "/cmd".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        permission:
+          text-write: deny
+          bash: allow
+        ---
+        """
+          .trimIndent()
+      )
+    }
+
+    val cmds =
+      loadCommandSpecs(
+        dir,
+        knownAgentIds = setOf("a"),
+        reservedNames = emptySet(),
+        knownToolNames = setOf("text-write"),
+        fileSystem = fs,
+      )
+
+    cmds.single().permissions shouldContainKey "text-write"
+    cmds.single().permissions shouldNotContainKey "bash"
+  }
+
+  test("command with invalid permission value produces CommandLoadError.Malformed") {
+    val fs = FakeFileSystem()
+    val dir = "/cmd".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        permission:
+          glob: maybe
+        ---
+        """
+          .trimIndent()
+      )
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(
+          dir,
+          knownAgentIds = setOf("a"),
+          reservedNames = emptySet(),
+          knownToolNames = null,
+          fileSystem = fs,
+        )
+      }
+
+    ex.errors.single().shouldBeInstanceOf<CommandLoadError.Malformed>()
+    (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "maybe"
+  }
+
+  test("command with ask permission value produces CommandLoadError.Malformed mentioning ask") {
+    val fs = FakeFileSystem()
+    val dir = "/cmd".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "cmd.md") {
+      writeUtf8(
+        """
+        ---
+        agent: a
+        permission:
+          glob: ask
+        ---
+        """
+          .trimIndent()
+      )
+    }
+
+    val ex =
+      shouldThrow<CommandLoadException> {
+        loadCommandSpecs(
+          dir,
+          knownAgentIds = setOf("a"),
+          reservedNames = emptySet(),
+          knownToolNames = null,
+          fileSystem = fs,
+        )
+      }
+
+    (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "ask"
   }
 }

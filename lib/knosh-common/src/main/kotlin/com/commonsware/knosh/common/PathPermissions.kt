@@ -1,10 +1,16 @@
-package com.commonsware.knosh.agents
+package com.commonsware.knosh.common
 
 private const val HOME_PREFIX = $$"$HOME"
 
 private val userHome: String = System.getProperty("user.home")
 
-internal fun expandHome(path: String): String =
+/**
+ * Expands `~` and `$HOME` prefixes in [path] to the current user's home directory.
+ *
+ * @param path the path string to expand
+ * @return the expanded path
+ */
+public fun expandHome(path: String): String =
   when {
     path == "~" -> userHome
     path.startsWith("~/") -> userHome + path.substring(1)
@@ -14,18 +20,18 @@ internal fun expandHome(path: String): String =
   }
 
 /**
- * Returns `true` if [receivedPath] is permitted under the agent's [externalDirectories] rules.
+ * Returns `true` if [receivedPath] is permitted under the [externalDirectories] rules.
  *
- * Relative paths are always allowed. For absolute paths, `~` and `$HOME` in [receivedPath] are expanded to the real
- * home directory before matching. Patterns in [externalDirectories] are expected to be pre-expanded (see [expandHome]).
+ * Relative paths are always allowed. For absolute paths, `~` and `$HOME` in [receivedPath] are expanded before
+ * matching. Patterns in [externalDirectories] are expected to be pre-expanded (see [expandHome]).
  *
  * Deny wins: if any matching rule denies the path, `false` is returned immediately. If at least one matching rule
  * allows the path (and none deny it), `true` is returned. If no rule matches, `false` is returned.
  *
  * @param receivedPath the path received by the tool call
- * @param externalDirectories the pre-expanded permission map from [AgentConfig.externalDirectories]
+ * @param externalDirectories the pre-expanded permission map
  */
-internal fun isPathAllowed(receivedPath: String, externalDirectories: Map<String, Boolean>): Boolean {
+public fun isPathAllowed(receivedPath: String, externalDirectories: Map<String, Boolean>): Boolean {
   val looksAbsolute =
     receivedPath.startsWith("/") || receivedPath.startsWith("~") || receivedPath.startsWith(HOME_PREFIX)
 

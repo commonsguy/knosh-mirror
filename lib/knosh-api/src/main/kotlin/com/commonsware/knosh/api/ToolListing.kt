@@ -1,7 +1,7 @@
 package com.commonsware.knosh.api
 
 import com.commonsware.knosh.agents.AgentPermissionsEntry
-import com.commonsware.knosh.agents.ToolPermission
+import com.commonsware.knosh.common.ToolPermission
 import dev.drewhamilton.poko.Poko
 
 /**

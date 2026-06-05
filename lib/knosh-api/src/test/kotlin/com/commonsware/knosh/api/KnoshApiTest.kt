@@ -5,6 +5,7 @@ import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentConfigException
 import com.commonsware.knosh.agents.CapturingPromptExecutor
 import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.common.ToolPermission
 import de.infix.testBalloon.framework.core.testSuite
 import dev.shivathapaa.logger.api.LogLevel
 import dev.shivathapaa.logger.api.LoggerFactory
@@ -65,6 +66,19 @@ val KnoshApiTest by testSuite {
 
   test("runPrompt() uses default buildAgent when none provided and returns error message for missing agent") {
     val result = api.runPrompt("hello", "nonexistent-knosh-xyz-test-agent")
+
+    result shouldContain "not found"
+  }
+
+  test("runPrompt() forwards explicit commandPermissions and commandExternalDirectories via default buildAgent") {
+    val permissions = mapOf("glob" to listOf(ToolPermission("*", isAllowed = true)))
+    val extDirs = mapOf("/tmp/**" to true)
+    val result =
+      api.runPrompt(
+        "hello",
+        "nonexistent-knosh-xyz-test-agent",
+        config = AgentRunConfig(commandPermissions = permissions, commandExternalDirectories = extDirs),
+      )
 
     result shouldContain "not found"
   }

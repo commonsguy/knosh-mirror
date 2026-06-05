@@ -1,5 +1,6 @@
 package com.commonsware.knosh.commands
 
+import com.commonsware.knosh.common.ToolPermission
 import dev.drewhamilton.poko.Poko
 
 /**
@@ -13,6 +14,9 @@ import dev.drewhamilton.poko.Poko
  * @property trailingArgsName the name used as the Mustache context key for trailing positional arguments, or `null` to
  *   default to `__extra`
  * @property outputFile the output file path (option name or Mustache template), or `null` to print responses to stdout
+ * @property permissions per-tool permission rules from the `permission:` frontmatter key; empty when absent
+ * @property externalDirectories external directory access rules from the `permission:` frontmatter key; empty when
+ *   absent
  */
 @Poko
 public class CommandSpec(
@@ -23,4 +27,6 @@ public class CommandSpec(
   public val options: List<CommandOptionSpec> = emptyList(),
   public val trailingArgsName: String? = null,
   public val outputFile: String? = null,
+  public val permissions: Map<String, List<ToolPermission>> = emptyMap(),
+  public val externalDirectories: Map<String, Boolean> = emptyMap(),
 )

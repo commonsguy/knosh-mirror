@@ -1,5 +1,6 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.ToolPermission
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.maps.shouldContainKey

@@ -17,6 +17,8 @@ import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.common.ToolPermission
+import com.commonsware.knosh.common.expandHome
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpRequestRetry
@@ -147,6 +149,10 @@ public class AIAgentFactory(
   private val fileSystem: FileSystem
     get() = context.fileSystem
 
+  /** The set of tool names registered in the Knosh tool set. */
+  public val knownToolNames: Set<String>
+    get() = toolSet.knownToolNames
+
   private val knoshConfigDeferred: Deferred<KnoshConfig> = scope.async {
     loadKnoshConfig(fileSystem = fileSystem, dispatcher = dispatcher)
   }
@@ -166,6 +172,8 @@ public class AIAgentFactory(
    *   only the listed tool IDs are offered to the agent; defaults to `null`
    * @param temperature sampling temperature override in [0.0, 2.0]; when `null` (the default), the agent configuration
    *   file's temperature value is used; overrides the agent config value when provided
+   * @param commandPermissions per-tool permission rules from a file-defined command; empty when absent
+   * @param commandExternalDirectories external directory access rules from a file-defined command; empty when absent
    * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
@@ -181,6 +189,8 @@ public class AIAgentFactory(
     maxIterations: Int = 50,
     allowedToolIds: List<String>? = null,
     temperature: Double? = null,
+    commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
+    commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> =
     buildAgentInternal(
@@ -191,6 +201,8 @@ public class AIAgentFactory(
       maxIterations = maxIterations,
       allowedToolIds = allowedToolIds,
       temperature = temperature,
+      commandPermissions = commandPermissions,
+      commandExternalDirectories = commandExternalDirectories,
       envLookup = envLookup,
     )
 
@@ -203,6 +215,8 @@ public class AIAgentFactory(
     maxIterations: Int = 50,
     allowedToolIds: List<String>? = null,
     temperature: Double? = null,
+    commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
+    commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     envLookup: (String) -> String? = System::getenv,
   ): AIAgent<String, String> {
     val knoshConfig = testKnoshConfig ?: knoshConfigDeferred.await()
@@ -248,7 +262,8 @@ public class AIAgentFactory(
     return AIAgent(
       promptExecutor = promptExecutor,
       llmModel = resolveModel(llmProvider, agentConfig.modelName, agentConfig.contextLength),
-      toolRegistry = toolSet.build(agentConfig, logFullToolCalls, allowedToolIds),
+      toolRegistry =
+        toolSet.build(agentConfig, commandPermissions, commandExternalDirectories, logFullToolCalls, allowedToolIds),
       temperature = temperature ?: agentConfig.temperature,
       maxIterations = maxIterations,
       systemPrompt =

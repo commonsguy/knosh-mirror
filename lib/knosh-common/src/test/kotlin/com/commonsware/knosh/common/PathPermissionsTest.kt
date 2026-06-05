@@ -1,4 +1,4 @@
-package com.commonsware.knosh.agents
+package com.commonsware.knosh.common
 
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe

@@ -4,6 +4,7 @@ import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.commands.CommandOptionSpec
 import com.commonsware.knosh.commands.CommandSpec
 import com.commonsware.knosh.commands.OptionType
+import com.commonsware.knosh.common.ToolPermission
 import com.github.ajalt.clikt.command.test
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
@@ -1039,5 +1040,30 @@ val FilePromptedCommandTest by testSuite {
         .test("--dry-run --tag a --tag b")
 
     result.output shouldBe "r1\n\nr2\n"
+  }
+
+  test("command permissions and externalDirectories are forwarded to AgentRunConfig") {
+    var capturedConfig: AgentRunConfig? = null
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "prompt",
+        permissions = mapOf("text-write" to listOf(ToolPermission("*", isAllowed = false))),
+        externalDirectories = mapOf("/tmp/**" to false),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+          capturedConfig = config
+          "result"
+        },
+      )
+      .test("")
+
+    capturedConfig?.commandPermissions shouldBe mapOf("text-write" to listOf(ToolPermission("*", isAllowed = false)))
+    capturedConfig?.commandExternalDirectories shouldBe mapOf("/tmp/**" to false)
   }
 }

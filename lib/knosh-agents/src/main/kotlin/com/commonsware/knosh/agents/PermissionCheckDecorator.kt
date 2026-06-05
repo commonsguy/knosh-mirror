@@ -3,6 +3,10 @@ package com.commonsware.knosh.agents
 import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.ToolException
 import ai.koog.agents.core.tools.fail
+import com.commonsware.knosh.common.PermissionCheckException
+import com.commonsware.knosh.common.ToolPermission
+import com.commonsware.knosh.common.checkToolPermissions
+import com.commonsware.knosh.common.isPathAllowed
 import com.commonsware.knosh.tools.HasFilesystemPaths
 import com.commonsware.knosh.tools.LoggableContent
 import dev.shivathapaa.logger.api.LoggerFactory
@@ -31,17 +35,24 @@ private fun maybeRedact(text: String, full: Boolean): String {
 }
 
 /**
- * A [Tool] decorator that enforces [AgentConfig] permissions and logs each tool call.
+ * A [Tool] decorator that enforces both agent-level and command-level permissions and logs each tool call.
  *
  * Wraps [wrapped] transparently, forwarding all [execute] calls after permission checks pass. On each successful
  * execution, emits an INFO log event with the tool name as the message and `args`/`result` attributes. When
  * [logFullToolCalls] is `false`, long content in args is redacted via [LoggableContent.logContent] and result strings
  * that are longer than 200 characters or contain a newline are truncated: the text up to the first newline or first 80
  * characters (whichever is shorter) is kept, followed by `<redacted: N chars>`.
+ *
+ * Enforces a dual-gate permission model: both the agent's permissions and the command's permissions must allow a tool
+ * invocation for it to proceed. First, [agentConfig]'s permissions are checked. Then, [commandPermissions] and
+ * [commandExternalDirectories] are checked independently. Either gate may throw [ToolException.ValidationFailure] via
+ * [fail] if a permission is denied.
  */
-internal class AgentToolDecorator<A, B>(
+internal class PermissionCheckDecorator<A, B>(
   private val wrapped: Tool<A, B>,
   internal val agentConfig: AgentConfig,
+  private val commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
+  private val commandExternalDirectories: Map<String, Boolean> = emptyMap(),
   private val logFullToolCalls: Boolean = false,
 ) : Tool<A, B>(argsType = wrapped.argsType, resultType = wrapped.resultType, descriptor = wrapped.descriptor) {
   private val logger = LoggerFactory.get("knosh.tool")
@@ -67,7 +78,13 @@ internal class AgentToolDecorator<A, B>(
       }
     }
 
-    checkToolPermissions(name, paths, agentConfig.permissions)
+    try {
+      checkToolPermissions(name, paths, agentConfig.permissions)
+    } catch (e: PermissionCheckException) {
+      fail(e.message ?: "permission denied")
+    }
+
+    checkCommandPermissions(paths)
 
     @Suppress("detekt:TooGenericExceptionCaught")
     val result =
@@ -92,5 +109,23 @@ internal class AgentToolDecorator<A, B>(
     }
 
     return result
+  }
+
+  private fun checkCommandPermissions(paths: List<String>) {
+    if (commandExternalDirectories.isNotEmpty()) {
+      for (path in paths) {
+        if (!isPathAllowed(path, commandExternalDirectories)) {
+          fail("Path not permitted by command: $path")
+        }
+      }
+    }
+
+    if (commandPermissions.isNotEmpty()) {
+      try {
+        checkToolPermissions(name, paths, commandPermissions)
+      } catch (e: PermissionCheckException) {
+        fail(e.message ?: "permission denied by command")
+      }
+    }
   }
 }

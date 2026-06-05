@@ -94,6 +94,8 @@ public class KnoshApi(
         maxIterations = config.maxIterations,
         allowedToolIds = config.allowedToolIds,
         temperature = config.temperature,
+        commandPermissions = config.commandPermissions.orEmpty(),
+        commandExternalDirectories = config.commandExternalDirectories.orEmpty(),
       )
     },
   ): String {
@@ -185,7 +187,7 @@ public class KnoshApi(
     val (_, agentIds) = factory.listKnownAgentIds()
     val (_, commandsDir) = factory.resolveCommandsDir()
 
-    return loadCommandSpecs(commandsDir, agentIds, reservedNames, factory.context.fileSystem)
+    return loadCommandSpecs(commandsDir, agentIds, reservedNames, factory.knownToolNames, factory.context.fileSystem)
   }
 
   /**

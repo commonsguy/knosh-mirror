@@ -36,17 +36,17 @@ val KnoshToolSetTest by testSuite {
     registry.tools.map { it.name }.toSet() shouldBe toolSet.knownToolNames
   }
 
-  test("all tools are wrapped in AgentToolDecorator") {
+  test("all tools are wrapped in PermissionCheckDecorator") {
     val registry = toolSet.build(minimalConfig())
 
-    registry.tools.all { it is AgentToolDecorator<*, *> } shouldBe true
+    registry.tools.all { it is PermissionCheckDecorator<*, *> } shouldBe true
   }
 
   test("wrapped tools carry the agentConfig from build()") {
     val config = minimalConfig()
     val registry = toolSet.build(config)
 
-    val textEdit = registry.tools.find { it.name == "text-edit" } as AgentToolDecorator<*, *>
+    val textEdit = registry.tools.find { it.name == "text-edit" } as PermissionCheckDecorator<*, *>
 
     textEdit.agentConfig shouldBe config
   }

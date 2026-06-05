@@ -192,6 +192,10 @@ val AIAgentFactoryTest by testSuite {
     agent.run("hello") shouldBe "mock response"
   }
 
+  test("knownToolNames returns non-empty set of registered tool names") {
+    factory.knownToolNames.isEmpty() shouldBe false
+  }
+
   test("close() completes without error") {
     val closeable = AIAgentFactory(CoroutineScope(SupervisorJob()))
 

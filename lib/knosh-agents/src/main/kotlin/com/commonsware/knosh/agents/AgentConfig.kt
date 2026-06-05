@@ -1,14 +1,6 @@
 package com.commonsware.knosh.agents
 
-import dev.drewhamilton.poko.Poko
-
-/**
- * A permission rule for a specific pattern within a tool.
- *
- * @property pattern the glob pattern to match against (e.g. `"*"` or a specific path)
- * @property isAllowed `true` to allow the action; `false` to deny it
- */
-@Poko public class ToolPermission(public val pattern: String, public val isAllowed: Boolean)
+import com.commonsware.knosh.common.ToolPermission
 
 /**
  * Parsed configuration for an OpenCode agent loaded from a Markdown file.
