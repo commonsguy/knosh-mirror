@@ -13,6 +13,8 @@ import kotlinx.serialization.Serializable
  * @property options the list of option entries; empty when the `options` key is absent
  * @property trailingArgsName optional name used as the Mustache context key for trailing positional arguments
  * @property outputFile optional path (option name or Mustache template) for each iteration's LLM output
+ * @property temperature optional LLM sampling temperature in `[0.0, 2.0]`; validated at load time
+ * @property parallel optional maximum number of concurrent iterations in `[1, 32]`; validated at load time
  */
 @Serializable
 internal data class CommandFrontmatter(
@@ -21,6 +23,8 @@ internal data class CommandFrontmatter(
   val options: List<OptionEntryDto> = emptyList(),
   val trailingArgsName: String? = null,
   val outputFile: String? = null,
+  val temperature: Double? = null,
+  val parallel: Int? = null,
 )
 
 /**

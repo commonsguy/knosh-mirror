@@ -17,6 +17,10 @@ import dev.drewhamilton.poko.Poko
  * @property permissions per-tool permission rules from the `permission:` frontmatter key; empty when absent
  * @property externalDirectories external directory access rules from the `permission:` frontmatter key; empty when
  *   absent
+ * @property temperature optional LLM sampling temperature from the `temperature:` frontmatter key, in `[0.0, 2.0]`;
+ *   `null` defers to the agent configuration
+ * @property parallel optional maximum number of concurrent Cartesian-product iterations from the `parallel:`
+ *   frontmatter key, in `[1, 32]`; `null` defaults to sequential execution
  */
 @Poko
 public class CommandSpec(
@@ -29,4 +33,6 @@ public class CommandSpec(
   public val outputFile: String? = null,
   public val permissions: Map<String, List<ToolPermission>> = emptyMap(),
   public val externalDirectories: Map<String, Boolean> = emptyMap(),
+  public val temperature: Double? = null,
+  public val parallel: Int? = null,
 )

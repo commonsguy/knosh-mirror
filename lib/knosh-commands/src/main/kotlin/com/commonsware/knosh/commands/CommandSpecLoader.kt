@@ -76,6 +76,22 @@ private sealed interface ValidationResult {
   class Err(val error: CommandLoadError) : ValidationResult
 }
 
+private data class CommandStructure(
+  val options: List<CommandOptionSpec>,
+  val trailingArgsName: String?,
+  val outputFile: String?,
+  val temperature: Double?,
+  val parallel: Int?,
+)
+
+private sealed interface StructureResult {
+  class Ok(val structure: CommandStructure) : StructureResult
+
+  class Err(val error: CommandLoadError) : StructureResult
+}
+
+private const val PARALLEL_MAX = 32
+
 @Suppress("ReturnCount", "UnreachableCode")
 private fun parseOne(
   name: String,
@@ -112,23 +128,9 @@ private fun parseOne(
   }
 
   val description = frontmatter.description?.trim()?.takeIf { it.isNotEmpty() }
-  val optionsResult = parseOptions(name, frontmatter.options)
-  if (optionsResult is OptionsParseResult.Err) return ParseResult.Err(optionsResult.error)
-  val options = (optionsResult as OptionsParseResult.Ok).options
-
-  val trailingArgsName = frontmatter.trailingArgsName?.trim()?.takeIf { it.isNotEmpty() }
-
-  val trailingArgsValidation = validateTrailingArgsName(name, trailingArgsName, options)
-  if (trailingArgsValidation is ValidationResult.Err) {
-    return ParseResult.Err(trailingArgsValidation.error)
-  }
-
-  val outputFile = frontmatter.outputFile?.trim()?.takeIf { it.isNotEmpty() }
-
-  val outputFileValidation = validateOutputFile(name, outputFile, options)
-  if (outputFileValidation is ValidationResult.Err) {
-    return ParseResult.Err(outputFileValidation.error)
-  }
+  val structureResult = parseStructure(name, frontmatter)
+  if (structureResult is StructureResult.Err) return ParseResult.Err(structureResult.error)
+  val structure = (structureResult as StructureResult.Ok).structure
 
   val permissionsSpec =
     try {
@@ -143,13 +145,40 @@ private fun parseOne(
       description,
       agentId,
       body.trim(),
-      options,
-      trailingArgsName,
-      outputFile,
+      structure.options,
+      structure.trailingArgsName,
+      structure.outputFile,
       permissionsSpec.permissions,
       permissionsSpec.externalDirectories,
+      structure.temperature,
+      structure.parallel,
     )
   )
+}
+
+@Suppress("ReturnCount")
+private fun parseStructure(name: String, frontmatter: CommandFrontmatter): StructureResult {
+  val optionsResult = parseOptions(name, frontmatter.options)
+  if (optionsResult is OptionsParseResult.Err) return StructureResult.Err(optionsResult.error)
+  val options = (optionsResult as OptionsParseResult.Ok).options
+
+  val trailingArgsName = frontmatter.trailingArgsName?.trim()?.takeIf { it.isNotEmpty() }
+  val trailingArgsValidation = validateTrailingArgsName(name, trailingArgsName, options)
+  if (trailingArgsValidation is ValidationResult.Err) return StructureResult.Err(trailingArgsValidation.error)
+
+  val outputFile = frontmatter.outputFile?.trim()?.takeIf { it.isNotEmpty() }
+  val outputFileValidation = validateOutputFile(name, outputFile, options)
+  if (outputFileValidation is ValidationResult.Err) return StructureResult.Err(outputFileValidation.error)
+
+  val temperature = frontmatter.temperature
+  val temperatureValidation = validateTemperature(name, temperature)
+  if (temperatureValidation is ValidationResult.Err) return StructureResult.Err(temperatureValidation.error)
+
+  val parallel = frontmatter.parallel
+  val parallelValidation = validateParallel(name, parallel)
+  if (parallelValidation is ValidationResult.Err) return StructureResult.Err(parallelValidation.error)
+
+  return StructureResult.Ok(CommandStructure(options, trailingArgsName, outputFile, temperature, parallel))
 }
 
 private sealed interface OptionsParseResult {
@@ -240,6 +269,24 @@ private fun validateOutputFile(name: String, outputFile: String?, options: List<
         )
       )
     }
+  }
+  return ValidationResult.Ok()
+}
+
+private fun validateTemperature(name: String, temperature: Double?): ValidationResult {
+  if (temperature != null && temperature !in 0.0..2.0) {
+    return ValidationResult.Err(
+      CommandLoadError.Malformed(name, "temperature must be in [0.0, 2.0], got: $temperature")
+    )
+  }
+  return ValidationResult.Ok()
+}
+
+private fun validateParallel(name: String, parallel: Int?): ValidationResult {
+  if (parallel != null && parallel !in 1..PARALLEL_MAX) {
+    return ValidationResult.Err(
+      CommandLoadError.Malformed(name, "parallel must be in [1, $PARALLEL_MAX], got: $parallel")
+    )
   }
   return ValidationResult.Ok()
 }

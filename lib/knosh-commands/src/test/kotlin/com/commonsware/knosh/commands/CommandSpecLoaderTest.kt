@@ -980,4 +980,149 @@ val CommandSpecLoaderTest by testSuite {
 
     (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "ask"
   }
+
+  // ── temperature frontmatter ─────────────────────────────────────────────────
+
+  test("loads command with valid temperature frontmatter") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "warm.md") {
+      writeUtf8(
+        """
+        ---
+        agent: test-agent
+        temperature: 0.4
+        ---
+        Body.
+        """
+          .trimIndent()
+      )
+    }
+
+    val specs = loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs)
+
+    specs.single().temperature shouldBe 0.4
+  }
+
+  test("temperature defaults to null when absent") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "plain.md") { writeUtf8("---\nagent: test-agent\n---\nBody.") }
+
+    val spec = loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs).single()
+
+    spec.temperature shouldBe null
+  }
+
+  test("rejects temperature below 0.0") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "bad-temp.md") { writeUtf8("---\nagent: test-agent\ntemperature: -0.1\n---\nBody.") }
+
+    val ex =
+      shouldThrow<CommandLoadException> { loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs) }
+
+    (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "temperature"
+  }
+
+  test("rejects temperature above 2.0") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "hot-temp.md") { writeUtf8("---\nagent: test-agent\ntemperature: 2.5\n---\nBody.") }
+
+    val ex =
+      shouldThrow<CommandLoadException> { loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs) }
+
+    (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "temperature"
+  }
+
+  test("accepts temperature boundary values 0.0 and 2.0") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "low.md") { writeUtf8("---\nagent: a\ntemperature: 0.0\n---\nbody") }
+    fs.write(dir / "high.md") { writeUtf8("---\nagent: a\ntemperature: 2.0\n---\nbody") }
+
+    val specs = loadCommandSpecs(dir, setOf("a"), emptySet(), fileSystem = fs)
+
+    specs.first { it.name == "low" }.temperature shouldBe 0.0
+    specs.first { it.name == "high" }.temperature shouldBe 2.0
+  }
+
+  // ── parallel frontmatter ────────────────────────────────────────────────────
+
+  test("loads command with valid parallel frontmatter") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "fan-out.md") { writeUtf8("---\nagent: test-agent\nparallel: 4\n---\nBody.") }
+
+    val specs = loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs)
+
+    specs.single().parallel shouldBe 4
+  }
+
+  test("parallel defaults to null when absent") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "plain.md") { writeUtf8("---\nagent: test-agent\n---\nBody.") }
+
+    val spec = loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs).single()
+
+    spec.parallel shouldBe null
+  }
+
+  test("rejects parallel less than 1") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "bad-par.md") { writeUtf8("---\nagent: test-agent\nparallel: 0\n---\nBody.") }
+
+    val ex =
+      shouldThrow<CommandLoadException> { loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs) }
+
+    (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "parallel"
+  }
+
+  test("rejects negative parallel") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "neg-par.md") { writeUtf8("---\nagent: test-agent\nparallel: -2\n---\nBody.") }
+
+    val ex =
+      shouldThrow<CommandLoadException> { loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs) }
+
+    (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "parallel"
+  }
+
+  test("rejects parallel greater than 32") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "huge-par.md") { writeUtf8("---\nagent: test-agent\nparallel: 33\n---\nBody.") }
+
+    val ex =
+      shouldThrow<CommandLoadException> { loadCommandSpecs(dir, setOf("test-agent"), emptySet(), fileSystem = fs) }
+
+    (ex.errors.single() as CommandLoadError.Malformed).message shouldContain "parallel"
+  }
+
+  test("accepts parallel boundary values 1 and 32") {
+    val fs = FakeFileSystem()
+    val dir = "/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "min.md") { writeUtf8("---\nagent: a\nparallel: 1\n---\nbody") }
+    fs.write(dir / "max.md") { writeUtf8("---\nagent: a\nparallel: 32\n---\nbody") }
+
+    val specs = loadCommandSpecs(dir, setOf("a"), emptySet(), fileSystem = fs)
+
+    specs.first { it.name == "min" }.parallel shouldBe 1
+    specs.first { it.name == "max" }.parallel shouldBe 32
+  }
 }

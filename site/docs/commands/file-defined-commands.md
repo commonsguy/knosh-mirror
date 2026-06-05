@@ -46,6 +46,12 @@ You can write whatever instructions you need here.
 `description` *(optional)*
 :   A short description shown in `--help` output and by [`list-commands`](list-commands.md).
 
+`temperature` *(optional)*
+:   Sampling temperature for this command's LLM calls. Must be in `[0.0, 2.0]`. The `--temperature` CLI option overrides this value; if neither is supplied, the agent configuration's temperature is used.
+
+`parallel` *(optional)*
+:   Maximum number of concurrent iterations across the Cartesian product of `multiple`-option values. Must be in `[1, 32]`. Defaults to `1` (sequential) when absent. The `--parallel N` CLI option overrides this value. When `parallel > 1`, the command must declare an `outputFile`; running `parallel > 1` against stdout is rejected at run start.
+
 `options` *(optional)*
 :   A sequence of option definitions. Each option is a YAML mapping with the following keys:
 
@@ -229,7 +235,7 @@ Command names must not conflict with Knosh's built-in commands (`init`, `kdocs`,
 knosh <command-name>
 ```
 
-All of the [common options](index.md#action-command-common-options) apply: `--agentId`, `--max-iterations`, `--temperature`, retry flags, and logging flags.
+All of the [common options](index.md#action-command-common-options) apply: `--agentId`, `--max-iterations`, `--temperature`, `--parallel N`, retry flags, and logging flags.
 
 Use `--dry-run` to preview what would be written to output files without touching the filesystem (see [Dry Run](#dry-run) below).
 

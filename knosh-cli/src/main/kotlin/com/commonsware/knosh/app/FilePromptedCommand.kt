@@ -12,6 +12,7 @@ import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.multiple
 import com.github.ajalt.clikt.parameters.options.OptionDelegate
 import com.github.ajalt.clikt.parameters.options.OptionWithValues
+import com.github.ajalt.clikt.parameters.options.check
 import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
@@ -29,11 +30,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import net.orandja.ktm.Ktm
+import net.orandja.ktm.base.MDocument
 import net.orandja.ktm.render
 import net.orandja.ktm.toMustacheDocument
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
+
+private const val PARALLEL_MAX = 32
 
 /**
  * Knosh subcommand backing a single file-defined command.
@@ -80,6 +84,18 @@ internal class FilePromptedCommand(
       .flag()
 
   /**
+   * Maximum number of concurrent Cartesian-product iterations. Overrides the `parallel` frontmatter key. Must be in
+   * `[1, $PARALLEL_MAX]`. Requires [CommandSpec.outputFile] to be set when greater than `1`.
+   */
+  val parallelOption: Int? by
+    option(
+        "--parallel",
+        help = "Maximum number of concurrent iterations (1..$PARALLEL_MAX). Overrides frontmatter 'parallel'.",
+      )
+      .int()
+      .check("parallel must be in [1, $PARALLEL_MAX]") { it in 1..PARALLEL_MAX }
+
+  /**
    * Parsed values for each option declared in [CommandSpec.options], keyed by option name (without `--`). Values are
    * set by Clikt during argument parsing and accessible after [run] begins.
    */
@@ -99,53 +115,70 @@ internal class FilePromptedCommand(
     val template = command.promptBody.toMustacheDocument()
     val dims = multipleDimensions()
     val combinations = cartesianProduct(dims)
+    val effectiveParallel = parallelOption ?: command.parallel ?: 1
+    val effectiveTemperature = temperature ?: command.temperature
+
+    if (effectiveParallel > 1 && command.outputFile == null) {
+      currentContext.fail("--parallel > 1 requires the command to declare an outputFile (got null)")
+    }
 
     try {
       withLogContext(logContext) {
-        for ((index, combo) in combinations.withIndex()) {
-          val templateContext =
-            Ktm.ctx.make {
-              for ((name, value) in scalarBindings) when (value) {
-                is Boolean -> name by value
-                else -> name by (value as String?)
-              }
-              for ((name, value) in combo) name by value
-            }
-          val response =
-            executor(
-              template.render(templateContext),
-              resolvedAgent,
-              scope,
-              AgentRunConfig(
-                logFullPrompts = logFullPrompts,
-                logFullToolCalls = logFullToolCalls,
-                maxIterations = maxIterations,
-                retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
-                temperature = temperature,
-                commandPermissions = command.permissions,
-                commandExternalDirectories = command.externalDirectories,
-              ),
-            )
-
-          val outPath = command.outputFile?.let { resolveOutputPath(it, scalarBindings, combo) }
-
-          if (outPath != null && dryRun) {
-            echo("# Output File: `$outPath`")
-            echo("")
-            echo("```")
-            echo(response.orEmpty())
-            echo("```")
-            echo("")
-          } else if (outPath != null) {
-            fileSystem.write(outPath.toPath()) { writeUtf8(response.orEmpty()) }
-          } else {
-            if (index > 0) echo("")
-            echo(response)
-          }
+        parallelMap(combinations.withIndex().toList(), effectiveParallel) { (index, combo) ->
+          runIteration(index, combo, scalarBindings, template, resolvedAgent, scope, effectiveTemperature)
         }
       }
     } finally {
       scope.cancel()
+    }
+  }
+
+  private suspend fun runIteration(
+    index: Int,
+    combo: List<Pair<String, String>>,
+    scalarBindings: List<Pair<String, Any?>>,
+    template: MDocument,
+    resolvedAgent: String,
+    scope: CoroutineScope,
+    effectiveTemperature: Double?,
+  ) {
+    val templateContext =
+      Ktm.ctx.make {
+        for ((name, value) in scalarBindings) when (value) {
+          is Boolean -> name by value
+          else -> name by (value as String?)
+        }
+        for ((name, value) in combo) name by value
+      }
+    val response =
+      executor(
+        template.render(templateContext),
+        resolvedAgent,
+        scope,
+        AgentRunConfig(
+          logFullPrompts = logFullPrompts,
+          logFullToolCalls = logFullToolCalls,
+          maxIterations = maxIterations,
+          retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
+          temperature = effectiveTemperature,
+          commandPermissions = command.permissions,
+          commandExternalDirectories = command.externalDirectories,
+        ),
+      )
+    val outPath = command.outputFile?.let { resolveOutputPath(it, scalarBindings, combo) }
+
+    if (outPath != null && dryRun) {
+      echo("# Output File: `$outPath`")
+      echo("")
+      echo("```")
+      echo(response.orEmpty())
+      echo("```")
+      echo("")
+    } else if (outPath != null) {
+      fileSystem.write(outPath.toPath()) { writeUtf8(response.orEmpty()) }
+    } else {
+      if (index > 0) echo("")
+      echo(response)
     }
   }
 

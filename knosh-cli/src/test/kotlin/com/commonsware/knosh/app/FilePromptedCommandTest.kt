@@ -7,10 +7,13 @@ import com.commonsware.knosh.commands.OptionType
 import com.commonsware.knosh.common.ToolPermission
 import com.github.ajalt.clikt.command.test
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 
@@ -1065,5 +1068,266 @@ val FilePromptedCommandTest by testSuite {
 
     capturedConfig?.commandPermissions shouldBe mapOf("text-write" to listOf(ToolPermission("*", isAllowed = false)))
     capturedConfig?.commandExternalDirectories shouldBe mapOf("/tmp/**" to false)
+  }
+
+  // ── temperature precedence ───────────────────────────────────────────────────
+
+  test("--temperature overrides frontmatter temperature") {
+    val captured = mutableListOf<Double?>()
+    val spec = CommandSpec(name = "demo", description = null, agentId = "a", promptBody = "go", temperature = 0.5)
+
+    FilePromptedCommand(
+        command = spec,
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+          captured += config.temperature
+          "ok"
+        },
+      )
+      .test("--temperature 0.9")
+
+    captured.single() shouldBe 0.9
+  }
+
+  test("frontmatter temperature is used when --temperature is absent") {
+    val captured = mutableListOf<Double?>()
+    val spec = CommandSpec(name = "demo", description = null, agentId = "a", promptBody = "go", temperature = 0.5)
+
+    FilePromptedCommand(
+        command = spec,
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+          captured += config.temperature
+          "ok"
+        },
+      )
+      .test("")
+
+    captured.single() shouldBe 0.5
+  }
+
+  test("no temperature anywhere passes null to AgentRunConfig") {
+    val captured = mutableListOf<Double?>()
+    val spec = CommandSpec(name = "demo", description = null, agentId = "a", promptBody = "go")
+
+    FilePromptedCommand(
+        command = spec,
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+          captured += config.temperature
+          "ok"
+        },
+      )
+      .test("")
+
+    captured.single() shouldBe null
+  }
+
+  // ── --parallel option ────────────────────────────────────────────────────────
+
+  test("--parallel 0 is rejected at parse time") {
+    val spec = CommandSpec(name = "demo", description = null, agentId = "a", promptBody = "go")
+
+    val result =
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+        .test("--parallel 0")
+
+    result.statusCode shouldNotBe 0
+    result.output shouldContain "parallel"
+  }
+
+  test("--parallel 33 is rejected at parse time") {
+    val spec = CommandSpec(name = "demo", description = null, agentId = "a", promptBody = "go")
+
+    val result =
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+        .test("--parallel 33")
+
+    result.statusCode shouldNotBe 0
+    result.output shouldContain "parallel"
+  }
+
+  test("--parallel > 1 without outputFile fails at run start") {
+    val spec =
+      CommandSpec(
+        name = "demo",
+        description = null,
+        agentId = "a",
+        promptBody = "go",
+        options = listOf(CommandOptionSpec("each", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    val result =
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+        .test("--parallel 4 --each a --each b")
+
+    result.statusCode shouldNotBe 0
+    result.output shouldContain "outputFile"
+  }
+
+  test("frontmatter parallel is used when --parallel is absent") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+    val inFlight = AtomicInteger(0)
+    val peak = AtomicInteger(0)
+    val spec =
+      CommandSpec(
+        name = "demo",
+        description = null,
+        agentId = "a",
+        promptBody = "proc {{ each }}",
+        options = listOf(CommandOptionSpec("each", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "each",
+        parallel = 2,
+      )
+
+    FilePromptedCommand(
+        command = spec,
+        fileSystem = fs,
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+          val current = inFlight.incrementAndGet()
+          peak.updateAndGet { existing -> maxOf(existing, current) }
+          delay(30)
+          inFlight.decrementAndGet()
+          "result"
+        },
+      )
+      .test("--each /out/a.txt --each /out/b.txt --each /out/c.txt --each /out/d.txt")
+
+    peak.get() shouldBeLessThanOrEqual 2
+  }
+
+  test("--parallel overrides frontmatter parallel") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+    val inFlight = AtomicInteger(0)
+    val peak = AtomicInteger(0)
+    val spec =
+      CommandSpec(
+        name = "demo",
+        description = null,
+        agentId = "a",
+        promptBody = "proc {{ each }}",
+        options = listOf(CommandOptionSpec("each", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "each",
+        parallel = 1,
+      )
+
+    FilePromptedCommand(
+        command = spec,
+        fileSystem = fs,
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+          val current = inFlight.incrementAndGet()
+          peak.updateAndGet { existing -> maxOf(existing, current) }
+          delay(30)
+          inFlight.decrementAndGet()
+          "result"
+        },
+      )
+      .test(
+        "--parallel 4 --each /out/a.txt --each /out/b.txt --each /out/c.txt --each /out/d.txt --each /out/e.txt --each /out/f.txt"
+      )
+
+    peak.get() shouldBeLessThanOrEqual 4
+  }
+
+  test("no parallel anywhere runs sequentially") {
+    val inFlight = AtomicInteger(0)
+    val peak = AtomicInteger(0)
+    val spec =
+      CommandSpec(
+        name = "demo",
+        description = null,
+        agentId = "a",
+        promptBody = "proc {{ tag }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    FilePromptedCommand(
+        command = spec,
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+          val current = inFlight.incrementAndGet()
+          peak.updateAndGet { existing -> maxOf(existing, current) }
+          delay(10)
+          inFlight.decrementAndGet()
+          "result"
+        },
+      )
+      .test("--tag a --tag b --tag c --tag d")
+
+    peak.get() shouldBe 1
+  }
+
+  test("parallel iterations with outputFile each write their own file") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+    val spec =
+      CommandSpec(
+        name = "demo",
+        description = null,
+        agentId = "a",
+        promptBody = "proc {{ each }}",
+        options = listOf(CommandOptionSpec("each", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "each",
+        parallel = 3,
+      )
+
+    FilePromptedCommand(
+        command = spec,
+        fileSystem = fs,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig -> "done: $prompt" },
+      )
+      .test("--each /out/a.txt --each /out/b.txt --each /out/c.txt")
+
+    fs.read("/out/a.txt".toPath()) { readUtf8() } shouldBe "done: proc /out/a.txt"
+    fs.read("/out/b.txt".toPath()) { readUtf8() } shouldBe "done: proc /out/b.txt"
+    fs.read("/out/c.txt".toPath()) { readUtf8() } shouldBe "done: proc /out/c.txt"
+  }
+
+  test("--dry-run with outputFile and null executor response renders empty string") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Process {{ src }}",
+        options = listOf(CommandOptionSpec("src", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "src",
+      )
+
+    val result =
+      FilePromptedCommand(
+          command = cmd,
+          fileSystem = fs,
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> null },
+        )
+        .test("--dry-run --src /out/a.kt")
+
+    result.output shouldBe "# Output File: `/out/a.kt`\n\n```\n\n```\n\n"
+    fs.exists("/out/a.kt".toPath()) shouldBe false
+  }
+
+  test("outputFile with null executor response writes empty string to disk") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Process {{ src }}",
+        options = listOf(CommandOptionSpec("src", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "src",
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        fileSystem = fs,
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> null },
+      )
+      .test("--src /out/a.kt")
+
+    fs.read("/out/a.kt".toPath()) { readUtf8() } shouldBe ""
   }
 }

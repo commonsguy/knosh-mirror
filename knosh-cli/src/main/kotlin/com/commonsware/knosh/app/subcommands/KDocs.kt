@@ -7,11 +7,13 @@ import com.commonsware.knosh.api.readOnlyToolIds
 import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
+import com.commonsware.knosh.app.parallelMap
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.multiple
-import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.check
 import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.types.int
 import dev.shivathapaa.logger.api.LoggerFactory
 import dev.shivathapaa.logger.core.LogContext
 import dev.shivathapaa.logger.coroutines.withLogContext
@@ -22,10 +24,7 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import okio.Path
 
@@ -34,6 +33,8 @@ private const val NO_CHANGES_SENTINEL = "NO_CHANGES"
 
 /** Default sampling temperature for KDoc generation — low enough to suppress preamble, high enough to vary phrasing. */
 private const val KDOCS_DEFAULT_TEMPERATURE = 0.2
+
+private const val PARALLEL_MAX = 32
 
 /**
  * Returns the prompt text sent to the agent for a single Kotlin source file.
@@ -245,9 +246,14 @@ internal class KDocs(
    */
   val files: List<String> by argument("FILES", help = "One or more Kotlin files to process").multiple(required = true)
 
-  /** When `true`, files are processed concurrently; when `false` (the default), sequentially. */
-  val parallel: Boolean by
-    option("--parallel", help = "Process files concurrently instead of one at a time.").flag(default = false)
+  /**
+   * Maximum number of files to process concurrently. When absent, defaults to `1` (sequential). Must be in `[1,
+   * $PARALLEL_MAX]`.
+   */
+  val parallel: Int? by
+    option("--parallel", help = "Maximum number of files to process concurrently (1..$PARALLEL_MAX). Default: 1.")
+      .int()
+      .check("parallel must be in [1, $PARALLEL_MAX]") { it in 1..PARALLEL_MAX }
 
   /** Executes the command. */
   override suspend fun run() {
@@ -286,12 +292,8 @@ internal class KDocs(
             temperature = temperature ?: KDOCS_DEFAULT_TEMPERATURE,
           )
 
-        val results =
-          if (parallel) {
-            coroutineScope { validFiles.map { file -> async { processFile(file, config, scope) } }.awaitAll() }
-          } else {
-            validFiles.map { file -> processFile(file, config, scope) }
-          }
+        val effectiveParallel = parallel ?: 1
+        val results = parallelMap(validFiles, effectiveParallel) { file -> processFile(file, config, scope) }
 
         for ((file, wasModified, errorMessage) in results) {
           when {

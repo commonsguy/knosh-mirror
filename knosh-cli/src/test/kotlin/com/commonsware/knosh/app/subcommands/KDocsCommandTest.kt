@@ -11,6 +11,7 @@ import dev.shivathapaa.logger.sink.LogSink
 import dev.shivathapaa.logger.sink.TestSink
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.Files
 import kotlin.io.path.createTempFile
@@ -640,15 +641,54 @@ val KDocsCommandTest by testSuite {
     result.output shouldContain "Could Not Process"
   }
 
-  // ── parallel flag ─────────────────────────────────────────────────────────
+  // ── parallel option ───────────────────────────────────────────────────────
 
-  test("--parallel flag processes all files and reports them") {
+  test("--parallel N processes all files and reports them") {
     val tmp1 = createTempFile("knosh-kdocs-parallel-a", ".kt")
     val tmp2 = createTempFile("knosh-kdocs-parallel-b", ".kt")
     tmp1.writeText("// test")
     tmp2.writeText("// test")
 
-    val result = fakeKDocs().test("--agentId test-agent --parallel ${tmp1.toAbsolutePath()} ${tmp2.toAbsolutePath()}")
+    val result = fakeKDocs().test("--agentId test-agent --parallel 2 ${tmp1.toAbsolutePath()} ${tmp2.toAbsolutePath()}")
+
+    result.statusCode shouldBe 0
+    result.output shouldContain tmp1.toAbsolutePath().toString()
+    result.output shouldContain tmp2.toAbsolutePath().toString()
+  }
+
+  test("kdocs --parallel requires an integer argument") {
+    val result = fakeKDocs().test("--agentId test-agent --parallel some-file.kt")
+
+    result.statusCode shouldNotBe 0
+  }
+
+  test("kdocs --parallel 0 is rejected") {
+    val tmp = createTempFile("knosh-kdocs-parallel-zero", ".kt")
+    tmp.writeText("// test")
+
+    val result = fakeKDocs().test("--agentId test-agent --parallel 0 ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldNotBe 0
+    result.stderr shouldContain "parallel"
+  }
+
+  test("kdocs --parallel 33 is rejected") {
+    val tmp = createTempFile("knosh-kdocs-parallel-max", ".kt")
+    tmp.writeText("// test")
+
+    val result = fakeKDocs().test("--agentId test-agent --parallel 33 ${tmp.toAbsolutePath()}")
+
+    result.statusCode shouldNotBe 0
+    result.stderr shouldContain "parallel"
+  }
+
+  test("kdocs --parallel 1 processes files sequentially and reports them") {
+    val tmp1 = createTempFile("knosh-kdocs-parallel-seq-a", ".kt")
+    val tmp2 = createTempFile("knosh-kdocs-parallel-seq-b", ".kt")
+    tmp1.writeText("// test")
+    tmp2.writeText("// test")
+
+    val result = fakeKDocs().test("--agentId test-agent --parallel 1 ${tmp1.toAbsolutePath()} ${tmp2.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
     result.output shouldContain tmp1.toAbsolutePath().toString()

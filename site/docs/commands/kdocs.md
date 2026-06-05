@@ -18,7 +18,7 @@ knosh kdocs --agentId <id> [options] FILES...
 
 After all files are processed, `kdocs` prints a report listing which files were modified, which were unchanged, and which could not be processed.
 
-Files are processed **sequentially** by default. Pass `--parallel` to process them concurrently, which is faster for large batches but interleaves log output.
+Files are processed **sequentially** by default. Pass `--parallel N` to process up to `N` files concurrently, which is faster for large batches but interleaves log output.
 
 ## Options
 
@@ -28,8 +28,8 @@ Files are processed **sequentially** by default. Pass `--parallel` to process th
 `FILES...` *(required)*
 :   One or more Kotlin source file paths to process. Shell glob expansion is supported, so patterns like `src/**/*.kt` work as expected.
 
-`--parallel`
-:   Process files concurrently. By default, files are processed one at a time.
+`--parallel <n>`
+:   Process up to `n` files concurrently. Must be in `[1, 32]`. By default, files are processed one at a time.
 
 ### Execution
 
@@ -103,7 +103,7 @@ knosh kdocs --agentId my-agent src/**/*.kt
 Process a batch concurrently with retries:
 
 ```sh
-knosh kdocs --agentId my-agent --parallel --max-retries 2 --retry-delay-ms 1000 src/**/*.kt
+knosh kdocs --agentId my-agent --parallel 4 --max-retries 2 --retry-delay-ms 1000 src/**/*.kt
 ```
 
 Log the full prompts and responses for debugging:
