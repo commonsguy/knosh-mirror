@@ -68,6 +68,18 @@ internal class FilePromptedCommand(
   val extraArgs: List<String> by argument("extra").multiple()
 
   /**
+   * When `true` and [CommandSpec.outputFile] is set, prints each iteration's LLM response to stdout in Markdown format
+   * instead of writing to disk. Has no effect when [CommandSpec.outputFile] is not set.
+   */
+  val dryRun: Boolean by
+    option(
+        "--dry-run",
+        help =
+          "Preview outputFile results to stdout instead of writing to disk. Has no effect when outputFile is not set.",
+      )
+      .flag()
+
+  /**
    * Parsed values for each option declared in [CommandSpec.options], keyed by option name (without `--`). Values are
    * set by Clikt during argument parsing and accessible after [run] begins.
    */
@@ -115,7 +127,14 @@ internal class FilePromptedCommand(
 
           val outPath = command.outputFile?.let { resolveOutputPath(it, scalarBindings, combo) }
 
-          if (outPath != null) {
+          if (outPath != null && dryRun) {
+            echo("# Output File: `$outPath`")
+            echo("")
+            echo("```")
+            echo(response ?: "")
+            echo("```")
+            echo("")
+          } else if (outPath != null) {
             fileSystem.write(outPath.toPath()) { writeUtf8(response ?: "") }
           } else {
             if (index > 0) echo("")

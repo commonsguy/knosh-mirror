@@ -967,4 +967,77 @@ val FilePromptedCommandTest by testSuite {
 
     fs.read("/out/a.txt".toPath()) { readUtf8() } shouldBe "new content"
   }
+
+  test("--dry-run with outputFile prints Markdown to stdout instead of writing to file") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Process {{ src }}",
+        options = listOf(CommandOptionSpec("src", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "src",
+      )
+
+    val result =
+      FilePromptedCommand(
+          command = cmd,
+          fileSystem = fs,
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "updated content" },
+        )
+        .test("--dry-run --src /out/a.kt")
+
+    result.output shouldBe "# Output File: `/out/a.kt`\n\n```\nupdated content\n```\n\n"
+    fs.exists("/out/a.kt".toPath()) shouldBe false
+  }
+
+  test("--dry-run with outputFile over multiple iterations separates each block with blank lines") {
+    val fs = FakeFileSystem()
+    fs.createDirectories("/out".toPath())
+
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Process {{ src }}",
+        options = listOf(CommandOptionSpec("src", null, OptionType.FileType, required = false, multiple = true)),
+        outputFile = "src",
+      )
+
+    var i = 0
+    val result =
+      FilePromptedCommand(
+          command = cmd,
+          fileSystem = fs,
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "resp${++i}" },
+        )
+        .test("--dry-run --src /out/a.kt --src /out/b.kt")
+
+    result.output shouldBe
+      "# Output File: `/out/a.kt`\n\n```\nresp1\n```\n\n# Output File: `/out/b.kt`\n\n```\nresp2\n```\n\n"
+    fs.exists("/out/a.kt".toPath()) shouldBe false
+    fs.exists("/out/b.kt".toPath()) shouldBe false
+  }
+
+  test("--dry-run without outputFile behaves identically to normal mode") {
+    var i = 0
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Tag: {{ tag }}",
+        options = listOf(CommandOptionSpec("tag", null, OptionType.StringType, required = false, multiple = true)),
+      )
+
+    val result =
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "r${++i}" })
+        .test("--dry-run --tag a --tag b")
+
+    result.output shouldBe "r1\n\nr2\n"
+  }
 }

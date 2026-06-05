@@ -144,6 +144,42 @@ Update the KDoc comments in `{{ src }}`. Return the entire file with updated com
 
 Invoking `knosh <cmd> --src Foo.kt --src Bar.kt` sends two prompts and writes each response back to `Foo.kt` and `Bar.kt` respectively.
 
+### Dry Run
+
+Pass `--dry-run` to preview each iteration's output without writing any files. This flag only affects iterations where `outputFile` is set; iterations that would print to stdout are unaffected.
+
+Each iteration's output is printed to stdout as a Markdown level-1 header followed by the response in a fenced code block:
+
+```markdown
+# Output File: `<resolved path>`
+
+```
+<LLM response>
+```
+```
+
+Multiple iterations each produce their own header + code block, separated by a blank line.
+
+Example: given the `kdoc-updater` command from the [Output File](#output-file) section, running with `--dry-run` prints each response to stdout instead of overwriting the source files:
+
+```sh
+knosh kdoc-updater --dry-run --src Foo.kt --src Bar.kt
+```
+
+```markdown
+# Output File: `Foo.kt`
+
+```
+// updated KDoc content for Foo.kt
+```
+
+# Output File: `Bar.kt`
+
+```
+// updated KDoc content for Bar.kt
+```
+```
+
 ### Command Name
 
 The subcommand name is derived from the filename: the `.md` extension is stripped. For example, `review-pr.md` becomes the `review-pr` subcommand.
@@ -157,6 +193,8 @@ knosh <command-name>
 ```
 
 All of the [common options](index.md#action-command-common-options) apply: `--agentId`, `--max-iterations`, `--temperature`, retry flags, and logging flags.
+
+Use `--dry-run` to preview what would be written to output files without touching the filesystem (see [Dry Run](#dry-run) below).
 
 ### Overriding the Agent
 
