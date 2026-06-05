@@ -27,6 +27,8 @@ Without `--global`, the file is written to `.knosh.json` in the current director
 `--global`
 :   Write to `~/.config/knosh/knosh.json` instead of `.knosh.json` in the current directory.
 
+    If `~/.config/knosh/` already exists when `knosh init --global` is run, the config file is left unchanged. Any bundled commands that are not yet present in `~/.config/knosh/commands/` are installed automatically. Existing command files are never overwritten. This makes it safe to re-run `knosh init --global` after upgrading Knosh to pick up newly shipped bundled commands.
+
 ## Examples
 
 Create a global config:

@@ -107,4 +107,108 @@ val InitResultTest by testSuite {
     result.shouldBeInstanceOf<InitResult.Failure>()
     result.message shouldContain "already exists"
   }
+
+  test("initKnoshConfig with global=true succeeds even when config already exists") {
+    val fs = FakeFileSystem()
+
+    initKnoshConfig(global = true, fileSystem = fs)
+
+    val result = initKnoshConfig(global = true, fileSystem = fs)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+  }
+
+  test("initKnoshConfig with global=true sets configWritten=false when config already existed") {
+    val fs = FakeFileSystem()
+
+    initKnoshConfig(global = true, fileSystem = fs)
+
+    val result = initKnoshConfig(global = true, fileSystem = fs)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.configWritten shouldBe false
+  }
+
+  test("initKnoshConfig with global=true sets configWritten=true on first run") {
+    val fs = FakeFileSystem()
+
+    val result = initKnoshConfig(global = true, fileSystem = fs)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.configWritten shouldBe true
+  }
+
+  test("initKnoshConfig with global=false still returns Failure when config already exists") {
+    val fs = FakeFileSystem()
+
+    initKnoshConfig(global = false, fileSystem = fs)
+
+    val result = initKnoshConfig(global = false, fileSystem = fs)
+
+    result.shouldBeInstanceOf<InitResult.Failure>()
+    result.message shouldContain "already exists"
+  }
+
+  test("initKnoshConfig installs prepackaged commands on first run") {
+    val fs = FakeFileSystem()
+    val commands = mapOf("review-plan.md" to "---\ndescription: test\n---\nHello")
+
+    val result = initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.copiedCommands.size shouldBe 1
+  }
+
+  test("initKnoshConfig installs missing prepackaged commands on subsequent run") {
+    val fs = FakeFileSystem()
+
+    initKnoshConfig(global = true, fileSystem = fs)
+
+    val commands = mapOf("review-plan.md" to "content")
+    val result = initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.copiedCommands.size shouldBe 1
+  }
+
+  test("initKnoshConfig does not overwrite existing command on subsequent run") {
+    val fs = FakeFileSystem()
+    val commands = mapOf("review-plan.md" to "original")
+
+    initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+
+    val result = initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.copiedCommands shouldBe emptyList()
+  }
+
+  test("initKnoshConfig returns empty copiedCommands when prepackagedCommands is empty") {
+    val fs = FakeFileSystem()
+
+    val result = initKnoshConfig(global = true, fileSystem = fs)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.copiedCommands shouldBe emptyList()
+  }
+
+  test("initKnoshConfig with global=false ignores prepackaged commands") {
+    val fs = FakeFileSystem()
+    val commands = mapOf("review-plan.md" to "content")
+
+    val result = initKnoshConfig(global = false, fileSystem = fs, prepackagedCommands = commands)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.copiedCommands shouldBe emptyList()
+  }
+
+  test("initKnoshConfig always returns empty copiedCommands when global=false even with commands") {
+    val fs = FakeFileSystem()
+    val commands = mapOf("cmd1.md" to "content", "cmd2.md" to "more")
+
+    val result = initKnoshConfig(global = false, fileSystem = fs, prepackagedCommands = commands)
+
+    result.shouldBeInstanceOf<InitResult.Success>()
+    result.copiedCommands shouldBe emptyList()
+  }
 }

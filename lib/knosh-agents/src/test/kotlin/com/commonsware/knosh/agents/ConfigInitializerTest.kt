@@ -105,4 +105,63 @@ val ConfigInitializerTest by testSuite {
   test("defaultGlobalCommandsDir path contains 'commands'") {
     defaultGlobalCommandsDir.toString() shouldContain "commands"
   }
+
+  test("installPrepackagedCommands writes missing files to the commands directory") {
+    val fs = FakeFileSystem()
+    val dir = defaultGlobalCommandsDir
+
+    fs.createDirectories(dir)
+
+    val copied = installPrepackagedCommands(mapOf("review-plan.md" to "---\ndescription: test\n---\nHello"), dir, fs)
+
+    copied.size shouldBe 1
+    copied[0] shouldBe dir / "review-plan.md"
+    fs.read(dir / "review-plan.md") { readUtf8() } shouldContain "Hello"
+  }
+
+  test("installPrepackagedCommands does not overwrite an existing file") {
+    val fs = FakeFileSystem()
+    val dir = defaultGlobalCommandsDir
+
+    fs.createDirectories(dir)
+    fs.write(dir / "review-plan.md") { writeUtf8("original") }
+
+    val copied = installPrepackagedCommands(mapOf("review-plan.md" to "new content"), dir, fs)
+
+    copied shouldBe emptyList()
+    fs.read(dir / "review-plan.md") { readUtf8() } shouldBe "original"
+  }
+
+  test("installPrepackagedCommands returns empty list when commands map is empty") {
+    val fs = FakeFileSystem()
+    val dir = defaultGlobalCommandsDir
+
+    fs.createDirectories(dir)
+
+    val copied = installPrepackagedCommands(emptyMap(), dir, fs)
+
+    copied shouldBe emptyList()
+  }
+
+  test("installPrepackagedCommands copies only the missing files when some already exist") {
+    val fs = FakeFileSystem()
+    val dir = defaultGlobalCommandsDir
+
+    fs.createDirectories(dir)
+    fs.write(dir / "existing.md") { writeUtf8("keep") }
+
+    val copied = installPrepackagedCommands(mapOf("existing.md" to "new", "new.md" to "hello"), dir, fs)
+
+    copied.size shouldBe 1
+    copied[0] shouldBe dir / "new.md"
+  }
+
+  test("writeDefaultConfig(global = true) creates parent directories for global config") {
+    val fs = FakeFileSystem()
+
+    writeDefaultConfig(global = true, fileSystem = fs)
+
+    fs.exists(defaultGlobalConfigFile.parent!!) shouldBe true
+    fs.exists(defaultGlobalConfigFile) shouldBe true
+  }
 }

@@ -26,9 +26,11 @@ internal data class KnoshConfig(
 
 private val json = Json { ignoreUnknownKeys = true }
 
-internal val defaultGlobalConfigFile: Path =
-  System.getProperty("user.home").toPath() / ".config" / "knosh" / "knosh.json"
-internal val defaultLocalConfigFile: Path = System.getProperty("user.dir").toPath() / ".knosh.json"
+/** The default global config file location: `~/.config/knosh/knosh.json`. */
+public val defaultGlobalConfigFile: Path = System.getProperty("user.home").toPath() / ".config" / "knosh" / "knosh.json"
+
+/** The default local config file location: `.knosh.json` in the current working directory. */
+public val defaultLocalConfigFile: Path = System.getProperty("user.dir").toPath() / ".knosh.json"
 
 internal suspend fun loadKnoshConfig(
   globalConfigFile: Path = defaultGlobalConfigFile,

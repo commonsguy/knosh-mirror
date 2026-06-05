@@ -10,6 +10,8 @@ Add new Knosh subcommands by dropping Markdown files into your commands director
 
 A file-defined command is a Markdown file with YAML frontmatter that lives in the commands directory (default: `~/.config/knosh/commands/`). When Knosh starts, it loads every `.md` file in that directory and registers each one as a new subcommand. The file's body becomes the prompt sent to the agent.
 
+Knosh ships with pre-packaged file-defined commands installed by `knosh init --global`. These bundled commands are installed into `~/.config/knosh/commands/` automatically, and you can create your own commands in the same directory to extend Knosh's functionality.
+
 ## File Location
 
 By default, command files live in:

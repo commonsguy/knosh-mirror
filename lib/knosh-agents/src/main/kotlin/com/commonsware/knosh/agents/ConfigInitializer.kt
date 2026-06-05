@@ -80,3 +80,38 @@ private fun createDirectory(target: Path, label: String, fileSystem: FileSystem)
   } catch (e: OkioIOException) {
     throw ConfigInitException("Failed to create $label directory '$target': ${e.message}", e)
   }
+
+/**
+ * Copies pre-packaged command files to [commandsDir], skipping any that already exist.
+ *
+ * This operation is additive: existing files are never overwritten. Only the newly written paths are returned.
+ *
+ * @param commands a map of filename to file content for each bundled command
+ * @param commandsDir the directory to install commands into
+ * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @return the list of [Path]s that were newly written
+ * @throws ConfigInitException if a disk I/O error occurs while writing a file
+ */
+public fun installPrepackagedCommands(
+  commands: Map<String, String>,
+  commandsDir: Path,
+  fileSystem: FileSystem = FileSystem.SYSTEM,
+): List<Path> {
+  val copied = mutableListOf<Path>()
+
+  for ((filename, content) in commands) {
+    val target = commandsDir / filename
+
+    if (!fileSystem.exists(target)) {
+      try {
+        fileSystem.write(target) { writeUtf8(content) }
+      } catch (e: OkioIOException) {
+        throw ConfigInitException("Failed to write bundled command '$filename': ${e.message}", e)
+      }
+
+      copied += target
+    }
+  }
+
+  return copied
+}
