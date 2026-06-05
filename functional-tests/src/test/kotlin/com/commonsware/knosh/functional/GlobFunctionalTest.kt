@@ -1,25 +1,30 @@
 package com.commonsware.knosh.functional
 
+import ai.koog.agents.testing.tools.mockLLMAnswer
+import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.tools.GlobTool
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContain
-import kotlin.io.path.writeText
+import kotlinx.coroutines.Dispatchers
+import okio.Path.Companion.toPath
 
 val GlobFunctionalTest by testSuite {
   test("agent calls glob tool when asked to find files matching a pattern") {
-    val workDir = createWorkDir("knosh-functional-work")
+    val fakeFs = newFakeFileSystem()
+    val workDir = "/work".toPath()
+    fakeFs.createDirectories(workDir)
+    fakeFs.write(workDir / "alpha.txt") { writeUtf8("alpha") }
+    fakeFs.write(workDir / "beta.txt") { writeUtf8("beta") }
+    fakeFs.write(workDir / "gamma.kt") { writeUtf8("gamma") }
 
-    try {
-      workDir.resolve("alpha.txt").writeText("alpha")
-      workDir.resolve("beta.txt").writeText("beta")
-      workDir.resolve("gamma.kt").writeText("gamma")
+    val (toolCalls, response) =
+      runFunctionalTest("Find all .txt files in $workDir using a glob pattern", fakeFs) {
+        val globTool = GlobTool(Dispatchers.IO, RuntimeContext(fileSystem = fakeFs))
+        mockLLMToolCall(globTool, GlobTool.Args(pattern = "*.txt", path = workDir.toString())) onRequestContains ".txt"
+        mockLLMAnswer("Found alpha.txt and beta.txt.").asDefaultResponse
+      }
 
-      val (toolCalls, response) =
-        runFunctionalTest("Find all .txt files in the directory ${workDir.toAbsolutePath()} using a glob pattern")
-
-      withClue(response) { toolCalls shouldContain "glob" }
-    } finally {
-      workDir.toFile().deleteRecursively()
-    }
+    withClue(response) { toolCalls shouldContain "glob" }
   }
 }

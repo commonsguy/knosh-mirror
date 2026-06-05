@@ -2,9 +2,8 @@
 
 package com.commonsware.knosh.functional
 
-import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
-import ai.koog.prompt.executor.ollama.client.OllamaClient
-import ai.koog.prompt.llm.LLMProvider
+import ai.koog.agents.testing.tools.MockExecutorDSLBuilder
+import ai.koog.agents.testing.tools.getMockExecutor
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.common.RuntimeContext
@@ -23,19 +22,23 @@ import okio.fakefilesystem.FakeFileSystem
 internal data class FunctionalTestResult(val toolCalls: List<String>, val response: String)
 
 /**
- * Runs a functional test prompt against a real Ollama instance and returns the recorded tool call names and the agent's
- * final text response.
+ * Runs a functional test prompt against a [getMockExecutor]-built mock LLM and returns the recorded tool call names and
+ * the agent's final text response.
  *
- * Handles the full agent lifecycle: Ollama reachability check, agent config generation, scope/factory/executor setup,
- * prompt execution, and resource cleanup.
+ * Real tools execute against [fakeFs] (injected via [RuntimeContext]). The agent's Markdown config is also written to
+ * [fakeFs] under `~/.config/knosh/agents/`.
  *
  * @param prompt the prompt text to send to the agent
+ * @param fakeFs the in-memory filesystem used both for the agent config and for fixtures the test set up
+ * @param mockBlock configures the mock LLM via Koog's [getMockExecutor] DSL — typically one or more
+ *   `mockLLMToolCall(...) onRequestContains "..."` lines plus `mockLLMAnswer(...).asDefaultResponse`
  * @return a [FunctionalTestResult] containing the tool call names and the agent's response
  */
-internal suspend fun runFunctionalTest(prompt: String): FunctionalTestResult {
-  requireOllamaReachable()
-
-  val fakeFs = FakeFileSystem()
+internal suspend fun runFunctionalTest(
+  prompt: String,
+  fakeFs: FakeFileSystem,
+  mockBlock: MockExecutorDSLBuilder.() -> Unit,
+): FunctionalTestResult {
   val agentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
 
   fakeFs.createDirectories(agentsDir)
@@ -46,8 +49,8 @@ internal suspend fun runFunctionalTest(prompt: String): FunctionalTestResult {
   val scope = CoroutineScope(SupervisorJob())
   val factory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = fakeFs))
   val api = KnoshApi(scope, factory = factory)
-  val realExecutor = MultiLLMPromptExecutor(LLMProvider.Ollama to OllamaClient(OLLAMA_URL))
-  val recordingExecutor = RecordingDelegatingPromptExecutor(realExecutor)
+  val mock = getMockExecutor { mockBlock() }
+  val recordingExecutor = RecordingDelegatingPromptExecutor(mock)
 
   try {
     val response =
@@ -58,7 +61,6 @@ internal suspend fun runFunctionalTest(prompt: String): FunctionalTestResult {
     return FunctionalTestResult(recordingExecutor.recordedToolCallNames, response)
   } finally {
     factory.close()
-    realExecutor.close()
     scope.cancel()
   }
 }

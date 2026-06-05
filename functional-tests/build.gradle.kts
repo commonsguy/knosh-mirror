@@ -8,6 +8,10 @@ dependencies {
   testImplementation(libs.testBalloon.kotest)
   testImplementation(libs.slf4jNop)
   testImplementation(libs.okio.fakefilesystem)
+  testImplementation(libs.koog.agents.test)
+  testImplementation(libs.ktor.client.cio)
+  testImplementation(libs.ktor.server.cio)
+  testImplementation(libs.ktor.server.core)
   testImplementation(project(":lib:knosh-agents"))
   testImplementation(project(":lib:knosh-api"))
 }

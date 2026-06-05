@@ -23,4 +23,4 @@ icon: lucide/history
 - `--log-full-prompts` option to log full prompt content for debugging
 - Rich terminal output via Mordant (Markdown rendering in TTY; plain text elsewhere)
 - Global and project-local `knosh.json` [config](reference/options.md) with optional per-provider API keys
-- Functional test suite running against a local Ollama instance
+- Hermetic functional test suite using Koog's `MockPromptExecutor` and `okio.fakefilesystem.FakeFileSystem`; no live Ollama instance required
