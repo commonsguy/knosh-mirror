@@ -1,6 +1,7 @@
 package com.commonsware.knosh.commands
 
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -165,4 +166,110 @@ val CommandUpdaterTest by testSuite {
 
     outcomes.map { it.filename } shouldBe listOf("z.md", "a.md")
   }
+
+  // ── message getters ─────────────────────────────────────────────────────────
+
+  test("Installed.message format (non-dry-run)") {
+    val outcome = CommandUpdateOutcome.Installed("review-plan.md", Semver(1, 2, 3), dryRun = false)
+
+    outcome.message shouldBe "Installed: review-plan.md (1.2.3)"
+  }
+
+  test("Installed.message format (dry-run)") {
+    val outcome = CommandUpdateOutcome.Installed("review-plan.md", Semver(1, 2, 3), dryRun = true)
+
+    outcome.message shouldBe "[dry-run] Would install: review-plan.md (1.2.3)"
+  }
+
+  test("SkippedNotInstalled.message format") {
+    val outcome = CommandUpdateOutcome.SkippedNotInstalled("review-plan.md", Semver(1, 2, 3))
+
+    outcome.message shouldBe "Skipped: review-plan.md (--no-install)"
+  }
+
+  test("SkippedUserModified.message format") {
+    val outcome = CommandUpdateOutcome.SkippedUserModified("review-plan.md")
+
+    outcome.message shouldBe "Skipped: review-plan.md (user-modified)"
+  }
+
+  test("Updated.message format (non-dry-run)") {
+    val outcome = CommandUpdateOutcome.Updated("review-plan.md", Semver(0, 5, 0), Semver(1, 0, 0), dryRun = false)
+
+    outcome.message shouldBe "Updated: review-plan.md (0.5.0 → 1.0.0)"
+  }
+
+  test("Updated.message format (dry-run)") {
+    val outcome = CommandUpdateOutcome.Updated("review-plan.md", Semver(0, 5, 0), Semver(1, 0, 0), dryRun = true)
+
+    outcome.message shouldBe "[dry-run] Would update: review-plan.md (0.5.0 → 1.0.0)"
+  }
+
+  test("SkippedAlreadyCurrent.message format") {
+    val outcome = CommandUpdateOutcome.SkippedAlreadyCurrent("review-plan.md", Semver(1, 0, 0))
+
+    outcome.message shouldBe "Skipped: review-plan.md (already 1.0.0)"
+  }
+
+  test("SkippedBundledHasNoVersion.message format") {
+    val outcome = CommandUpdateOutcome.SkippedBundledHasNoVersion("review-plan.md")
+
+    outcome.message shouldBe "Skipped: review-plan.md (bundled has no version)"
+  }
+
+  // ── extractVersion edge cases via decideOne ─────────────────────────────────
+
+  test("content with no frontmatter is treated as bundled has no version") {
+    val fs = FakeFileSystem()
+    fs.createDirectories(dir)
+    val bundled = mapOf("c.md" to "just a plain body, no frontmatter at all")
+
+    val outcomes = updatePrepackagedCommands(dir, bundled, installNew = true, dryRun = false, fileSystem = fs)
+
+    outcomes[0].shouldBeInstanceOf<CommandUpdateOutcome.SkippedBundledHasNoVersion>()
+  }
+
+  test("content with malformed YAML in frontmatter is treated as bundled has no version") {
+    val fs = FakeFileSystem()
+    fs.createDirectories(dir)
+    val bundled = mapOf("c.md" to "---\nagent: [unterminated\n---\nbody")
+
+    val outcomes = updatePrepackagedCommands(dir, bundled, installNew = true, dryRun = false, fileSystem = fs)
+
+    outcomes[0].shouldBeInstanceOf<CommandUpdateOutcome.SkippedBundledHasNoVersion>()
+  }
+
+  // ── write failure wrapping ──────────────────────────────────────────────────
+
+  test("write IOException is wrapped as CommandUpdateException") {
+    val fs = ReadOnlyFakeFileSystem()
+    fs.createDirectories(dir)
+    val bundled = mapOf("c.md" to "---\nagent: a\nversion: 1.0.0\n---\nbody")
+
+    val ex =
+      shouldThrow<CommandUpdateException> {
+        updatePrepackagedCommands(dir, bundled, installNew = true, dryRun = false, fileSystem = fs)
+      }
+
+    ex.message!! shouldContain "Failed to write"
+    ex.cause.shouldBeInstanceOf<okio.IOException>()
+  }
+
+  // ── default fileSystem parameter accessor ───────────────────────────────────
+
+  test("default fileSystem parameter accepts call without explicit arg") {
+    val outcomes =
+      updatePrepackagedCommands(
+        commandsDir = "/nonexistent/knosh/commands/path".toPath(),
+        bundled = emptyMap(),
+        installNew = false,
+        dryRun = true,
+      )
+
+    outcomes.shouldBeEmpty()
+  }
+}
+
+private class ReadOnlyFakeFileSystem : okio.ForwardingFileSystem(okio.fakefilesystem.FakeFileSystem()) {
+  override fun sink(file: okio.Path, mustCreate: Boolean): okio.Sink = throw okio.IOException("read-only")
 }

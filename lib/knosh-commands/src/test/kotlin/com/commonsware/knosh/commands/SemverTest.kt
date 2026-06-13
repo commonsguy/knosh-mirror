@@ -92,4 +92,20 @@ val SemverTest by testSuite {
   test("build metadata does not affect ordering") {
     (Semver(1, 0, 0, build = "a") compareTo Semver(1, 0, 0, build = "b")) shouldBe 0
   }
+
+  test("toString produces MAJOR.MINOR.PATCH-prerelease+build when both are present") {
+    Semver(1, 2, 3, prerelease = "rc.1", build = "sha.abc").toString() shouldBe "1.2.3-rc.1+sha.abc"
+  }
+
+  test("release is greater than pre-release (reverse direction)") {
+    Semver(1, 0, 0) shouldBeGreaterThan Semver(1, 0, 0, prerelease = "alpha")
+  }
+
+  test("alphabetic prerelease sorts after numeric (reverse direction)") {
+    Semver(1, 0, 0, prerelease = "alpha") shouldBeGreaterThan Semver(1, 0, 0, prerelease = "1")
+  }
+
+  test("two numeric prerelease identifiers are compared numerically") {
+    Semver(1, 0, 0, prerelease = "9") shouldBeLessThan Semver(1, 0, 0, prerelease = "10")
+  }
 }

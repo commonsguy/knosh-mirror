@@ -23,6 +23,18 @@ public class Semver(
   public val build: String? = null,
 ) : Comparable<Semver> {
 
+  /**
+   * Returns the canonical semver string representation, e.g. `"1.2.3"`, `"1.0.0-alpha"`, or `"1.0.0+sha.abc"`.
+   *
+   * @return a `MAJOR.MINOR.PATCH[-prerelease][+build]` string
+   */
+  override fun toString(): String {
+    val prereleasePart = prerelease?.let { "-$it" }.orEmpty()
+    val buildPart = build?.let { "+$it" }.orEmpty()
+
+    return "$major.$minor.$patch$prereleasePart$buildPart"
+  }
+
   /** Compares this version to [other] per the Semver 2.0.0 precedence rules (build metadata ignored). */
   override fun compareTo(other: Semver): Int {
     val core = compareValuesBy(this, other, Semver::major, Semver::minor, Semver::patch)
