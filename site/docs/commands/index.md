@@ -4,7 +4,7 @@ icon: lucide/terminal
 
 # Commands
 
-Knosh provides six built-in subcommands, plus any [file-defined commands](file-defined-commands.md) you add. Run any command with `--help` for a quick reference.
+Knosh provides seven built-in subcommands, plus any [file-defined commands](file-defined-commands.md) you add. Run any command with `--help` for a quick reference.
 
 ## Action Commands
 
@@ -25,6 +25,7 @@ These commands either configure Knosh or provide information to you about your K
 | [`list-agents`](list-agents.md) | List all defined agents |
 | [`list-commands`](list-commands.md) | List all file-defined commands |
 | [`list-tools`](list-tools.md) | List all registered tools |
+| [`update`](update.md) | Refresh bundled commands to the latest versions |
 
 ## File-Defined Commands
 

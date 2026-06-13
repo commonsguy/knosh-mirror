@@ -36,4 +36,12 @@ koverGate {
   minMethodCoverage.set(89)
 }
 
-tasks.named("check") { finalizedBy(tasks.named("koverGateReport")) }
+val validateBundledCommands by
+  tasks.registering(ValidateBundledCommands::class) {
+    bundledCommandsDir.set(layout.projectDirectory.dir("src/main/resources/knosh/bundled-commands"))
+  }
+
+tasks.named("check") {
+  dependsOn(validateBundledCommands)
+  finalizedBy(tasks.named("koverGateReport"))
+}

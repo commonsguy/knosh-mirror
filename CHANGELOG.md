@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- File-defined commands: new optional `version:` frontmatter key. The value is a [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) string (e.g. `0.2.0`). Invalid or absent values are tolerated at load time (graceful degrade). Used by `knosh update` to decide when to refresh an on-disk copy.
+- New `knosh update` subcommand. Refreshes the commands directory with the bundled commands shipped in the current Knosh release. Installs missing bundled commands (use `--no-install` to skip), replaces older on-disk copies with newer bundled copies, and leaves on-disk copies that have no `version:` alone (assumed user-modified). Use `--dry-run` to preview without writing.
+- Bundled command `review-plan.md` now declares `version: 0.2.0`.
+- Build: new `:knosh-cli:validateBundledCommands` Gradle task (wired into `check`) that fails the build if any bundled command's frontmatter is missing or has an invalid `version:` field.
 - File-defined commands: new `temperature:` frontmatter key sets the sampling temperature for the command's LLM calls. Must be in `[0.0, 2.0]`. `--temperature` on the command line overrides the frontmatter value; if neither is supplied, the agent configuration's temperature is used.
 - File-defined commands: new `parallel:` frontmatter key sets the maximum number of concurrent iterations across the command's Cartesian product of `multiple`-option values. Must be in `[1, 32]`. `--parallel N` on the command line overrides the frontmatter value; the default is `1` (sequential). When `parallel > 1`, the command must declare an `outputFile`; running `parallel > 1` against stdout is rejected at run start.
 - `knosh init --global` now installs pre-packaged file-defined commands into `~/.config/knosh/commands/`. Only missing files are written; existing files are never overwritten. Re-running `knosh init --global` after upgrading picks up any newly bundled commands. The first bundled command is `review-plan.md`.

@@ -139,6 +139,8 @@ private fun parseOne(
       return ParseResult.Err(CommandLoadError.Malformed(name, e.message ?: "invalid permission"))
     }
 
+  val version = frontmatter.version?.let { Semver.parse(it.trim()) }
+
   return ParseResult.Ok(
     CommandSpec(
       name,
@@ -152,6 +154,7 @@ private fun parseOne(
       permissionsSpec.externalDirectories,
       structure.temperature,
       structure.parallel,
+      version,
     )
   )
 }

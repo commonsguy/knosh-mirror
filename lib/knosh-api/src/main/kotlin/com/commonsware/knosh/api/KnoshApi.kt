@@ -206,6 +206,25 @@ public class KnoshApi(
     )
   }
 
+  /**
+   * Updates the user's commands directory with bundled commands per the rules in [updatePrepackagedCommands].
+   *
+   * @param bundled a map of filename → bundled file content
+   * @param installNew when `true`, bundled commands not yet on disk are installed; when `false`, they are skipped
+   * @param dryRun when `true`, no writes are performed
+   * @return [UpdateResult.Success] with the resolved commands directory and per-command outcomes, or
+   *   [UpdateResult.Failure] with a message
+   */
+  public suspend fun updatePrepackagedCommands(
+    bundled: Map<String, String>,
+    installNew: Boolean,
+    dryRun: Boolean,
+  ): UpdateResult {
+    val (_, commandsDir) = factory.resolveCommandsDir()
+
+    return updatePrepackagedCommands(commandsDir, bundled, installNew, dryRun, factory.context.fileSystem)
+  }
+
   private fun logAndReturn(t: Throwable, fallback: String): String {
     val msg = t.message ?: fallback
     logger.error(throwable = t) { msg }

@@ -9,21 +9,6 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import okio.FileSystem
 
-private val BUNDLED_COMMAND_NAMES = listOf("review-plan.md")
-
-/**
- * Loads all bundled command files from the classpath at `knosh/bundled-commands/<name>`.
- *
- * Returns a map of filename to file content. Filenames whose classpath resource cannot be found are silently omitted.
- */
-private fun loadBundledCommands(): Map<String, String> =
-  BUNDLED_COMMAND_NAMES.mapNotNull { name ->
-      val content = Init::class.java.getResourceAsStream("/knosh/bundled-commands/$name")?.bufferedReader()?.readText()
-
-      content?.let { name to it }
-    }
-    .toMap()
-
 /**
  * The command for creating a default Knosh configuration file.
  *

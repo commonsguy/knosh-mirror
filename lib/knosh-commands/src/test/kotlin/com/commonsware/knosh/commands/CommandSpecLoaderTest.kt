@@ -1125,4 +1125,39 @@ val CommandSpecLoaderTest by testSuite {
     specs.first { it.name == "min" }.parallel shouldBe 1
     specs.first { it.name == "max" }.parallel shouldBe 32
   }
+
+  // ── version frontmatter ─────────────────────────────────────────────────────
+
+  test("loads command with no version frontmatter as null") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "v.md") { writeUtf8("---\nagent: a\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].version shouldBe null
+  }
+
+  test("loads command with valid version frontmatter") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "v.md") { writeUtf8("---\nagent: a\nversion: 1.2.3\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].version shouldBe Semver(1, 2, 3)
+  }
+
+  test("loads command with invalid version frontmatter as null (graceful degrade)") {
+    val fs = FakeFileSystem()
+    val dir = "/test/cmds".toPath()
+    fs.createDirectories(dir)
+    fs.write(dir / "v.md") { writeUtf8("---\nagent: a\nversion: not-a-version\n---\nbody") }
+
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
+
+    cmds[0].version shouldBe null
+  }
 }

@@ -8,6 +8,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -116,6 +117,20 @@ val CommandLoadingTest by testSuite {
     val listing = api.listCommandSpecs(builtIns)
 
     listing.commandsDir.isNotEmpty() shouldBe true
+
+    scope.cancel()
+    api.close()
+  }
+
+  test("KnoshApi.updatePrepackagedCommands resolves commandsDir from config and installs missing") {
+    val scope = CoroutineScope(SupervisorJob())
+    val fakeFs = FakeFileSystem()
+    val api = KnoshApi(scope, factory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = fakeFs)))
+    val bundled = mapOf("c.md" to "---\nagent: code-reviewer\nversion: 1.0.0\n---\nbody")
+
+    val result = api.updatePrepackagedCommands(bundled = bundled, installNew = true, dryRun = false)
+
+    result.shouldBeInstanceOf<UpdateResult.Success>()
 
     scope.cancel()
     api.close()

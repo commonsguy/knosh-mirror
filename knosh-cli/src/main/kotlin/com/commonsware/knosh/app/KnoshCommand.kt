@@ -8,6 +8,7 @@ import com.commonsware.knosh.app.subcommands.ListAgents
 import com.commonsware.knosh.app.subcommands.ListCommands
 import com.commonsware.knosh.app.subcommands.ListTools
 import com.commonsware.knosh.app.subcommands.Prompt
+import com.commonsware.knosh.app.subcommands.Update
 import com.commonsware.knosh.commands.CommandLoadException
 import com.commonsware.knosh.commands.CommandSpec
 import com.commonsware.knosh.common.RuntimeContext
@@ -57,7 +58,7 @@ internal suspend fun buildRootCommand(
   }
 
   val builtIns: List<SuspendingCliktCommand> =
-    listOf(Init(), KDocs(), ListAgents(), ListCommands(), ListTools(), Prompt())
+    listOf(Init(), KDocs(), ListAgents(), ListCommands(), ListTools(), Prompt(), Update())
   val reservedNames: Set<String> = builtIns.map { it.commandName }.toSet()
 
   val scope = CoroutineScope(SupervisorJob())

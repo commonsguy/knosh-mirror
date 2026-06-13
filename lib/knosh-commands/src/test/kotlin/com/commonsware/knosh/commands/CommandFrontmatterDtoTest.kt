@@ -104,4 +104,16 @@ val CommandFrontmatterDtoTest by testSuite {
 
     a shouldBe b
   }
+
+  test("CommandFrontmatter version defaults to null") {
+    val fm = CommandFrontmatter()
+
+    fm.version shouldBe null
+  }
+
+  test("CommandFrontmatter stores version when provided") {
+    val fm = CommandFrontmatter(agent = "a", version = "1.2.3")
+
+    fm.version shouldBe "1.2.3"
+  }
 }

@@ -52,6 +52,9 @@ You can write whatever instructions you need here.
 `parallel` *(optional)*
 :   Maximum number of concurrent iterations across the Cartesian product of `multiple`-option values. Must be in `[1, 32]`. Defaults to `1` (sequential) when absent. The `--parallel N` CLI option overrides this value. When `parallel > 1`, the command must declare an `outputFile`; running `parallel > 1` against stdout is rejected at run start.
 
+`version` *(optional)*
+:   A [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) string (e.g. `0.2.0`). Used by [`knosh update`](update.md) to decide when to replace an on-disk command file with a newer bundled copy. Knosh tolerates absent or malformed values at load time — the field never blocks command loading. To opt out of automatic replacement by `knosh update`, simply omit (or remove) the `version:` line: Knosh treats a missing `version:` as a signal that the user has modified the file and leaves it alone.
+
 `options` *(optional)*
 :   A sequence of option definitions. Each option is a YAML mapping with the following keys:
 
@@ -227,7 +230,7 @@ Tool names not listed in `permission:` are unrestricted at the command level (th
 
 The subcommand name is derived from the filename: the `.md` extension is stripped. For example, `review-pr.md` becomes the `review-pr` subcommand.
 
-Command names must not conflict with Knosh's built-in commands (`init`, `kdocs`, `list-agents`, `list-commands`, `list-tools`, `prompt`). Files with conflicting names cause a hard error at startup.
+Command names must not conflict with Knosh's built-in commands (`init`, `kdocs`, `list-agents`, `list-commands`, `list-tools`, `prompt`, `update`). Files with conflicting names cause a hard error at startup.
 
 ## Running a File-Defined Command
 

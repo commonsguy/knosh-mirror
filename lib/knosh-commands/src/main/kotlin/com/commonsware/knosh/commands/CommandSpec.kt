@@ -21,6 +21,8 @@ import dev.drewhamilton.poko.Poko
  *   `null` defers to the agent configuration
  * @property parallel optional maximum number of concurrent Cartesian-product iterations from the `parallel:`
  *   frontmatter key, in `[1, 32]`; `null` defaults to sequential execution
+ * @property version the parsed semver version from the `version:` frontmatter key, or `null` when absent or
+ *   unparseable; used by `knosh update` to decide whether a bundled copy supersedes the on-disk copy
  */
 @Poko
 public class CommandSpec(
@@ -35,4 +37,5 @@ public class CommandSpec(
   public val externalDirectories: Map<String, Boolean> = emptyMap(),
   public val temperature: Double? = null,
   public val parallel: Int? = null,
+  public val version: Semver? = null,
 )
