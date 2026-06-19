@@ -43,6 +43,18 @@ val CommandUpdaterTest by testSuite {
     outcomes[0].shouldBeInstanceOf<CommandUpdateOutcome.SkippedBundledHasNoVersion>()
   }
 
+  test("on-disk command without frontmatter is treated as user-modified") {
+    val fs = FakeFileSystem()
+    fs.createDirectories(dir)
+    fs.write(dir / "c.md") { writeUtf8("body with no frontmatter") }
+    val bundled = mapOf("c.md" to "---\nagent: a\nversion: 1.0.0\n---\nbody")
+
+    val outcomes = updatePrepackagedCommands(dir, bundled, installNew = true, dryRun = false, fileSystem = fs)
+
+    outcomes shouldHaveSize 1
+    outcomes[0].shouldBeInstanceOf<CommandUpdateOutcome.SkippedUserModified>()
+  }
+
   test("installs missing file when installNew=true") {
     val fs = FakeFileSystem()
     fs.createDirectories(dir)

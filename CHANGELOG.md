@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Bundled file-defined commands `review-plan` and `review-gradle-licenses` no longer require post-install hand-editing to add an `agent` frontmatter key. After `knosh update` installs them, `knosh --help` and `knosh <command>` work as long as the user supplies `--agentId` at invocation.
+
+### Changed
+
+- **Breaking:** The `agent` frontmatter key in file-defined commands is now optional. `CommandSpec.agentId` and `CommandListingEntry.agentId` are now `String?` instead of `String`. The `CommandLoadError.MissingAgent` sealed-interface variant has been removed; the loader no longer raises an error when `agent` is absent, blank, whitespace-only, or YAML null. When the command file does not declare `agent`, the user must supply `--agentId` at invocation; a Clikt `validate { }` block on `--agentId` produces an option-level usage error ("Error: invalid value for --agentId: required because the '<name>' command file does not declare an 'agent' in its frontmatter") when neither source supplies an agent. `knosh list-commands` renders such commands with `agent: (none — pass --agentId at invocation)`.
+
 ### Added
 
 - File-defined commands: new optional `version:` frontmatter key. The value is a [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) string (e.g. `0.2.0`). Invalid or absent values are tolerated at load time (graceful degrade). Used by `knosh update` to decide when to refresh an on-disk copy.
@@ -64,4 +72,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Global and project-local `knosh.json` config with optional per-provider API keys
 - Functional test suite running against a local Ollama instance
 
-[0.1.0]: https://codeberg.org/commonsguy/koverGate/src/tag/0.1.0
+[0.1.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.1.0

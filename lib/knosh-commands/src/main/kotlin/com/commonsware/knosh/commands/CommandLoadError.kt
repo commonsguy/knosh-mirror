@@ -17,13 +17,6 @@ public sealed interface CommandLoadError {
       get() = "Command '$commandName' has malformed frontmatter: $reason"
   }
 
-  /** The file's frontmatter is missing the required `agent` key. */
-  @Poko
-  public class MissingAgent(override val commandName: String) : CommandLoadError {
-    override val message: String
-      get() = "Command '$commandName' is missing the required 'agent' frontmatter key"
-  }
-
   /** The `agent` key names an agent ID that is not present in the agents directory. */
   @Poko
   public class UnknownAgent(override val commandName: String, public val agentId: String) : CommandLoadError {

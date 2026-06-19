@@ -5,8 +5,8 @@ import kotlinx.serialization.Serializable
 /**
  * YAML-deserialized representation of a command file's frontmatter block.
  *
- * Converted to [CommandSpec] by [loadCommandSpecs]. The [agent] field is nullable so that a missing `agent` key
- * produces a [CommandLoadError.MissingAgent] error rather than a generic YAML failure.
+ * Converted to [CommandSpec] by [loadCommandSpecs]. The [agent] field is nullable; an absent or blank value results in
+ * `CommandSpec.agentId == null`, which makes `--agentId` required at invocation.
  *
  * @property agent the agent ID from the `agent` key, or `null` when the key is absent
  * @property description optional human-readable description from the `description` key

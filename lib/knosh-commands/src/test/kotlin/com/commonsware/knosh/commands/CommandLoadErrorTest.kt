@@ -11,13 +11,6 @@ val CommandLoadErrorTest by testSuite {
     err.message shouldContain "missing colon"
   }
 
-  test("MissingAgent message names the command") {
-    val err = CommandLoadError.MissingAgent("foo")
-
-    err.message shouldContain "foo"
-    err.message shouldContain "agent"
-  }
-
   test("UnknownAgent message includes the unknown agent ID") {
     val err = CommandLoadError.UnknownAgent("foo", "ghost-agent")
 

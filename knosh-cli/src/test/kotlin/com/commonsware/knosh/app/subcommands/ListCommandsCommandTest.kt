@@ -97,6 +97,17 @@ val ListCommandsCommandTest by testSuite {
     executorCalled shouldBe true
   }
 
+  test("list-commands renders '(none — pass --agentId at invocation)' when agentId is null") {
+    val listing =
+      CommandListing(
+        "/test/commands",
+        listOf(CommandListingEntry(name = "review-plan", description = "Reviews plans", agentId = null)),
+      )
+    val result = testListCommands(listing).test("")
+
+    result.output shouldContain "agent: (none — pass --agentId at invocation)"
+  }
+
   test("list-commands default executor returns a listing") {
     val result = ListCommands().test("")
 

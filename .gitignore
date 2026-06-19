@@ -27,3 +27,4 @@ out/
 /site/.cache/
 /site/docs/binaries/
 /dist/
+/RELEASING.md

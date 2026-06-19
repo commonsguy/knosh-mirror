@@ -92,6 +92,16 @@ private sealed interface StructureResult {
 
 private const val PARALLEL_MAX = 32
 
+/**
+ * Trims [this] and returns the result, or `null` when it is `null` or blank after trimming. Written with [let] rather
+ * than a chained `?.trim()?.takeIf { ... }` so there is no unreachable null-branch after the non-null [String.trim]
+ * result.
+ *
+ * @return the trimmed value, or `null` when [this] is `null` or blank
+ * @receiver the raw frontmatter string value, or `null` when the key is absent
+ */
+private fun String?.trimToNull(): String? = this?.let { it.trim().takeIf { trimmed -> trimmed.isNotEmpty() } }
+
 @Suppress("ReturnCount", "UnreachableCode")
 private fun parseOne(
   name: String,
@@ -120,14 +130,13 @@ private fun parseOne(
       return ParseResult.Err(CommandLoadError.Malformed(name, e.message ?: "YAML parse failed"))
     }
 
-  val agentId =
-    frontmatter.agent?.trim()?.takeIf { it.isNotEmpty() } ?: return ParseResult.Err(CommandLoadError.MissingAgent(name))
+  val agentId = frontmatter.agent.trimToNull()
 
-  if (agentId !in knownAgentIds) {
+  if (agentId != null && agentId !in knownAgentIds) {
     return ParseResult.Err(CommandLoadError.UnknownAgent(name, agentId))
   }
 
-  val description = frontmatter.description?.trim()?.takeIf { it.isNotEmpty() }
+  val description = frontmatter.description.trimToNull()
   val structureResult = parseStructure(name, frontmatter)
   if (structureResult is StructureResult.Err) return ParseResult.Err(structureResult.error)
   val structure = (structureResult as StructureResult.Ok).structure
@@ -165,11 +174,11 @@ private fun parseStructure(name: String, frontmatter: CommandFrontmatter): Struc
   if (optionsResult is OptionsParseResult.Err) return StructureResult.Err(optionsResult.error)
   val options = (optionsResult as OptionsParseResult.Ok).options
 
-  val trailingArgsName = frontmatter.trailingArgsName?.trim()?.takeIf { it.isNotEmpty() }
+  val trailingArgsName = frontmatter.trailingArgsName.trimToNull()
   val trailingArgsValidation = validateTrailingArgsName(name, trailingArgsName, options)
   if (trailingArgsValidation is ValidationResult.Err) return StructureResult.Err(trailingArgsValidation.error)
 
-  val outputFile = frontmatter.outputFile?.trim()?.takeIf { it.isNotEmpty() }
+  val outputFile = frontmatter.outputFile.trimToNull()
   val outputFileValidation = validateOutputFile(name, outputFile, options)
   if (outputFileValidation is ValidationResult.Err) return StructureResult.Err(outputFileValidation.error)
 

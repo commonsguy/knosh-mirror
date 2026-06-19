@@ -7,7 +7,7 @@ import io.kotest.matchers.string.shouldContain
 
 val CommandLoadExceptionTest by testSuite {
   test("errors list is preserved") {
-    val errors = listOf(CommandLoadError.MissingAgent("foo"), CommandLoadError.MissingAgent("bar"))
+    val errors = listOf(CommandLoadError.UnknownAgent("foo", "ghost"), CommandLoadError.UnknownAgent("bar", "ghost"))
     val ex = CommandLoadException(errors)
 
     ex.errors shouldHaveSize 2
@@ -16,7 +16,9 @@ val CommandLoadExceptionTest by testSuite {
 
   test("message concatenates all error messages") {
     val ex =
-      CommandLoadException(listOf(CommandLoadError.MissingAgent("foo"), CommandLoadError.UnknownAgent("bar", "ghost")))
+      CommandLoadException(
+        listOf(CommandLoadError.Malformed("foo", "bad yaml"), CommandLoadError.UnknownAgent("bar", "ghost"))
+      )
 
     ex.message!! shouldContain "foo"
     ex.message!! shouldContain "ghost"

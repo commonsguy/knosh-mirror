@@ -40,6 +40,46 @@ val FilePromptedCommandTest by testSuite {
     capturedPrompt shouldBe "Please review my code."
   }
 
+  test("fails with usage error when CommandSpec.agentId is null and --agentId is omitted") {
+    val spec = CommandSpec(name = "review-plan", description = null, agentId = null, promptBody = "body")
+
+    val result =
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" }).test("")
+
+    result.statusCode shouldNotBe 0
+    result.output shouldContain "--agentId"
+    result.output shouldContain "review-plan"
+    result.output shouldContain "does not declare an 'agent'"
+  }
+
+  test("uses --agentId when CommandSpec.agentId is null and --agentId is supplied") {
+    var capturedAgent: String? = null
+    val spec = CommandSpec(name = "review-plan", description = null, agentId = null, promptBody = "body")
+
+    FilePromptedCommand(
+        command = spec,
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+          capturedAgent = agentId
+          "ok"
+        },
+      )
+      .test("--agentId chosen-agent")
+
+    capturedAgent shouldBe "chosen-agent"
+  }
+
+  test("--help mentions that --agentId is required when CommandSpec.agentId is null") {
+    val spec = CommandSpec(name = "review-plan", description = null, agentId = null, promptBody = "body")
+
+    val result =
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+        .test("--help")
+
+    result.statusCode shouldBe 0
+    result.output shouldContain "review-plan"
+    result.output shouldContain "does not declare an 'agent'"
+  }
+
   test("--agentId overrides the default") {
     var capturedAgent: String? = null
 

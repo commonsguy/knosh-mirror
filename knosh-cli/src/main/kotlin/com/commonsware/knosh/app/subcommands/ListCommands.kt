@@ -43,7 +43,7 @@ private fun formatListing(listing: CommandListing): String = buildString {
     .forEach { cmd ->
       appendLine("## ${cmd.name}")
       appendLine()
-      appendLine("- agent: ${cmd.agentId}")
+      appendLine("- agent: ${cmd.agentId ?: "(none — pass --agentId at invocation)"}")
       cmd.description?.let { appendLine("- description: $it") }
       appendLine()
     }

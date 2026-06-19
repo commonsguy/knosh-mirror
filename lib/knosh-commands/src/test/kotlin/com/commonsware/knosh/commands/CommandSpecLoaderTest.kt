@@ -120,18 +120,15 @@ val CommandSpecLoaderTest by testSuite {
     ex.errors[0] shouldBe instanceOf<CommandLoadError.Malformed>()
   }
 
-  test("throws MissingAgent when 'agent' key is absent") {
+  test("loads command with agentId = null when 'agent' key is absent") {
     val fs = FakeFileSystem()
     val dir = "/test/cmds".toPath()
     fs.createDirectories(dir)
     fs.write(dir / "no-agent.md") { writeUtf8("---\ndescription: hi\n---\nbody") }
 
-    val ex =
-      shouldThrow<CommandLoadException> {
-        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
-      }
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
 
-    ex.errors[0] shouldBe instanceOf<CommandLoadError.MissingAgent>()
+    cmds.single().agentId shouldBe null
   }
 
   test("throws UnknownAgent when 'agent' references a missing agent") {
@@ -277,19 +274,15 @@ val CommandSpecLoaderTest by testSuite {
       .shouldBeEmpty()
   }
 
-  test("agent with YAML null value throws a load error") {
+  test("agent with YAML null value loads with agentId = null") {
     val fs = FakeFileSystem()
     val dir = "/test/cmds".toPath()
     fs.createDirectories(dir)
     fs.write(dir / "null-agent.md") { writeUtf8("---\nagent: ~\n---\nbody") }
 
-    val ex =
-      shouldThrow<CommandLoadException> {
-        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
-      }
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
 
-    ex.errors shouldHaveSize 1
-    ex.errors[0].commandName shouldBe "null-agent"
+    cmds.single().agentId shouldBe null
   }
 
   test("loads a command with description and options both present") {
@@ -526,18 +519,15 @@ val CommandSpecLoaderTest by testSuite {
     ex.errors[0].message shouldContain "choices"
   }
 
-  test("whitespace-only agent is treated as missing") {
+  test("whitespace-only agent is treated as absent and loads with agentId = null") {
     val fs = FakeFileSystem()
     val dir = "/test/cmds".toPath()
     fs.createDirectories(dir)
     fs.write(dir / "ws-agent.md") { writeUtf8("---\nagent: \"   \"\n---\nbody") }
 
-    val ex =
-      shouldThrow<CommandLoadException> {
-        loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
-      }
+    val cmds = loadCommandSpecs(dir, knownAgentIds = setOf("a"), reservedNames = builtIns, fileSystem = fs)
 
-    ex.errors[0] shouldBe instanceOf<CommandLoadError.MissingAgent>()
+    cmds.single().agentId shouldBe null
   }
 
   test("ReadFailed uses class name when IOException has null message") {
