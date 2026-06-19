@@ -10,10 +10,10 @@ Kotlin, and so it is a Kotlin no-shell (Knosh) agent.
 
 Right now, you can use Knosh to:
 
-- Execute an arbitrary one-shot [prompt](/commands/prompt/)
+- Execute an arbitrary one-shot [prompt](/commands/prompt/), either as a one-off action or packaged as [a command](commands/file-defined-commands.md)
 - Help maintain [KDocs](/commands/kdocs/)
 
-The current version of Knosh is `0.1.0`. These are early days, and Knosh is largely a proof-of-concept at this point.
+The current version of Knosh is `0.2.0`. These are early days, and Knosh is largely a proof-of-concept at this point.
 
 ## Supported Model Providers
 

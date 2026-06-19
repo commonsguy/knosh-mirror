@@ -40,8 +40,8 @@ You can write whatever instructions you need here.
 
 ### Frontmatter Keys
 
-`agent` *(required)*
-:   The agent ID to use for this command. Must match a `.md` filename (without extension) in your agents directory. Use [`list-agents`](list-agents.md) to see available agents.
+`agent` *(optional)*
+:   The agent ID to use for this command. Must match a `.md` filename (without extension) in your agents directory. Use [`list-agents`](list-agents.md) to see available agents. If not provided in the frontmatter, use `--agentId` when running Knosh to specify the agent to use
 
 `description` *(optional)*
 :   A short description shown in `--help` output and by [`list-commands`](list-commands.md).
@@ -162,13 +162,13 @@ Pass `--dry-run` to preview each iteration's output without writing any files. T
 
 Each iteration's output is printed to stdout as a Markdown level-1 header followed by the response in a fenced code block:
 
-```markdown
+````markdown
 # Output File: `<resolved path>`
 
 ```
 <LLM response>
 ```
-```
+````
 
 Multiple iterations each produce their own header + code block, separated by a blank line.
 
@@ -178,7 +178,7 @@ Example: given the `kdoc-updater` command from the [Output File](#output-file) s
 knosh kdoc-updater --dry-run --src Foo.kt --src Bar.kt
 ```
 
-```markdown
+````markdown
 # Output File: `Foo.kt`
 
 ```
@@ -190,7 +190,7 @@ knosh kdoc-updater --dry-run --src Foo.kt --src Bar.kt
 ```
 // updated KDoc content for Bar.kt
 ```
-```
+````
 
 ### Permissions
 
@@ -246,7 +246,7 @@ Command permissions declared in the `permission:` frontmatter key are enforced a
 
 ### Overriding the Agent
 
-The `agent` frontmatter value is the default. Override it at run time with `--agentId`:
+The `agent` frontmatter value is the default, if supplied. Override it at run time with `--agentId`:
 
 ```sh
 knosh review-pr --agentId faster-agent
@@ -324,3 +324,11 @@ Knosh validates all command files at startup, before any command runs. Any of th
 
 !!! tip
     Use [`list-commands`](list-commands.md) to verify that your command files loaded correctly.
+
+## Pre-Packaged Commands
+
+Knosh comes with some file-defined commands pre-packaged in the app. They will be installed in your environment when you use `knosh init --global`. Or, use `knosh update`.
+
+`knosh update` will install missing pre-packaged commands and replace existing ones if Knosh has newer versions.
+
+Version comparisons are based on the `version` frontmatter property. If you wish to revise one of Knosh's own commands, you can remove the `version` property, in which case `knosh update` will not replace your local copy of the command (and hence will not overwrite any of your changes).
