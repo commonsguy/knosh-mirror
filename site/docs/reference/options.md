@@ -21,6 +21,28 @@ Path to the directory containing agent Markdown files. Knosh looks for `<agentsD
 
 ---
 
+### `commandsDir`
+
+**Type:** string  
+**Default:** `~/.config/knosh/commands`
+
+Path to the directory containing file-defined command Markdown files. Knosh loads every `.md` file in this directory at startup and registers each one as a subcommand.
+
+`~` and `$HOME` are expanded to the user's home directory.
+
+---
+
+### `defaultAgentId`
+
+**Type:** string or null  
+**Default:** none
+
+Agent ID to use when a command does not specify one explicitly. When set, `--agentId` becomes optional for [`prompt`](../commands/prompt.md), [`kdocs`](../commands/kdocs.md), and any [file-defined command](../commands/file-defined-commands.md) that does not declare `agent:` in its frontmatter. The explicit `--agentId` option always takes precedence when supplied.
+
+The value must match an agent filename (without the `.md` extension) in the agents directory. Knosh validates that the agent exists at startup and exits with an error if the file is missing.
+
+---
+
 ### `anthropicApiKey`
 
 **Type:** string or null  
@@ -68,6 +90,7 @@ When both a global and a local config exist, their JSON keys are merged before p
 {
   "agentsDir": "~/.config/knosh/agents",
   "anthropicApiKey": "sk-ant-...",
+  "defaultAgentId": "my-default-agent",
   "ollamaURL": "http://localhost:11434"
 }
 ```

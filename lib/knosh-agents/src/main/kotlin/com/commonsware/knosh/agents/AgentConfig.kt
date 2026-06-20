@@ -51,7 +51,13 @@ public class AgentConfigException(message: String, cause: Throwable? = null) : K
  * @param message description of the problem
  * @param cause the underlying exception, if any
  */
-internal class KnoshConfigException(message: String, cause: Throwable? = null) : KnoshException(message, cause)
+/**
+ * Thrown when a Knosh configuration file cannot be read or parsed.
+ *
+ * @param message a human-readable description of the failure, including the file path
+ * @param cause the underlying exception, if any
+ */
+public class KnoshConfigException(message: String, cause: Throwable? = null) : KnoshException(message, cause)
 
 /**
  * Thrown when config initialisation fails — for example, because the target file already exists or a disk I/O error

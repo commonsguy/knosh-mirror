@@ -219,6 +219,7 @@ private data class FileProcessResult(
 
 /** The command for adding and updating KDoc comments in Kotlin source files. */
 internal class KDocs(
+  defaultAgentId: String? = null,
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
@@ -233,7 +234,7 @@ internal class KDocs(
     { prompt, agentId, scope, config ->
       KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
     },
-) : InternalPromptedCommand(name = "kdocs", sinkFactory = sinkFactory) {
+) : InternalPromptedCommand(name = "kdocs", defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Add and update KDoc comments in the listed Kotlin source files. " +

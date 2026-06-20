@@ -87,6 +87,38 @@ val PromptCommandTest by testSuite {
     result.statusCode shouldBe 1
   }
 
+  test("defaultAgentId is used when --agentId is not supplied") {
+    var receivedId = ""
+    val result =
+      Prompt(
+          defaultAgentId = "fallback-agent",
+          executor = { _, agentId, _: CoroutineScope, _ ->
+            receivedId = agentId
+            "ok"
+          },
+        )
+        .test("the prompt")
+
+    result.statusCode shouldBe 0
+    receivedId shouldBe "fallback-agent"
+  }
+
+  test("--agentId overrides defaultAgentId") {
+    var receivedId = ""
+    val result =
+      Prompt(
+          defaultAgentId = "fallback-agent",
+          executor = { _, agentId, _: CoroutineScope, _ ->
+            receivedId = agentId
+            "ok"
+          },
+        )
+        .test("--agentId explicit-agent the prompt")
+
+    result.statusCode shouldBe 0
+    receivedId shouldBe "explicit-agent"
+  }
+
   test("--id value is passed to executor") {
     var receivedId = ""
     val result = testPrompt { _, agentId -> receivedId = agentId }.test("--agentId my-agent")

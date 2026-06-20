@@ -1,6 +1,8 @@
 package com.commonsware.knosh.app
 
 import com.commonsware.knosh.agents.AIAgentFactory
+import com.commonsware.knosh.agents.AgentConfigException
+import com.commonsware.knosh.agents.KnoshConfigException
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.app.subcommands.Init
 import com.commonsware.knosh.app.subcommands.KDocs
@@ -49,7 +51,7 @@ class KnoshCommand : SuspendingCliktCommand(name = "knosh") {
  */
 internal suspend fun buildRootCommand(
   context: RuntimeContext = RuntimeContext(),
-  fileCommandFactory: (CommandSpec) -> FilePromptedCommand = { FilePromptedCommand(it) },
+  fileCommandFactory: ((CommandSpec) -> FilePromptedCommand)? = null,
 ): KnoshCommand {
   val command = KnoshCommand()
 
@@ -57,20 +59,45 @@ internal suspend fun buildRootCommand(
     command.installMordantMarkdown()
   }
 
-  val builtIns: List<SuspendingCliktCommand> =
+  val reservedNames: Set<String> =
     listOf(Init(), KDocs(), ListAgents(), ListCommands(), ListTools(), Prompt(), Update())
-  val reservedNames: Set<String> = builtIns.map { it.commandName }.toSet()
+      .map { it.commandName }
+      .toSet()
 
   val scope = CoroutineScope(SupervisorJob())
-  val fileCommands: List<CommandSpec> =
-    try {
-      val factory = AIAgentFactory(scope, context = context)
-      KnoshApi(scope, factory = factory).use { api -> api.loadCommandSpecs(reservedNames = reservedNames) }
-    } finally {
-      scope.cancel()
-    }
+  val defaultAgentId: String?
+  val fileCommands: List<CommandSpec>
 
-  val dynamic = fileCommands.map { fileCommandFactory(it) }
+  try {
+    val factory = AIAgentFactory(scope, context = context)
+
+    fileCommands = KnoshApi(scope, factory = factory).use { api -> api.loadCommandSpecs(reservedNames = reservedNames) }
+    defaultAgentId = factory.defaultAgentId()
+
+    if (defaultAgentId != null) {
+      try {
+        factory.validateDefaultAgent(defaultAgentId)
+      } catch (e: AgentConfigException) {
+        throw KnoshConfigException("defaultAgentId '$defaultAgentId' in knosh.json cannot be used: ${e.message}", e)
+      }
+    }
+  } finally {
+    scope.cancel()
+  }
+
+  val builtIns: List<SuspendingCliktCommand> =
+    listOf(
+      Init(),
+      KDocs(defaultAgentId = defaultAgentId),
+      ListAgents(),
+      ListCommands(),
+      ListTools(),
+      Prompt(defaultAgentId = defaultAgentId),
+      Update(),
+    )
+  val effectiveFactory: (CommandSpec) -> FilePromptedCommand =
+    fileCommandFactory ?: { spec -> FilePromptedCommand(spec, defaultAgentId = defaultAgentId) }
+  val dynamic = fileCommands.map { effectiveFactory(it) }
   val merged = (builtIns + dynamic).sortedBy { it.commandName }
 
   command.subcommands(merged)
@@ -89,6 +116,9 @@ suspend fun main(args: Array<String>) {
     buildRootCommand().main(args)
   } catch (e: CommandLoadException) {
     e.errors.forEach { System.err.println("Error: ${it.message}") }
+    kotlin.system.exitProcess(1)
+  } catch (e: KnoshConfigException) {
+    System.err.println("Error: ${e.message}")
     kotlin.system.exitProcess(1)
   }
 }

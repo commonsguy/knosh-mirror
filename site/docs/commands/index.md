@@ -40,7 +40,14 @@ All of the action commands share a set of options for controlling agent executio
 ### Execution
 
 `--agentId <id>`
-:   The agent to use, identified by its filename (without the `.md` extension) in the agents directory. **Required** for [`prompt`](prompt.md) and [`kdocs`](kdocs.md). For file-defined commands this defaults to the agent specified in the command file's frontmatter. Use [`list-agents`](list-agents.md) to see available agents.
+:   The agent to use, identified by its filename (without the `.md` extension) in the agents directory. Use [`list-agents`](list-agents.md) to see available agents.
+
+    **Resolution order (first match wins):**
+    1. `--agentId` supplied on the command line
+    2. The `agent:` value in the command file's frontmatter (file-defined commands only)
+    3. `defaultAgentId` in `knosh.json`
+
+    If none of the above provides an agent, the command fails with an error. For [`prompt`](prompt.md) and [`kdocs`](kdocs.md), only sources 1 and 3 apply.
 
 `--max-iterations <n>`
 :   Maximum number of LLM API calls the agent may make in a single run. Default: `50`. Increase for complex multi-step tasks.

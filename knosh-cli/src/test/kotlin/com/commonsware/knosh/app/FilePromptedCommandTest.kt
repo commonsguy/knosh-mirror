@@ -20,6 +20,56 @@ import okio.fakefilesystem.FakeFileSystem
 val FilePromptedCommandTest by testSuite {
   val sampleCommand = CommandSpec("review", "Review changes", "code-reviewer", "Please review my code.")
 
+  test("defaultAgentId is used when --agentId and command.agentId are both null") {
+    var capturedAgent: String? = null
+    val spec = CommandSpec(name = "plan", description = null, agentId = null, promptBody = "body")
+
+    FilePromptedCommand(
+        command = spec,
+        defaultAgentId = "config-default",
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+          capturedAgent = agentId
+          "ok"
+        },
+      )
+      .test("")
+
+    capturedAgent shouldBe "config-default"
+  }
+
+  test("--agentId overrides defaultAgentId for file command") {
+    var capturedAgent: String? = null
+    val spec = CommandSpec(name = "plan", description = null, agentId = null, promptBody = "body")
+
+    FilePromptedCommand(
+        command = spec,
+        defaultAgentId = "config-default",
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+          capturedAgent = agentId
+          "ok"
+        },
+      )
+      .test("--agentId cli-override")
+
+    capturedAgent shouldBe "cli-override"
+  }
+
+  test("command.agentId takes precedence over defaultAgentId") {
+    var capturedAgent: String? = null
+
+    FilePromptedCommand(
+        command = sampleCommand,
+        defaultAgentId = "config-default",
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+          capturedAgent = agentId
+          "ok"
+        },
+      )
+      .test("")
+
+    capturedAgent shouldBe "code-reviewer"
+  }
+
   test("runs with default agent from CommandSpec when --agentId not supplied") {
     var capturedAgent: String? = null
     var capturedPrompt: String? = null

@@ -41,7 +41,7 @@ You can write whatever instructions you need here.
 ### Frontmatter Keys
 
 `agent` *(optional)*
-:   The agent ID to use for this command. Must match a `.md` filename (without extension) in your agents directory. Use [`list-agents`](list-agents.md) to see available agents. If not provided in the frontmatter, use `--agentId` when running Knosh to specify the agent to use
+:   The default agent ID to use for this command. Must match a `.md` filename (without extension) in your agents directory. Use [`list-agents`](list-agents.md) to see available agents. If not set, the agent is resolved from `defaultAgentId` in `knosh.json`, then from `--agentId` on the command line. If none of the three sources provides an agent, the command fails at runtime.
 
 `description` *(optional)*
 :   A short description shown in `--help` output and by [`list-commands`](list-commands.md).
@@ -244,9 +244,17 @@ Use `--dry-run` to preview what would be written to output files without touchin
 
 Command permissions declared in the `permission:` frontmatter key are enforced automatically alongside the agent's own permissions.
 
-### Overriding the Agent
+### Agent Resolution
 
-The `agent` frontmatter value is the default, if supplied. Override it at run time with `--agentId`:
+The agent is resolved in this order (first match wins):
+
+1. `--agentId <id>` supplied on the command line
+2. The `agent:` value in the command file's frontmatter
+3. `defaultAgentId` in `knosh.json`
+
+If none of the three sources provides an agent, the command fails at runtime with an error.
+
+To override the frontmatter default for a single run:
 
 ```sh
 knosh review-pr --agentId faster-agent
@@ -318,7 +326,7 @@ knosh summarise --file ./README.md --format markdown --verbose
 Knosh validates all command files at startup, before any command runs. Any of the following will cause the CLI to exit with an error message and a non-zero exit code:
 
 - **Malformed frontmatter** — the YAML block cannot be parsed or required keys are missing.
-- **Missing agent** — the `agent` value does not match any file in the agents directory.
+- **Missing agent** — the `agent` frontmatter value is set but does not match any file in the agents directory, or `defaultAgentId` in `knosh.json` is set but the corresponding agent file is missing.
 - **Duplicate name** — the filename conflicts with a built-in command or another command file.
 - **Unreadable file** — the file cannot be read (permissions, I/O error).
 

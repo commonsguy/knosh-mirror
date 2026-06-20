@@ -9,9 +9,9 @@ Run a prompt through a named agent and print the response to stdout.
 ## Synopsis
 
 ```sh
-knosh prompt --agentId <id> [options] [PROMPT...]
-knosh prompt --agentId <id> --promptFile <path> [options]
-echo "..." | knosh prompt --agentId <id> [options]
+knosh prompt [--agentId <id>] [options] [PROMPT...]
+knosh prompt [--agentId <id>] --promptFile <path> [options]
+echo "..." | knosh prompt [--agentId <id>] [options]
 ```
 
 ## Description
@@ -51,8 +51,8 @@ The prompt text can come from three sources — use whichever fits your workflow
 
 ## Options
 
-`--agentId <id>` *(required)*
-:   The agent to use. Must match an agent filename (without `.md`) in the agents directory.
+`--agentId <id>`
+:   The agent to use. Must match an agent filename (without `.md`) in the agents directory. Optional when `defaultAgentId` is set in `knosh.json`; required otherwise.
 
 `--promptFile <path>`
 :   Path to a file to use as the prompt, or `-` to read from stdin.

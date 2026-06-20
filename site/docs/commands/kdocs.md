@@ -9,7 +9,7 @@ Add and update KDoc comments in Kotlin source files using an AI agent.
 ## Synopsis
 
 ```sh
-knosh kdocs --agentId <id> [options] FILES...
+knosh kdocs [--agentId <id>] [options] FILES...
 ```
 
 ## Description
@@ -22,8 +22,8 @@ Files are processed **sequentially** by default. Pass `--parallel N` to process 
 
 ## Options
 
-`--agentId <id>` *(required)*
-:   The agent to use. Must match an agent filename (without `.md`) in the agents directory.
+`--agentId <id>`
+:   The agent to use. Must match an agent filename (without `.md`) in the agents directory. Optional when `defaultAgentId` is set in `knosh.json`; required otherwise.
 
 `FILES...` *(required)*
 :   One or more Kotlin source file paths to process. Shell glob expansion is supported, so patterns like `src/**/*.kt` work as expected.

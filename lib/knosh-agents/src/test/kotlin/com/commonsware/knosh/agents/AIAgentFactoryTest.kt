@@ -644,6 +644,65 @@ val AIAgentFactoryTest by testSuite {
     scope.cancel()
   }
 
+  // ── defaultAgentId ────────────────────────────────────────────────────────
+
+  test("defaultAgentId() returns null when knosh.json has no defaultAgentId") {
+    val result = factory.defaultAgentId()
+
+    result shouldBe null
+  }
+
+  test("defaultAgentId() returns value from knosh.json") {
+    val scope = CoroutineScope(SupervisorJob())
+    val defaultAgentFs = FakeFileSystem()
+    val configDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh"
+
+    defaultAgentFs.createDirectories(configDir)
+    defaultAgentFs.write(configDir / "knosh.json") { writeUtf8("""{"defaultAgentId":"code-reviewer"}""") }
+    val localFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = defaultAgentFs))
+
+    val result = localFactory.defaultAgentId()
+
+    result shouldBe "code-reviewer"
+
+    scope.cancel()
+  }
+
+  // ── validateDefaultAgent ──────────────────────────────────────────────────
+
+  test("validateDefaultAgent() completes without error when agent exists") {
+    val scope = CoroutineScope(SupervisorJob())
+    val validateFs = FakeFileSystem()
+    val validateAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"
+
+    validateFs.createDirectories(validateAgentsDir)
+    validateFs.write(validateAgentsDir / "code-reviewer.md") {
+      writeUtf8("---\nmodel: ollama/test-model\n---\nYou review code.")
+    }
+    val localFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = validateFs))
+
+    localFactory.validateDefaultAgent("code-reviewer")
+
+    scope.cancel()
+  }
+
+  test("validateDefaultAgent() throws AgentConfigException for nonexistent agent") {
+    val scope = CoroutineScope(SupervisorJob())
+    val validateFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = validateFs))
+
+    shouldThrow<AgentConfigException> { localFactory.validateDefaultAgent("nonexistent-agent") }
+
+    scope.cancel()
+  }
+
+  test("buildAgentInternal() uses real config when testKnoshConfig is omitted") {
+    writeTestAgent("echo-agent")
+    val agent = factory.buildAgentInternal("echo-agent", testPromptExecutor = CapturingPromptExecutor())
+
+    agent.run("hello") shouldBe "mock response"
+  }
+
   test("buildAgent() with known provider and unregistered model ID uses fallback LLModel") {
     val fallbackFs = FakeFileSystem()
     val fallbackAgentsDir = (System.getProperty("user.home").toPath()) / ".config" / "knosh" / "agents"

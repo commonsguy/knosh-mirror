@@ -8,6 +8,7 @@ icon: lucide/history
 
 ### Added
 
+- New [`defaultAgentId`](reference/options.md#defaultagentid) field in `knosh.json` sets a project-wide fallback agent. When set, `--agentId` becomes optional for [`prompt`](commands/prompt.md), [`kdocs`](commands/kdocs.md), and [file-defined commands](commands/file-defined-commands.md) that do not declare `agent:` in their frontmatter. The explicit `--agentId` option still takes precedence when supplied.
 - [`init --global`](commands/init.md) now creates an empty `agents/` directory at `~/.config/knosh/agents/` in addition to writing the config file
 - [`init`](commands/init.md) command to write a default `knosh.json` config file, with `--global` flag for writing to `~/.config/knosh/knosh.json`
 - [`list-agents`](commands/list-agents.md) command to list available agents in the configured agents directory

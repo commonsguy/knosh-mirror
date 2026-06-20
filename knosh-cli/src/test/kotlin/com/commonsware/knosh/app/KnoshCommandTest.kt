@@ -1,5 +1,6 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.KnoshConfigException
 import com.commonsware.knosh.api.AgentListing
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.AgentSummary
@@ -130,10 +131,15 @@ val KnoshCommandTest by testSuite {
 
   // ── buildRootCommand wiring ───────────────────────────────────────────────
 
-  fun makeFs(vararg commands: Pair<String, String>, agentIds: List<String> = emptyList()): FakeFileSystem {
+  fun makeFs(
+    vararg commands: Pair<String, String>,
+    agentIds: List<String> = emptyList(),
+    defaultAgentId: String? = null,
+  ): FakeFileSystem {
     val home = System.getProperty("user.home").toPath()
     val cmdsDir = home / ".config" / "knosh" / "commands"
     val agentsDir = home / ".config" / "knosh" / "agents"
+    val configDir = home / ".config" / "knosh"
     val fs = FakeFileSystem()
 
     if (commands.isNotEmpty()) {
@@ -148,7 +154,26 @@ val KnoshCommandTest by testSuite {
       }
     }
 
+    if (defaultAgentId != null) {
+      fs.createDirectories(configDir)
+      fs.write(configDir / "knosh.json") { writeUtf8("""{"defaultAgentId": "$defaultAgentId"}""") }
+    }
+
     return fs
+  }
+
+  test("buildRootCommand succeeds when defaultAgentId names a valid agent") {
+    val fakeFs = makeFs(agentIds = listOf("my-agent"), defaultAgentId = "my-agent")
+
+    val result = buildRootCommand(context = RuntimeContext(fileSystem = fakeFs))
+
+    result.commandName shouldBe "knosh"
+  }
+
+  test("buildRootCommand throws KnoshConfigException when defaultAgentId names an unknown agent") {
+    val fakeFs = makeFs(defaultAgentId = "ghost-agent")
+
+    shouldThrow<KnoshConfigException> { buildRootCommand(context = RuntimeContext(fileSystem = fakeFs)) }
   }
 
   test("buildRootCommand throws CommandLoadException when a command references an unknown agent") {

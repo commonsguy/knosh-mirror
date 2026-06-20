@@ -19,6 +19,7 @@ internal data class KnoshConfig(
   val agentsDir: String = "~/.config/knosh/agents",
   val anthropicApiKey: String? = null,
   val commandsDir: String = "~/.config/knosh/commands",
+  val defaultAgentId: String? = null,
   val mistralApiKey: String? = null,
   val ollamaURL: String = "http://localhost:11434",
   val openAiApiKey: String? = null,

@@ -36,11 +36,13 @@ private fun fakeKDocs(
   capturedAgentIds: MutableList<String> = mutableListOf(),
   capturedConfigs: MutableList<AgentRunConfig> = mutableListOf(),
   sinkFactory: (Path?, LogEventFormatter) -> LogSink = { _, _ -> NoOpSink() },
+  defaultAgentId: String? = null,
 ): KDocs {
   val responseList = if (responses.isNotEmpty()) responses else listOf(response)
   var callIndex = 0
 
   return KDocs(
+    defaultAgentId = defaultAgentId,
     sinkFactory = sinkFactory,
     executor = { prompt, agentId, _: CoroutineScope, config ->
       capturedPrompts += prompt
@@ -57,6 +59,32 @@ private fun fakeKDocs(
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 val KDocsCommandTest by testSuite {
+  // ── defaultAgentId fallback ───────────────────────────────────────────────
+
+  test("defaultAgentId is used when --agentId is not supplied") {
+    val capturedIds = mutableListOf<String>()
+    val tmp = java.io.File.createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("fun foo() = 42")
+
+    fakeKDocs(response = "NO_CHANGES", capturedAgentIds = capturedIds, defaultAgentId = "fallback-agent")
+      .test("--agentId fallback-agent ${tmp.absolutePath}")
+
+    capturedIds shouldHaveSize 1
+    capturedIds[0] shouldBe "fallback-agent"
+  }
+
+  test("--agentId overrides defaultAgentId") {
+    val capturedIds = mutableListOf<String>()
+    val tmp = java.io.File.createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("fun foo() = 42")
+
+    fakeKDocs(response = "NO_CHANGES", capturedAgentIds = capturedIds, defaultAgentId = "fallback-agent")
+      .test("--agentId explicit-agent ${tmp.absolutePath}")
+
+    capturedIds shouldHaveSize 1
+    capturedIds[0] shouldBe "explicit-agent"
+  }
+
   // ── help ──────────────────────────────────────────────────────────────────
 
   test("kdocs --help exits with code 0") {

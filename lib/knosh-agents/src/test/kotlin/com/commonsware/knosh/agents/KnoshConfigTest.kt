@@ -4,6 +4,8 @@ import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 
@@ -271,5 +273,71 @@ val KnoshConfigTest by testSuite {
       loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = "/k-cfg/missing.json".toPath(), fileSystem = fs)
 
     config.commandsDir shouldBe "/custom/commands"
+  }
+
+  test("defaultAgentId defaults to null") {
+    val fs = FakeFileSystem()
+
+    val config =
+      loadKnoshConfig(
+        globalConfigFile = "/k/missing.json".toPath(),
+        localConfigFile = "/k/missing2.json".toPath(),
+        fileSystem = fs,
+      )
+
+    config.defaultAgentId shouldBe null
+  }
+
+  test("defaultAgentId is read from file") {
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/default-agent.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"defaultAgentId": "my-agent"}""") }
+
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocalConfig, fileSystem = fs)
+
+    config.defaultAgentId shouldBe "my-agent"
+  }
+
+  test("KnoshConfig serializes non-null optional fields") {
+    val config =
+      KnoshConfig(
+        anthropicApiKey = "sk-ant",
+        defaultAgentId = "code-reviewer",
+        mistralApiKey = "sk-mis",
+        openAiApiKey = "sk-oai",
+      )
+
+    val serialized = Json.encodeToString(config)
+
+    serialized shouldContain "sk-ant"
+    serialized shouldContain "code-reviewer"
+    serialized shouldContain "sk-mis"
+    serialized shouldContain "sk-oai"
+  }
+
+  test("KnoshConfig reads all seven fields from JSON") {
+    val fs = FakeFileSystem()
+    val dir = "/knosh-all-fields".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+
+    fs.createDirectories(dir)
+    fs.write(dir / "knosh.json") {
+      writeUtf8(
+        """{"agentsDir":"/custom/agents","anthropicApiKey":"sk-ant","commandsDir":"/custom/cmds","defaultAgentId":"my-agent","mistralApiKey":"sk-mis","ollamaURL":"http://example.com","openAiApiKey":"sk-oai"}"""
+      )
+    }
+
+    val config = loadKnoshConfig(globalConfigFile = dir / "knosh.json", localConfigFile = noLocalConfig, fileSystem = fs)
+
+    config.agentsDir shouldBe "/custom/agents"
+    config.anthropicApiKey shouldBe "sk-ant"
+    config.commandsDir shouldBe "/custom/cmds"
+    config.defaultAgentId shouldBe "my-agent"
+    config.mistralApiKey shouldBe "sk-mis"
+    config.ollamaURL shouldBe "http://example.com"
+    config.openAiApiKey shouldBe "sk-oai"
   }
 }

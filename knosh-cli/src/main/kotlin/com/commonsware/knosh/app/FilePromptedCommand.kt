@@ -48,12 +48,15 @@ private const val PARALLEL_MAX = 32
  *
  * @param command the parsed file-defined command this instance executes
  * @param fileSystem the [FileSystem] used for reading and writing files; override in tests
+ * @param defaultAgentId the agent ID from `defaultAgentId` in `knosh.json`; used when neither `--agentId` nor the
+ *   command file's `agent` frontmatter provides one; `null` when not configured
  * @param sinkFactory creates the [LogSink] for this run; override in tests
  * @param executor runs the prompt against the agent; injected for testing
  */
 internal class FilePromptedCommand(
   private val command: CommandSpec,
   private val fileSystem: FileSystem = FileSystem.SYSTEM,
+  defaultAgentId: String? = null,
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
@@ -61,22 +64,23 @@ internal class FilePromptedCommand(
     { prompt, agentId, scope, config ->
       KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
     },
-) : PromptedCommand(name = command.name, sinkFactory = sinkFactory) {
+) : PromptedCommand(name = command.name, defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
   override fun help(context: Context): String = command.description ?: "Run the '${command.name}' file-defined command."
 
   /**
    * Optional agent ID override. When the command file declares an `agent` in its frontmatter, this option overrides
-   * that default; otherwise this option is **required** at invocation, because there is no fallback agent. When neither
-   * source supplies an agent, [run] fails with a [com.github.ajalt.clikt.core.UsageError].
+   * that default. When neither the command file nor `defaultAgentId` in `knosh.json` provides an agent, this option is
+   * **required**; [run] fails with a [com.github.ajalt.clikt.core.UsageError] when it is absent.
    */
   val agentIdOption: String? by
     option(
       "--agentId",
       help =
-        if (command.agentId != null) {
-          "Override the agent ID from the command file. Default: '${command.agentId}'."
-        } else {
-          "Agent ID to use. Required because the '${command.name}' command file does not declare an 'agent' in its frontmatter."
+        when {
+          command.agentId != null -> "Override the agent ID from the command file. Default: '${command.agentId}'."
+          defaultAgentId != null -> "Override the default agent '${defaultAgentId}' (from knosh.json)."
+          else ->
+            "Agent ID to use. Required because the '${command.name}' command file does not declare an 'agent' in its frontmatter."
         },
     )
 
@@ -120,13 +124,13 @@ internal class FilePromptedCommand(
   override suspend fun run() {
     super.run()
 
-    if (agentIdOption == null && command.agentId == null) {
+    if (agentIdOption == null && command.agentId == null && defaultAgentId == null) {
       currentContext.fail(
         "--agentId: required because the '${command.name}' command file does not declare an 'agent' in its frontmatter"
       )
     }
 
-    val resolvedAgent = agentIdOption ?: command.agentId ?: error("agent unresolved")
+    val resolvedAgent = agentIdOption ?: command.agentId ?: defaultAgentId ?: error("agent unresolved")
     val logContext = LogContext(mapOf("agentId" to resolvedAgent, "requestId" to UUID.randomUUID().toString()))
     val scope = CoroutineScope(SupervisorJob())
     val scalarBindings = scalarBindings()

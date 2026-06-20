@@ -24,6 +24,7 @@ import okio.Path
 
 /** The command for having agents execute prompts. */
 internal class Prompt(
+  defaultAgentId: String? = null,
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
@@ -31,7 +32,7 @@ internal class Prompt(
     { prompt, agentId, scope, config ->
       KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
     },
-) : InternalPromptedCommand(sinkFactory = sinkFactory) {
+) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Execute a prompt using a named agent and print the response to stdout. " +

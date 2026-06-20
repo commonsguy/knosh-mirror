@@ -206,6 +206,30 @@ public class AIAgentFactory(
       envLookup = envLookup,
     )
 
+  /**
+   * Returns the `defaultAgentId` from the Knosh configuration, or `null` when not configured.
+   *
+   * @return the default agent ID string, or `null`
+   * @throws KnoshConfigException if the global config file exists but cannot be read or parsed
+   */
+  public suspend fun defaultAgentId(): String? = knoshConfigDeferred.await().defaultAgentId
+
+  /**
+   * Validates that [agentId] names a loadable, non-disabled agent in the configured agents directory. Throws
+   * [AgentConfigException] when the agent file is missing, its frontmatter is malformed, or the agent is disabled.
+   *
+   * @param agentId the agent ID to validate
+   * @throws AgentConfigException if the agent file is not found, has no frontmatter, has invalid frontmatter, or the
+   *   agent is disabled
+   * @throws KnoshConfigException if the global config file exists but cannot be read or parsed
+   */
+  public suspend fun validateDefaultAgent(agentId: String) {
+    val knoshConfig = knoshConfigDeferred.await()
+    val agentsDir = expandHome(knoshConfig.agentsDir).toPath()
+
+    loadAgentConfig(agentId, knownToolNames, agentsDir, fileSystem)
+  }
+
   @Suppress("detekt:LongParameterList", "detekt:CyclomaticComplexMethod")
   internal suspend fun buildAgentInternal(
     agentId: String,
