@@ -112,7 +112,7 @@ val KnoshCommandTest by testSuite {
     KnoshCommand()
       .subcommands(
         Prompt(
-          executor = { _, _, _, _ ->
+          executor = { _, _, _, _, _ ->
             mainExecuted = true
             "ok"
           }
@@ -206,7 +206,7 @@ val KnoshCommandTest by testSuite {
         fileCommandFactory = { spec ->
           FilePromptedCommand(
             command = spec,
-            executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+            executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ ->
               executed = true
               "done"
             },

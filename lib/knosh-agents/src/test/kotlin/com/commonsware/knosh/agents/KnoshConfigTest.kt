@@ -326,11 +326,23 @@ val KnoshConfigTest by testSuite {
     fs.createDirectories(dir)
     fs.write(dir / "knosh.json") {
       writeUtf8(
-        """{"agentsDir":"/custom/agents","anthropicApiKey":"sk-ant","commandsDir":"/custom/cmds","defaultAgentId":"my-agent","mistralApiKey":"sk-mis","ollamaURL":"http://example.com","openAiApiKey":"sk-oai"}"""
+        """
+        {
+          "agentsDir": "/custom/agents",
+          "anthropicApiKey": "sk-ant",
+          "commandsDir": "/custom/cmds",
+          "defaultAgentId": "my-agent",
+          "mistralApiKey": "sk-mis",
+          "ollamaURL": "http://example.com",
+          "openAiApiKey": "sk-oai"
+        }
+        """
+          .trimIndent()
       )
     }
 
-    val config = loadKnoshConfig(globalConfigFile = dir / "knosh.json", localConfigFile = noLocalConfig, fileSystem = fs)
+    val config =
+      loadKnoshConfig(globalConfigFile = dir / "knosh.json", localConfigFile = noLocalConfig, fileSystem = fs)
 
     config.agentsDir shouldBe "/custom/agents"
     config.anthropicApiKey shouldBe "sk-ant"

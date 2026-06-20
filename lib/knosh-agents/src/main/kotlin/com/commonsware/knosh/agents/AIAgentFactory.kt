@@ -175,6 +175,8 @@ public class AIAgentFactory(
    * @param commandPermissions per-tool permission rules from a file-defined command; empty when absent
    * @param commandExternalDirectories external directory access rules from a file-defined command; empty when absent
    * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
+   * @param onMetrics optional callback invoked with accumulated [AgentRunMetrics] when the run completes; `null` to
+   *   disable metrics collection
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
    *   required API key
@@ -192,6 +194,7 @@ public class AIAgentFactory(
     commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
     commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     envLookup: (String) -> String? = System::getenv,
+    onMetrics: ((AgentRunMetrics) -> Unit)? = null,
   ): AIAgent<String, String> =
     buildAgentInternal(
       agentId = agentId,
@@ -204,6 +207,7 @@ public class AIAgentFactory(
       commandPermissions = commandPermissions,
       commandExternalDirectories = commandExternalDirectories,
       envLookup = envLookup,
+      onMetrics = onMetrics,
     )
 
   /**
@@ -242,6 +246,7 @@ public class AIAgentFactory(
     commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
     commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     envLookup: (String) -> String? = System::getenv,
+    onMetrics: ((AgentRunMetrics) -> Unit)? = null,
   ): AIAgent<String, String> {
     val knoshConfig = testKnoshConfig ?: knoshConfigDeferred.await()
     val agentsDir = expandHome(knoshConfig.agentsDir).toPath()
@@ -299,7 +304,11 @@ public class AIAgentFactory(
               fileSystem = fileSystem,
             )
         ),
-    )
+    ) {
+      if (onMetrics != null) {
+        install(MetricsFeature.Feature) { callback = onMetrics }
+      }
+    }
   }
 
   /**

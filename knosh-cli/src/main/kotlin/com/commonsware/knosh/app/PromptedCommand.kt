@@ -25,18 +25,12 @@ private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoj
  *
  * Provides shared options for execution tuning (`--max-iterations`, `--max-retries`, `--retry-delay-ms`,
  * `--exponential-backoff`), and logging (`--log-dir`, `--log-level`, `--log-format`, `--log-full-prompts`,
- * `--log-full-tool-calls`). [run]
- * installs the logger using the resolved options; subclasses must call `super.run()` before using any logger.
- *
- * @param name the name of the command as it appears in help output; inferred from the class name when `null`
- * @param defaultAgentId the agent ID from `defaultAgentId` in `knosh.json`; propagated to subclasses that resolve the
- *   agent at run time; `null` when not configured
- * @param sinkFactory creates the [LogSink] for this run; receives the resolved log directory (or `null` if `--log-dir`
- *   was not supplied) and the resolved log formatter; override in tests to inject a
- *   [dev.shivathapaa.logger.sink.TestSink]
+ * `--log-full-tool-calls`). [run] installs the logger using the resolved options; subclasses must call `super.run()`
+ * before using any logger.
  */
 internal open class PromptedCommand(
   name: String? = null,
+  /** The agent ID from `defaultAgentId` in `knosh.json`; propagated to subclasses; `null` when not configured. */
   protected val defaultAgentId: String? = null,
   private val sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()

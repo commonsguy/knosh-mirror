@@ -3,6 +3,7 @@ package com.commonsware.knosh.api
 import ai.koog.agents.core.agent.AIAgent
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentEntryResult
+import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.KnoshException
 import com.commonsware.knosh.commands.CommandListing
 import com.commonsware.knosh.commands.CommandListingEntry
@@ -74,10 +75,16 @@ public class KnoshApi(
    * [AgentRunConfig.retryPolicy]. After all retries are exhausted, logs at ERROR severity and returns the exception
    * message.
    *
+   * When [onMetrics] is non-null and the agent run succeeds, the callback is invoked with accumulated [AgentRunMetrics]
+   * before this function returns. The callback fires once per successful run; it does not fire on retry attempts that
+   * failed or when the agent throws.
+   *
    * @param prompt the prompt text to send to the agent
    * @param agentId the identifier of the agent configuration to use
    * @param config execution-tuning options (logging, iteration limit, retry policy, tool allowlist); defaults to
    *   [AgentRunConfig] defaults
+   * @param onMetrics optional callback invoked with collected metrics after a successful agent run; `null` disables
+   *   metrics collection
    * @param buildAgent a suspending function that receives the agent ID and returns a configured [AIAgent]; defaults to
    *   delegating to [factory]
    * @return the agent's response as a string, or an error message if the agent configuration is invalid or an
@@ -87,6 +94,7 @@ public class KnoshApi(
     prompt: String,
     agentId: String,
     config: AgentRunConfig = AgentRunConfig(),
+    onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     buildAgent: suspend (String) -> AIAgent<String, String> = {
       factory.buildAgent(
         it,
@@ -96,6 +104,7 @@ public class KnoshApi(
         temperature = config.temperature,
         commandPermissions = config.commandPermissions.orEmpty(),
         commandExternalDirectories = config.commandExternalDirectories.orEmpty(),
+        onMetrics = onMetrics,
       )
     },
   ): String {

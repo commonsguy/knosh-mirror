@@ -3,6 +3,7 @@ package com.commonsware.knosh.api
 import ai.koog.prompt.message.Message
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentConfigException
+import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.CapturingPromptExecutor
 import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.common.ToolPermission
@@ -14,6 +15,7 @@ import dev.shivathapaa.logger.sink.TestSink
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -619,5 +621,17 @@ val KnoshApiTest by testSuite {
     val result = api.listTools()
 
     result.tools shouldHaveSize allToolIds.size
+  }
+
+  test("runPrompt() fires onMetrics callback with non-null metrics after successful run") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+    var capturedMetrics: AgentRunMetrics? = null
+
+    api.runPrompt("hello", "echo-agent", onMetrics = { capturedMetrics = it }) { agentId ->
+      factory.buildAgent(agentId, testPromptExecutor = executor, onMetrics = { capturedMetrics = it })
+    }
+
+    capturedMetrics.shouldNotBeNull()
   }
 }

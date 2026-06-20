@@ -1,5 +1,6 @@
 package com.commonsware.knosh.app.subcommands
 
+import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
@@ -28,9 +29,10 @@ internal class Prompt(
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
-  private val executor: suspend (String, String, CoroutineScope, AgentRunConfig) -> String? =
-    { prompt, agentId, scope, config ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
+  private val executor:
+    suspend (String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?) -> String? =
+    { prompt, agentId, scope, config, onMetrics ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics) }
     },
 ) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
   /** Help text describing this command for agents and users. */
@@ -50,6 +52,14 @@ internal class Prompt(
    */
   val promptArgs: List<String> by argument("prompt").multiple()
 
+  internal fun stdinSubmitHint(osName: String = System.getProperty("os.name", "").lowercase()): String {
+    return when {
+      osName.startsWith("mac") || osName.startsWith("linux") -> "Enter then Ctrl+D"
+      osName.startsWith("windows") -> "Ctrl+Z then Enter"
+      else -> "Enter then Ctrl+D (macOS/Linux) or Ctrl+Z then Enter (Windows)"
+    }
+  }
+
   /** Executes the command. */
   override suspend fun run() {
     super.run()
@@ -65,15 +75,7 @@ internal class Prompt(
         promptArgs.isNotEmpty() -> promptArgs.joinToString(" ").trim()
         else -> {
           if (System.console() != null) {
-            val osName = System.getProperty("os.name", "").lowercase()
-            val submitHint =
-              when {
-                osName.startsWith("mac") || osName.startsWith("linux") -> "Enter then Ctrl+D"
-                osName.startsWith("windows") -> "Ctrl+Z then Enter"
-                else -> "Enter then Ctrl+D (macOS/Linux) or Ctrl+Z then Enter (Windows)"
-              }
-
-            echo("Reading prompt from stdin. Type your prompt, then press $submitHint to submit.", err = true)
+            echo("Reading prompt from stdin. Type your prompt, then press ${stdinSubmitHint()} to submit.", err = true)
           }
           System.`in`.bufferedReader().use { it.readText() }.trim()
         }
@@ -82,6 +84,7 @@ internal class Prompt(
 
     try {
       withLogContext(ctx) {
+        var capturedMetrics: AgentRunMetrics? = null
         val response =
           executor(
             text,
@@ -94,9 +97,17 @@ internal class Prompt(
               retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
               temperature = temperature,
             ),
+            { capturedMetrics = it },
           )
 
         echo(response)
+
+        if (System.console() != null) {
+          capturedMetrics?.let {
+            echo("---", err = true)
+            echo(it.format(), err = true)
+          }
+        }
       }
     } finally {
       scope.cancel()

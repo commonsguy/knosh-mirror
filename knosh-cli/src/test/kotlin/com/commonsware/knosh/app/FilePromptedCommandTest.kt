@@ -1,5 +1,6 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.commands.CommandOptionSpec
 import com.commonsware.knosh.commands.CommandSpec
@@ -27,7 +28,7 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = spec,
         defaultAgentId = "config-default",
-        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedAgent = agentId
           "ok"
         },
@@ -44,7 +45,7 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = spec,
         defaultAgentId = "config-default",
-        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedAgent = agentId
           "ok"
         },
@@ -60,7 +61,7 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = sampleCommand,
         defaultAgentId = "config-default",
-        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedAgent = agentId
           "ok"
         },
@@ -77,7 +78,7 @@ val FilePromptedCommandTest by testSuite {
     val cmd =
       FilePromptedCommand(
         command = sampleCommand,
-        executor = { prompt, agentId, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, agentId, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           capturedAgent = agentId
           "ok"
@@ -94,7 +95,7 @@ val FilePromptedCommandTest by testSuite {
     val spec = CommandSpec(name = "review-plan", description = null, agentId = null, promptBody = "body")
 
     val result =
-      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" }).test("")
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" }).test("")
 
     result.statusCode shouldNotBe 0
     result.output shouldContain "--agentId"
@@ -108,7 +109,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = spec,
-        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedAgent = agentId
           "ok"
         },
@@ -122,7 +123,7 @@ val FilePromptedCommandTest by testSuite {
     val spec = CommandSpec(name = "review-plan", description = null, agentId = null, promptBody = "body")
 
     val result =
-      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--help")
 
     result.statusCode shouldBe 0
@@ -135,7 +136,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = sampleCommand,
-        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, agentId, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedAgent = agentId
           "ok"
         },
@@ -147,7 +148,7 @@ val FilePromptedCommandTest by testSuite {
 
   test("trailing positional arguments are collected without error") {
     val result =
-      FilePromptedCommand(command = sampleCommand, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = sampleCommand, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("extra1 extra2")
 
     result.statusCode shouldBe 0
@@ -155,7 +156,7 @@ val FilePromptedCommandTest by testSuite {
 
   test("--help uses the CommandSpec description as help text") {
     val result =
-      FilePromptedCommand(command = sampleCommand, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = sampleCommand, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--help")
 
     result.output shouldContain "Review changes"
@@ -164,7 +165,7 @@ val FilePromptedCommandTest by testSuite {
   test("--help still works when description is null") {
     val noDesc = CommandSpec("foo", null, "agent-a", "body")
     val result =
-      FilePromptedCommand(command = noDesc, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = noDesc, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--help")
 
     result.statusCode shouldBe 0
@@ -174,7 +175,7 @@ val FilePromptedCommandTest by testSuite {
     val result =
       FilePromptedCommand(
           command = sampleCommand,
-          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "the response" },
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "the response" },
         )
         .test("")
 
@@ -183,7 +184,7 @@ val FilePromptedCommandTest by testSuite {
 
   test("default sinkFactory is used when no override is supplied") {
     val cmd =
-      FilePromptedCommand(command = sampleCommand, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = sampleCommand, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
 
     val result = cmd.test("")
 
@@ -201,7 +202,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--output out.txt")
 
     result.statusCode shouldBe 0
@@ -221,7 +222,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--format json")
 
     result.statusCode shouldBe 0
@@ -238,7 +239,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" }).test("")
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" }).test("")
 
     result.statusCode shouldNotBe 0
   }
@@ -254,7 +255,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--count 5")
 
     result.statusCode shouldBe 0
@@ -271,7 +272,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--count abc")
 
     result.statusCode shouldNotBe 0
@@ -288,7 +289,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--ratio 0.5")
 
     result.statusCode shouldBe 0
@@ -306,7 +307,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--verbose")
 
     result.statusCode shouldBe 0
@@ -324,7 +325,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" }).test("")
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" }).test("")
 
     result.statusCode shouldBe 0
   }
@@ -349,7 +350,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--color red")
 
     result.statusCode shouldBe 0
@@ -375,7 +376,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--color purple")
 
     result.statusCode shouldNotBe 0
@@ -392,7 +393,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--tag foo --tag bar")
 
     result.statusCode shouldBe 0
@@ -410,7 +411,7 @@ val FilePromptedCommandTest by testSuite {
               options =
                 listOf(CommandOptionSpec("output", null, OptionType.FileType, required = false, multiple = false)),
             ),
-          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" },
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" },
         )
         .test("--output /tmp/out.txt")
 
@@ -429,7 +430,7 @@ val FilePromptedCommandTest by testSuite {
               options =
                 listOf(CommandOptionSpec("output", null, OptionType.FileType, required = false, multiple = false)),
             ),
-          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" },
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" },
         )
         .test("--output /nonexistent-knosh-test-dir/out.txt")
 
@@ -451,7 +452,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -474,7 +475,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -497,7 +498,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -520,7 +521,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -543,7 +544,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -566,7 +567,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -590,7 +591,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -614,7 +615,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -646,7 +647,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -669,7 +670,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           capturedPrompt = prompt
           "ok"
         },
@@ -687,7 +688,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -703,7 +704,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -726,7 +727,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -749,7 +750,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -772,7 +773,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -799,7 +800,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -828,7 +829,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -855,7 +856,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -882,7 +883,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -905,7 +906,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -927,7 +928,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "resp${++i}" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "resp${++i}" })
         .test("--tag a --tag b --tag c")
 
     result.output shouldBe "resp1\n\nresp2\n\nresp3\n"
@@ -939,7 +940,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -955,7 +956,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           prompts += prompt
           "ok"
         },
@@ -983,7 +984,7 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           fileSystem = fs,
-          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig -> "result for $prompt" },
+          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ -> "result for $prompt" },
         )
         .test("--src /out/a.txt --src /out/b.txt")
 
@@ -1010,7 +1011,7 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           fileSystem = fs,
-          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig -> "done: $prompt" },
+          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ -> "done: $prompt" },
         )
         .test("--name foo --name bar")
 
@@ -1031,7 +1032,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "r${++i}" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "r${++i}" })
         .test("--tag a --tag b")
 
     result.output shouldBe "r1\n\nr2\n"
@@ -1055,7 +1056,7 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = cmd,
         fileSystem = fs,
-        executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "new content" },
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "new content" },
       )
       .test("--src /out/a.txt")
 
@@ -1080,7 +1081,7 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           fileSystem = fs,
-          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "updated content" },
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "updated content" },
         )
         .test("--dry-run --src /out/a.kt")
 
@@ -1107,7 +1108,7 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           fileSystem = fs,
-          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "resp${++i}" },
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "resp${++i}" },
         )
         .test("--dry-run --src /out/a.kt --src /out/b.kt")
 
@@ -1129,7 +1130,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "r${++i}" })
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "r${++i}" })
         .test("--dry-run --tag a --tag b")
 
     result.output shouldBe "r1\n\nr2\n"
@@ -1149,7 +1150,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = cmd,
-        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig, _ ->
           capturedConfig = config
           "result"
         },
@@ -1168,7 +1169,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = spec,
-        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig, _ ->
           captured += config.temperature
           "ok"
         },
@@ -1184,7 +1185,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = spec,
-        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig, _ ->
           captured += config.temperature
           "ok"
         },
@@ -1200,7 +1201,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = spec,
-        executor = { _, _, _: CoroutineScope, config: AgentRunConfig ->
+        executor = { _, _, _: CoroutineScope, config: AgentRunConfig, _ ->
           captured += config.temperature
           "ok"
         },
@@ -1216,7 +1217,7 @@ val FilePromptedCommandTest by testSuite {
     val spec = CommandSpec(name = "demo", description = null, agentId = "a", promptBody = "go")
 
     val result =
-      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--parallel 0")
 
     result.statusCode shouldNotBe 0
@@ -1227,7 +1228,7 @@ val FilePromptedCommandTest by testSuite {
     val spec = CommandSpec(name = "demo", description = null, agentId = "a", promptBody = "go")
 
     val result =
-      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--parallel 33")
 
     result.statusCode shouldNotBe 0
@@ -1245,7 +1246,7 @@ val FilePromptedCommandTest by testSuite {
       )
 
     val result =
-      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> "ok" })
+      FilePromptedCommand(command = spec, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> "ok" })
         .test("--parallel 4 --each a --each b")
 
     result.statusCode shouldNotBe 0
@@ -1271,7 +1272,7 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = spec,
         fileSystem = fs,
-        executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           val current = inFlight.incrementAndGet()
           peak.updateAndGet { existing -> maxOf(existing, current) }
           delay(30)
@@ -1303,7 +1304,7 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = spec,
         fileSystem = fs,
-        executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           val current = inFlight.incrementAndGet()
           peak.updateAndGet { existing -> maxOf(existing, current) }
           delay(30)
@@ -1332,7 +1333,7 @@ val FilePromptedCommandTest by testSuite {
 
     FilePromptedCommand(
         command = spec,
-        executor = { _, _, _: CoroutineScope, _: AgentRunConfig ->
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ ->
           val current = inFlight.incrementAndGet()
           peak.updateAndGet { existing -> maxOf(existing, current) }
           delay(10)
@@ -1362,7 +1363,7 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = spec,
         fileSystem = fs,
-        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig -> "done: $prompt" },
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _ -> "done: $prompt" },
       )
       .test("--each /out/a.txt --each /out/b.txt --each /out/c.txt")
 
@@ -1389,7 +1390,7 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           fileSystem = fs,
-          executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> null },
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> null },
         )
         .test("--dry-run --src /out/a.kt")
 
@@ -1414,10 +1415,26 @@ val FilePromptedCommandTest by testSuite {
     FilePromptedCommand(
         command = cmd,
         fileSystem = fs,
-        executor = { _, _, _: CoroutineScope, _: AgentRunConfig -> null },
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _ -> null },
       )
       .test("--src /out/a.kt")
 
     fs.read("/out/a.kt".toPath()) { readUtf8() } shouldBe ""
+  }
+
+  test("executor metrics callback is invoked when provided") {
+    val metrics = AgentRunMetrics(null, null, 1, 0, 100L)
+
+    val result =
+      FilePromptedCommand(
+          command = sampleCommand,
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, onMetrics ->
+            onMetrics?.invoke(metrics)
+            "ok"
+          },
+        )
+        .test("")
+
+    result.statusCode shouldBe 0
   }
 }

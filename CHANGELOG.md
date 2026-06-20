@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- After each successful [`prompt`](commands/prompt.md) or file-defined command run, a metrics
+  summary line is printed to stderr showing token consumption, LLM call count, tool call count,
+  and elapsed time. Example: `42,318 in / 1,205 out tokens · 6 LLM calls · 3 tool calls · 12.4 seconds`.
+  The line is shown only when running in an interactive terminal, so it does not appear when output
+  is redirected or piped. Token counts are omitted when the provider does not return usage metadata;
+  elapsed time is always shown.
 - New `defaultAgentId` field in `knosh.json` sets a project-wide fallback agent. When set, `--agentId` becomes optional for `prompt`, `kdocs`, and file-defined commands that do not declare `agent:` in their frontmatter.
 
 ## [0.2.0] - 2026-06-19

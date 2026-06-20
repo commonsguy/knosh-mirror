@@ -1,5 +1,6 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
@@ -60,9 +61,10 @@ internal class FilePromptedCommand(
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
-  private val executor: suspend (String, String, CoroutineScope, AgentRunConfig) -> String? =
-    { prompt, agentId, scope, config ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
+  private val executor:
+    suspend (String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?) -> String? =
+    { prompt, agentId, scope, config, onMetrics ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics) }
     },
 ) : PromptedCommand(name = command.name, defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
   override fun help(context: Context): String = command.description ?: "Run the '${command.name}' file-defined command."
@@ -172,6 +174,7 @@ internal class FilePromptedCommand(
         }
         for ((name, value) in combo) name by value
       }
+    var capturedMetrics: AgentRunMetrics? = null
     val response =
       executor(
         template.render(templateContext),
@@ -186,6 +189,7 @@ internal class FilePromptedCommand(
           commandPermissions = command.permissions,
           commandExternalDirectories = command.externalDirectories,
         ),
+        { capturedMetrics = it },
       )
     val outPath = command.outputFile?.let { resolveOutputPath(it, scalarBindings, combo) }
 
@@ -201,6 +205,13 @@ internal class FilePromptedCommand(
     } else {
       if (index > 0) echo("")
       echo(response)
+    }
+
+    if (System.console() != null) {
+      capturedMetrics?.let {
+        echo("---", err = true)
+        echo(it.format(), err = true)
+      }
     }
   }
 
