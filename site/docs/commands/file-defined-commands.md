@@ -340,3 +340,22 @@ Knosh comes with some file-defined commands pre-packaged in the app. They will b
 `knosh update` will install missing pre-packaged commands and replace existing ones if Knosh has newer versions.
 
 Version comparisons are based on the `version` frontmatter property. If you wish to revise one of Knosh's own commands, you can remove the `version` property, in which case `knosh update` will not replace your local copy of the command (and hence will not overwrite any of your changes).
+
+## Live status and benchmarking
+
+When stderr is an interactive terminal and the command runs sequentially, a live status line shows
+the agent's progress — a Braille spinner that cycles through `starting…`, `calling model…`, and
+`running tool: <name>`. The status line is written to stderr and never interferes with output on
+stdout. It is omitted when iterations run in parallel (`--parallel` greater than 1), to avoid
+interleaving multiple spinners.
+
+Add `--benchmark` to print a metrics summary to stderr after the run completes:
+
+```
+42,318 in / 1,205 out tokens · 6 LLM calls · 3 tool calls · 12.4 seconds
+```
+
+When the command runs multiple iterations, a single summary is printed at the end with token and
+call counts summed across all iterations; the elapsed time is the wall-clock duration of the whole
+run. The summary is printed only when `--benchmark` is set **and** stderr is an interactive terminal.
+Token counts are omitted when the model provider does not report usage metadata.

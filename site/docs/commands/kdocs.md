@@ -114,3 +114,22 @@ knosh kdocs --agentId my-agent --log-dir logs --log-level DEBUG --log-full-promp
 
 !!! tip
     The agent reads the rest of the project to understand context when writing KDoc comments. Choose an agent configured with a model that has a large context window for best results on large codebases.
+
+## Live status and benchmarking
+
+When stderr is an interactive terminal and the command runs sequentially, a live status line shows
+the agent's progress — a Braille spinner that cycles through `starting…`, `calling model…`, and
+`running tool: <name>`. The status line is written to stderr and never interferes with output on
+stdout. It is omitted when iterations run in parallel (`--parallel` greater than 1), to avoid
+interleaving multiple spinners.
+
+Add `--benchmark` to print a metrics summary to stderr after the run completes:
+
+```
+42,318 in / 1,205 out tokens · 6 LLM calls · 3 tool calls · 12.4 seconds
+```
+
+When the command runs multiple iterations, a single summary is printed at the end with token and
+call counts summed across all iterations; the elapsed time is the wall-clock duration of the whole
+run. The summary is printed only when `--benchmark` is set **and** stderr is an interactive terminal.
+Token counts are omitted when the model provider does not report usage metadata.

@@ -65,4 +65,55 @@ val AgentRunMetricsTest by testSuite {
 
     metrics.format() shouldBe "1 LLM call · 0 tool calls · 12.3 seconds"
   }
+
+  test("aggregate() sums token and call counts across runs") {
+    val runs =
+      listOf(
+        AgentRunMetrics(inputTokens = 100, outputTokens = 10, llmCallCount = 2, toolCallCount = 1, elapsedMs = 1000),
+        AgentRunMetrics(inputTokens = 200, outputTokens = 20, llmCallCount = 3, toolCallCount = 2, elapsedMs = 2000),
+      )
+
+    val aggregate = AgentRunMetrics.aggregate(runs, elapsedMs = 2500)
+
+    aggregate.inputTokens shouldBe 300
+    aggregate.outputTokens shouldBe 30
+    aggregate.llmCallCount shouldBe 5
+    aggregate.toolCallCount shouldBe 3
+    aggregate.elapsedMs shouldBe 2500
+  }
+
+  test("aggregate() uses the supplied wall-clock, not the sum of run durations") {
+    val runs =
+      listOf(
+        AgentRunMetrics(inputTokens = null, outputTokens = null, llmCallCount = 1, toolCallCount = 0, elapsedMs = 5000),
+        AgentRunMetrics(inputTokens = null, outputTokens = null, llmCallCount = 1, toolCallCount = 0, elapsedMs = 7000),
+      )
+
+    val aggregate = AgentRunMetrics.aggregate(runs, elapsedMs = 7100)
+
+    aggregate.elapsedMs shouldBe 7100
+  }
+
+  test("aggregate() reports null tokens only when no run reported them") {
+    val runs =
+      listOf(
+        AgentRunMetrics(inputTokens = null, outputTokens = null, llmCallCount = 1, toolCallCount = 0, elapsedMs = 1000),
+        AgentRunMetrics(inputTokens = 50, outputTokens = null, llmCallCount = 1, toolCallCount = 0, elapsedMs = 1000),
+      )
+
+    val aggregate = AgentRunMetrics.aggregate(runs, elapsedMs = 1500)
+
+    aggregate.inputTokens shouldBe 50
+    aggregate.outputTokens shouldBe null
+  }
+
+  test("aggregate() of an empty list yields zero counts and null tokens") {
+    val aggregate = AgentRunMetrics.aggregate(emptyList(), elapsedMs = 800)
+
+    aggregate.inputTokens shouldBe null
+    aggregate.outputTokens shouldBe null
+    aggregate.llmCallCount shouldBe 0
+    aggregate.toolCallCount shouldBe 0
+    aggregate.elapsedMs shouldBe 800
+  }
 }

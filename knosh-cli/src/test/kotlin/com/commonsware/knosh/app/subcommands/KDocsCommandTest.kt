@@ -1,5 +1,7 @@
 package com.commonsware.knosh.app.subcommands
 
+import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.readOnlyToolIds
 import com.commonsware.knosh.app.NoOpSink
@@ -13,7 +15,9 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.io.path.createTempFile
 import kotlin.io.path.writeText
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +48,7 @@ private fun fakeKDocs(
   return KDocs(
     defaultAgentId = defaultAgentId,
     sinkFactory = sinkFactory,
-    executor = { prompt, agentId, _: CoroutineScope, config ->
+    executor = { prompt, agentId, _: CoroutineScope, config, _, _ ->
       capturedPrompts += prompt
       capturedAgentIds += agentId
       capturedConfigs += config
@@ -246,7 +250,7 @@ val KDocsCommandTest by testSuite {
     tmp.writeText("// test")
 
     val result =
-      KDocs(executor = { _, _, _, _ -> "NO_CHANGES" })
+      KDocs(executor = { _, _, _, _, _, _ -> "NO_CHANGES" })
         .test("--agentId test-agent --log-dir ${tmpDir.toAbsolutePath()} ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -431,7 +435,7 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-kdocs-test", ".kt")
     tmp.writeText("// test")
 
-    KDocs(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _ -> "NO_CHANGES" })
+    KDocs(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _ -> "NO_CHANGES" })
       .test("--agentId test-agent --log-level INFO ${tmp.toAbsolutePath()}")
 
     sink.hasLevel(LogLevel.INFO) shouldBe true
@@ -477,7 +481,10 @@ val KDocsCommandTest by testSuite {
     tmp.writeText("// test")
 
     val result =
-      KDocs(sinkFactory = { _, _ -> NoOpSink() }, executor = { _, _, _, _ -> throw NetworkException("network error") })
+      KDocs(
+          sinkFactory = { _, _ -> NoOpSink() },
+          executor = { _, _, _, _, _, _ -> throw NetworkException("network error") },
+        )
         .test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -782,5 +789,79 @@ val KDocsCommandTest by testSuite {
     fakeKDocs(capturedConfigs = configs).test("--agentId test-agent --temperature 0.5 ${tmp.toAbsolutePath()}")
 
     configs.first().temperature shouldBe 0.5
+  }
+
+  test("benchmark summary is printed to stderr when --benchmark is set and interactive") {
+    val metrics = AgentRunMetrics(null, null, 1, 0, 100L)
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
+
+    val result =
+      KDocs(
+          interactive = true,
+          executor = { _, _, _: CoroutineScope, _, onMetrics, _ ->
+            onMetrics?.invoke(metrics)
+            "NO_CHANGES"
+          },
+        )
+        .test("--agentId test-agent --benchmark ${tmp.toAbsolutePath()}")
+
+    result.stderr shouldContain "---"
+    result.stderr shouldContain "1 LLM call · 0 tool calls"
+  }
+
+  test("no benchmark summary without --benchmark even if interactive") {
+    val metrics = AgentRunMetrics(null, null, 1, 0, 100L)
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
+
+    val result =
+      KDocs(
+          interactive = true,
+          executor = { _, _, _: CoroutineScope, _, onMetrics, _ ->
+            onMetrics?.invoke(metrics)
+            "NO_CHANGES"
+          },
+        )
+        .test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    result.stderr shouldNotContain "---"
+  }
+
+  test("onStatus is provided to the executor when interactive and sequential") {
+    val tmp = createTempFile("knosh-kdocs-test", ".kt")
+    tmp.writeText("// test")
+    var receivedOnStatus: ((AgentStatus) -> Unit)? = null
+
+    KDocs(
+        interactive = true,
+        executor = { _, _, _: CoroutineScope, _, _, onStatus ->
+          receivedOnStatus = onStatus
+          onStatus?.invoke(AgentStatus.CallingModel)
+          "NO_CHANGES"
+        },
+      )
+      .test("--agentId test-agent ${tmp.toAbsolutePath()}")
+
+    (receivedOnStatus != null) shouldBe true
+  }
+
+  test("onStatus is null when processing files in parallel") {
+    val tmpA = createTempFile("knosh-kdocs-test", ".kt")
+    tmpA.writeText("// a")
+    val tmpB = createTempFile("knosh-kdocs-test", ".kt")
+    tmpB.writeText("// b")
+    val seenNonNull = AtomicBoolean(false)
+
+    KDocs(
+        interactive = true,
+        executor = { _, _, _: CoroutineScope, _, _, onStatus ->
+          if (onStatus != null) seenNonNull.set(true)
+          "NO_CHANGES"
+        },
+      )
+      .test("--agentId test-agent --parallel 2 ${tmpA.toAbsolutePath()} ${tmpB.toAbsolutePath()}")
+
+    seenNonNull.get() shouldBe false
   }
 }

@@ -85,6 +85,12 @@ val KnoshApiTest by testSuite {
     result shouldContain "not found"
   }
 
+  test("runPrompt() accepts onStatus and forwards it via the default buildAgent") {
+    val result = api.runPrompt("hello", "nonexistent-knosh-xyz-test-agent", onStatus = {})
+
+    result shouldContain "not found"
+  }
+
   test("close() delegates to factory without error") {
     val closeable = KnoshApi(CoroutineScope(SupervisorJob()))
 

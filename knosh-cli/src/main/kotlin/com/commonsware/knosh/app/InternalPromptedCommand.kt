@@ -16,6 +16,8 @@ import okio.Path
  * @param defaultAgentId the agent ID from `defaultAgentId` in `knosh.json`; used when `--agentId` is not supplied; when
  *   `null` and `--agentId` is also absent, [run] fails with a [com.github.ajalt.clikt.core.UsageError]
  * @param sinkFactory creates the [LogSink] for this run; see [PromptedCommand]
+ * @param interactive when `true`, stderr is treated as an interactive terminal; set to `false` in tests to suppress
+ *   status output
  */
 internal open class InternalPromptedCommand(
   name: String? = null,
@@ -23,7 +25,9 @@ internal open class InternalPromptedCommand(
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
-) : PromptedCommand(name = name, defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
+  interactive: Boolean = consoleIsInteractive(),
+) :
+  PromptedCommand(name = name, defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {
   /** Optional explicit agent ID supplied on the command line. `null` when `--agentId` is absent. */
   private val agentIdOption: String? by
     option("--agentId", help = "The name of the agent to use, matching an agent ID in the agents directory.")

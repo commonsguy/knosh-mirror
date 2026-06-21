@@ -48,4 +48,31 @@ public class AgentRunMetrics(
       "$llmStr · $toolStr · $timeStr"
     }
   }
+
+  public companion object {
+    /**
+     * Combines the metrics of several agent runs into one summary.
+     *
+     * Token counts are summed across [runs], treating a `null` count as unavailable: the aggregate count is `null` only
+     * when no run reported it, otherwise it is the sum of the runs that did. Call counts are summed. [elapsedMs] is the
+     * caller-supplied wall-clock duration of the whole batch — not a sum of per-run durations — because runs may
+     * overlap when executed in parallel.
+     *
+     * @param runs the per-run metrics to combine; may be empty
+     * @param elapsedMs the wall-clock duration of the whole batch, in milliseconds
+     * @return the combined [AgentRunMetrics]
+     */
+    public fun aggregate(runs: List<AgentRunMetrics>, elapsedMs: Long): AgentRunMetrics {
+      val inputs = runs.mapNotNull { it.inputTokens }
+      val outputs = runs.mapNotNull { it.outputTokens }
+
+      return AgentRunMetrics(
+        inputTokens = if (inputs.isEmpty()) null else inputs.sum(),
+        outputTokens = if (outputs.isEmpty()) null else outputs.sum(),
+        llmCallCount = runs.sumOf { it.llmCallCount },
+        toolCallCount = runs.sumOf { it.toolCallCount },
+        elapsedMs = elapsedMs,
+      )
+    }
+  }
 }

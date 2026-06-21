@@ -4,6 +4,7 @@ import ai.koog.agents.core.agent.AIAgent
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentEntryResult
 import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.agents.KnoshException
 import com.commonsware.knosh.commands.CommandListing
 import com.commonsware.knosh.commands.CommandListingEntry
@@ -85,6 +86,8 @@ public class KnoshApi(
    *   [AgentRunConfig] defaults
    * @param onMetrics optional callback invoked with collected metrics after a successful agent run; `null` disables
    *   metrics collection
+   * @param onStatus optional callback invoked with each [AgentStatus] as the run progresses; `null` disables status
+   *   reporting
    * @param buildAgent a suspending function that receives the agent ID and returns a configured [AIAgent]; defaults to
    *   delegating to [factory]
    * @return the agent's response as a string, or an error message if the agent configuration is invalid or an
@@ -95,6 +98,7 @@ public class KnoshApi(
     agentId: String,
     config: AgentRunConfig = AgentRunConfig(),
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
+    onStatus: ((AgentStatus) -> Unit)? = null,
     buildAgent: suspend (String) -> AIAgent<String, String> = {
       factory.buildAgent(
         it,
@@ -105,6 +109,7 @@ public class KnoshApi(
         commandPermissions = config.commandPermissions.orEmpty(),
         commandExternalDirectories = config.commandExternalDirectories.orEmpty(),
         onMetrics = onMetrics,
+        onStatus = onStatus,
       )
     },
   ): String {

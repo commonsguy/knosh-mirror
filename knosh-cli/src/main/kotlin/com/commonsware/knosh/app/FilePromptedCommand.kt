@@ -1,6 +1,7 @@
 package com.commonsware.knosh.app
 
 import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
@@ -52,6 +53,8 @@ private const val PARALLEL_MAX = 32
  * @param defaultAgentId the agent ID from `defaultAgentId` in `knosh.json`; used when neither `--agentId` nor the
  *   command file's `agent` frontmatter provides one; `null` when not configured
  * @param sinkFactory creates the [LogSink] for this run; override in tests
+ * @param interactive when `true`, stderr is treated as an interactive terminal; set to `false` in tests to suppress
+ *   status output
  * @param executor runs the prompt against the agent; injected for testing
  */
 internal class FilePromptedCommand(
@@ -61,12 +64,21 @@ internal class FilePromptedCommand(
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
+  interactive: Boolean = consoleIsInteractive(),
   private val executor:
-    suspend (String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?) -> String? =
-    { prompt, agentId, scope, config, onMetrics ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics) }
+    suspend (
+      String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?, ((AgentStatus) -> Unit)?,
+    ) -> String? =
+    { prompt, agentId, scope, config, onMetrics, onStatus ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics, onStatus) }
     },
-) : PromptedCommand(name = command.name, defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
+) :
+  PromptedCommand(
+    name = command.name,
+    defaultAgentId = defaultAgentId,
+    sinkFactory = sinkFactory,
+    interactive = interactive,
+  ) {
   override fun help(context: Context): String = command.description ?: "Run the '${command.name}' file-defined command."
 
   /**
@@ -146,11 +158,23 @@ internal class FilePromptedCommand(
       currentContext.fail("--parallel > 1 requires the command to declare an outputFile (got null)")
     }
 
+    val statusLine = newStatusLine(effectiveParallel)
+    val benchmarkStart = System.currentTimeMillis()
+
     try {
-      withLogContext(logContext) {
-        parallelMap(combinations.withIndex().toList(), effectiveParallel) { (index, combo) ->
-          runIteration(index, combo, scalarBindings, template, resolvedAgent, scope, effectiveTemperature)
+      val metrics =
+        withLogContext(logContext) {
+          parallelMap(combinations.withIndex().toList(), effectiveParallel) { (index, combo) ->
+            runIteration(index, combo, scalarBindings, template, resolvedAgent, scope, effectiveTemperature, statusLine)
+          }
         }
+
+      if (benchmarkEnabled()) {
+        val elapsed = System.currentTimeMillis() - benchmarkStart
+        val aggregate = AgentRunMetrics.aggregate(metrics.filterNotNull(), elapsed)
+
+        echo("---", err = true)
+        echo(aggregate.format(), err = true)
       }
     } finally {
       scope.cancel()
@@ -165,7 +189,8 @@ internal class FilePromptedCommand(
     resolvedAgent: String,
     scope: CoroutineScope,
     effectiveTemperature: Double?,
-  ) {
+    statusLine: StatusLine?,
+  ): AgentRunMetrics? {
     val templateContext =
       Ktm.ctx.make {
         for ((name, value) in scalarBindings) when (value) {
@@ -190,8 +215,11 @@ internal class FilePromptedCommand(
           commandExternalDirectories = command.externalDirectories,
         ),
         { capturedMetrics = it },
+        statusLine?.let { line -> { line.update(it) } },
       )
     val outPath = command.outputFile?.let { resolveOutputPath(it, scalarBindings, combo) }
+
+    statusLine?.clear()
 
     if (outPath != null && dryRun) {
       echo("# Output File: `$outPath`")
@@ -207,12 +235,7 @@ internal class FilePromptedCommand(
       echo(response)
     }
 
-    if (System.console() != null) {
-      capturedMetrics?.let {
-        echo("---", err = true)
-        echo(it.format(), err = true)
-      }
-    }
+    return capturedMetrics
   }
 
   /**

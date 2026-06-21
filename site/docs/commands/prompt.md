@@ -118,3 +118,23 @@ Enable debug logging to a directory:
 ```sh
 knosh prompt --agentId my-agent --log-dir logs --log-level DEBUG "Explain this error."
 ```
+
+## Live status and benchmarking
+
+When stderr is an interactive terminal, `prompt` shows a live status line while the agent runs — a
+Braille spinner that cycles through `starting…`, `calling model…`, and `running tool: <name>` as the
+run progresses. The status line is written to stderr and erased when the response is ready, so it
+never interferes with the response on stdout (which remains safe to pipe or redirect).
+
+Add `--benchmark` to print a metrics summary to stderr after the run completes:
+
+```sh
+knosh prompt --agentId my-agent --benchmark "Summarize the latest changes."
+```
+
+```
+42,318 in / 1,205 out tokens · 6 LLM calls · 3 tool calls · 12.4 seconds
+```
+
+The summary is printed only when `--benchmark` is set **and** stderr is an interactive terminal.
+Token counts are omitted when the model provider does not report usage metadata.

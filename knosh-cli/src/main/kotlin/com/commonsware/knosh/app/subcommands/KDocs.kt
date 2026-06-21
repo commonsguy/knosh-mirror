@@ -1,5 +1,7 @@
 package com.commonsware.knosh.app.subcommands
 
+import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
@@ -7,6 +9,8 @@ import com.commonsware.knosh.api.readOnlyToolIds
 import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
+import com.commonsware.knosh.app.StatusLine
+import com.commonsware.knosh.app.consoleIsInteractive
 import com.commonsware.knosh.app.parallelMap
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
@@ -223,18 +227,29 @@ internal class KDocs(
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
+  interactive: Boolean = consoleIsInteractive(),
   /**
-   * Runs the agent for a single file. Receives the prompt text, the agent ID, the coroutine scope, and the run config;
-   * returns the agent response or `null` if no response was produced.
+   * Runs the agent for a single file. Receives the prompt text, the agent ID, the coroutine scope, the run config, an
+   * optional metrics callback, and an optional status callback; returns the agent response or `null` if no response was
+   * produced.
    *
    * The default implementation creates a [KnoshApi] per call. [KnoshApi] is designed to be cheap to instantiate, so
    * this is safe; see its class KDoc for the contract.
    */
-  private val executor: suspend (String, String, CoroutineScope, AgentRunConfig) -> String? =
-    { prompt, agentId, scope, config ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config) }
+  private val executor:
+    suspend (
+      String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?, ((AgentStatus) -> Unit)?,
+    ) -> String? =
+    { prompt, agentId, scope, config, onMetrics, onStatus ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics, onStatus) }
     },
-) : InternalPromptedCommand(name = "kdocs", defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
+) :
+  InternalPromptedCommand(
+    name = "kdocs",
+    defaultAgentId = defaultAgentId,
+    sinkFactory = sinkFactory,
+    interactive = interactive,
+  ) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Add and update KDoc comments in the listed Kotlin source files. " +
@@ -294,9 +309,14 @@ internal class KDocs(
           )
 
         val effectiveParallel = parallel ?: 1
-        val results = parallelMap(validFiles, effectiveParallel) { file -> processFile(file, config, scope) }
+        val statusLine = newStatusLine(effectiveParallel)
+        val benchmarkStart = System.currentTimeMillis()
+        val outcomes =
+          parallelMap(validFiles, effectiveParallel) { file -> processFile(file, config, scope, statusLine) }
 
-        for ((file, wasModified, errorMessage) in results) {
+        statusLine?.clear()
+
+        for ((file, wasModified, errorMessage) in outcomes.map { it.first }) {
           when {
             errorMessage != null -> couldNotProcess += file.path to errorMessage
             wasModified -> modified += file
@@ -312,6 +332,14 @@ internal class KDocs(
         }
 
         echo(report)
+
+        if (benchmarkEnabled()) {
+          val elapsed = System.currentTimeMillis() - benchmarkStart
+          val aggregate = AgentRunMetrics.aggregate(outcomes.mapNotNull { it.second }, elapsed)
+
+          echo("---", err = true)
+          echo(aggregate.format(), err = true)
+        }
       }
     } finally {
       scope.cancel()
@@ -325,19 +353,35 @@ internal class KDocs(
    * @param file the file to process; caller has already verified it exists and is readable
    * @param config the [AgentRunConfig] to pass to the executor
    * @param scope the [CoroutineScope] to pass to the executor
-   * @return a [FileProcessResult] describing the outcome
+   * @param statusLine the live status line to advance during the run, or `null` when none is shown
+   * @return the [FileProcessResult] describing the outcome, paired with the run's [AgentRunMetrics], or `null` metrics
+   *   when the agent reported none
    */
   @Suppress("detekt:TooGenericExceptionCaught", "detekt:LoopWithTooManyJumpStatements", "detekt:NestedBlockDepth")
-  private suspend fun processFile(file: File, config: AgentRunConfig, scope: CoroutineScope): FileProcessResult {
+  private suspend fun processFile(
+    file: File,
+    config: AgentRunConfig,
+    scope: CoroutineScope,
+    statusLine: StatusLine?,
+  ): Pair<FileProcessResult, AgentRunMetrics?> {
     val expectedFirstLine = firstNonBlankLine(file.readText())
     var attempt = 0
     var prompt = kdocsPrompt(file.canonicalPath)
     var result: FileProcessResult? = null
+    var capturedMetrics: AgentRunMetrics? = null
 
     while (result == null) {
       result =
         try {
-          val response = executor(prompt, agentId, scope, config)
+          val response =
+            executor(
+              prompt,
+              agentId,
+              scope,
+              config,
+              { capturedMetrics = it },
+              statusLine?.let { line -> { line.update(it) } },
+            )
 
           if (response == null) {
             FileProcessResult(file, false, "No response from agent")
@@ -375,7 +419,7 @@ internal class KDocs(
         }
     }
 
-    return result
+    return result to capturedMetrics
   }
 }
 

@@ -11,6 +11,7 @@ import ai.koog.prompt.message.ResponseMetaInfo
 import ai.koog.prompt.streaming.StreamFrame
 import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlin.time.Instant
@@ -157,5 +158,43 @@ val MetricsFeatureTest by testSuite {
 
     capturedMetrics.shouldNotBeNull()
     capturedMetrics.toolCallCount shouldBe 1
+  }
+
+  test("status pipeline emits Starting, CallingModel, and RunningTool when agent uses a tool") {
+    writeTestAgent("status-tool-test-agent")
+    val captured = mutableListOf<AgentStatus>()
+    var callIndex = 0
+    val toolCallResponse =
+      Message.Assistant(
+        parts = listOf(MessagePart.Tool.Call(tool = "get-working-directory", args = "{}")),
+        metaInfo = ResponseMetaInfo(Instant.DISTANT_PAST),
+      )
+    val finalResponse = Message.Assistant("done", ResponseMetaInfo(Instant.DISTANT_PAST))
+    val sequentialExecutor =
+      object : PromptExecutor() {
+        override suspend fun execute(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Message.Assistant =
+          if (callIndex++ == 0) toolCallResponse else finalResponse
+
+        override fun executeStreaming(prompt: Prompt, model: LLModel, tools: List<ToolDescriptor>): Flow<StreamFrame> =
+          throw UnsupportedOperationException()
+
+        override suspend fun moderate(prompt: Prompt, model: LLModel): ModerationResult =
+          throw UnsupportedOperationException()
+
+        @Suppress("EmptyFunctionBlock") override fun close() {}
+      }
+
+    val agent =
+      factory.buildAgent(
+        "status-tool-test-agent",
+        testPromptExecutor = sequentialExecutor,
+        onStatus = { captured += it },
+      )
+
+    agent.run("use the get-working-directory tool")
+
+    captured shouldContain AgentStatus.Starting
+    captured shouldContain AgentStatus.CallingModel
+    captured shouldContain AgentStatus.RunningTool("get-working-directory")
   }
 }

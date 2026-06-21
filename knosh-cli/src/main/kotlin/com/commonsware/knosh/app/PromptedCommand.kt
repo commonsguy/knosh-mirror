@@ -20,6 +20,9 @@ private const val DEFAULT_MAX_ITERATIONS = 50
 
 private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoji = true)
 
+/** Reports whether the process is attached to an interactive console; used to gate stderr status output. */
+internal fun consoleIsInteractive(): Boolean = System.console() != null
+
 /**
  * Base class for Knosh subcommands that support execution tuning and logging.
  *
@@ -35,6 +38,7 @@ internal open class PromptedCommand(
   private val sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
+  private val interactive: Boolean = consoleIsInteractive(),
 ) : SuspendingCliktCommand(name) {
   /**
    * The maximum number of LLM iterations the agent is allowed to perform. Defaults to 50, matching the Koog framework
@@ -145,6 +149,31 @@ internal open class PromptedCommand(
           "Log tool call arguments and results in full. By default, large text fields are replaced with a character count.",
       )
       .flag(default = false)
+
+  /**
+   * When `true`, prints an agent-run metrics summary (token counts, call counts, elapsed time) to stderr after the run
+   * completes. The summary is shown only when stderr is also an interactive terminal. Defaults to `false`.
+   */
+  val benchmark: Boolean by
+    option("--benchmark", help = "Print an agent-run metrics summary (tokens, calls, time) to stderr after the run.")
+      .flag(default = false)
+
+  /**
+   * Builds a [StatusLine] for live progress when stderr is interactive and the command is not running iterations
+   * concurrently; returns `null` otherwise, in which case no status line is shown.
+   *
+   * @param effectiveParallel the resolved maximum number of concurrent iterations; `1` means sequential
+   * @return a [StatusLine] writing to stderr, or `null` when no status line should be shown
+   */
+  protected fun newStatusLine(effectiveParallel: Int): StatusLine? =
+    if (interactive && effectiveParallel <= 1) StatusLine() else null
+
+  /**
+   * Reports whether the `--benchmark` summary should be printed: the flag is set and stderr is interactive.
+   *
+   * @return `true` when the metrics summary should be emitted
+   */
+  protected fun benchmarkEnabled(): Boolean = benchmark && interactive
 
   /** Installs the logger configuration so subcommands can use it. */
   override suspend fun run() {

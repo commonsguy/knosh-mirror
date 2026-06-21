@@ -177,6 +177,8 @@ public class AIAgentFactory(
    * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
    * @param onMetrics optional callback invoked with accumulated [AgentRunMetrics] when the run completes; `null` to
    *   disable metrics collection
+   * @param onStatus optional callback invoked with each [AgentStatus] as the run progresses; `null` to disable status
+   *   reporting
    * @return a configured [AIAgent] instance
    * @throws AgentConfigException if the agent configuration is invalid, uses an unknown model provider, or is missing a
    *   required API key
@@ -195,6 +197,7 @@ public class AIAgentFactory(
     commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     envLookup: (String) -> String? = System::getenv,
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
+    onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> =
     buildAgentInternal(
       agentId = agentId,
@@ -208,6 +211,7 @@ public class AIAgentFactory(
       commandExternalDirectories = commandExternalDirectories,
       envLookup = envLookup,
       onMetrics = onMetrics,
+      onStatus = onStatus,
     )
 
   /**
@@ -247,6 +251,7 @@ public class AIAgentFactory(
     commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     envLookup: (String) -> String? = System::getenv,
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
+    onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> {
     val knoshConfig = testKnoshConfig ?: knoshConfigDeferred.await()
     val agentsDir = expandHome(knoshConfig.agentsDir).toPath()
@@ -307,6 +312,10 @@ public class AIAgentFactory(
     ) {
       if (onMetrics != null) {
         install(MetricsFeature.Feature) { callback = onMetrics }
+      }
+
+      if (onStatus != null) {
+        install(StatusFeature.Feature) { callback = onStatus }
       }
     }
   }

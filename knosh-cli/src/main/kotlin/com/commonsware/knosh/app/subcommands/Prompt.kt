@@ -1,12 +1,14 @@
 package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
+import com.commonsware.knosh.app.consoleIsInteractive
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.arguments.argument
@@ -29,12 +31,15 @@ internal class Prompt(
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
+  interactive: Boolean = consoleIsInteractive(),
   private val executor:
-    suspend (String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?) -> String? =
-    { prompt, agentId, scope, config, onMetrics ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics) }
+    suspend (
+      String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?, ((AgentStatus) -> Unit)?,
+    ) -> String? =
+    { prompt, agentId, scope, config, onMetrics, onStatus ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics, onStatus) }
     },
-) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory) {
+) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Execute a prompt using a named agent and print the response to stdout. " +
@@ -85,6 +90,7 @@ internal class Prompt(
     try {
       withLogContext(ctx) {
         var capturedMetrics: AgentRunMetrics? = null
+        val statusLine = newStatusLine(effectiveParallel = 1)
         val response =
           executor(
             text,
@@ -98,11 +104,13 @@ internal class Prompt(
               temperature = temperature,
             ),
             { capturedMetrics = it },
+            statusLine?.let { line -> { line.update(it) } },
           )
 
+        statusLine?.clear()
         echo(response)
 
-        if (System.console() != null) {
+        if (benchmarkEnabled()) {
           capturedMetrics?.let {
             echo("---", err = true)
             echo(it.format(), err = true)
