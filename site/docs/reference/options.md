@@ -80,6 +80,33 @@ Base URL of the Ollama server. Required to use models with `model: "ollama/..."`
 
 API key for the OpenAI provider. Required to use models with `model: "openai/..."` in an agent configuration. If this is unset, Knosh falls back to the `OPENAI_API_KEY` environment variable.
 
+---
+
+### `toolLimits`
+
+**Type:** object  
+**Default:** all sub-fields at their defaults (shown below)
+
+Upper bounds on the size of tool responses. Each sub-field is an integer that must be greater than zero; a non-positive value makes Knosh exit at startup with a configuration error. Each field name carries its unit of measure.
+
+| Field | Unit | Default | Controls |
+|-------|------|---------|----------|
+| `globMaxFiles` | files | `100` | Maximum files the [`glob`](../tools/glob.md) tool returns before truncating |
+| `grepMaxMatches` | matches | `100` | Maximum matches the [`grep`](../tools/grep.md) tool returns before truncating |
+| `textReadMaxBytes` | bytes | `51200` | Maximum output bytes the [`text-read`](../tools/text-read.md) tool emits (50 KB) |
+| `webFetchMaxBytes` | bytes | `131072` | Maximum bytes of content the [`web-fetch`](../tools/web-fetch.md) tool returns (128 KB, ≈32K tokens) |
+
+Because config files are merged at the level of top-level keys, a project-local `toolLimits` object **replaces** the global one entirely rather than merging field by field. Within a single `toolLimits` object, any omitted field falls back to its default.
+
+```json
+"toolLimits": {
+  "globMaxFiles": 100,
+  "grepMaxMatches": 100,
+  "textReadMaxBytes": 51200,
+  "webFetchMaxBytes": 131072
+}
+```
+
 ## Config file merging
 
 When both a global and a local config exist, their JSON keys are merged before parsing. The local file's values win on any key that appears in both. This lets you set API keys globally and override individual settings (such as `agentsDir`) per project.
@@ -91,6 +118,9 @@ When both a global and a local config exist, their JSON keys are merged before p
   "agentsDir": "~/.config/knosh/agents",
   "anthropicApiKey": "sk-ant-...",
   "defaultAgentId": "my-default-agent",
-  "ollamaURL": "http://localhost:11434"
+  "ollamaURL": "http://localhost:11434",
+  "toolLimits": {
+    "webFetchMaxBytes": 131072
+  }
 }
 ```

@@ -37,4 +37,4 @@ Found 3 matches
  Line 7: val name = "default"
 ```
 
-Returns `No matches found` if nothing matches. Unreadable and binary files are silently skipped. Results are capped at 100 matches; a truncation note is appended when the limit is reached. Lines longer than 2000 characters are truncated.
+Returns `No matches found` if nothing matches. Unreadable and binary files are silently skipped. Results are capped at 100 matches by default (configurable via [`toolLimits.grepMaxMatches`](../reference/options.md#toollimits) in `knosh.json`); a truncation note is appended when the limit is reached. Lines longer than 2000 characters are truncated.

@@ -25,14 +25,16 @@ import kotlinx.coroutines.CoroutineDispatcher
 /**
  * Holds the Knosh tool instances and builds a [ToolRegistry] for a given [AgentConfig].
  *
- * Tool instances are created once and shared across [build] calls. Each [build] call wraps all tools in
- * [PermissionCheckDecorator] with the supplied [AgentConfig] so that both tool and path permissions can be enforced at
- * execution time.
+ * The eagerly-created tool instances back the set of tool names (which do not depend on limits). Each [build] call
+ * wraps the tools in [PermissionCheckDecorator] with the supplied [AgentConfig], and substitutes freshly-constructed,
+ * limit-configured instances for the four limit-sensitive tools (`glob`, `grep`, `text-read`, `web-fetch`) using the
+ * supplied [ToolLimits].
  *
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
  * @param context the runtime context
  */
-internal class KnoshToolSet(dispatcher: CoroutineDispatcher, private val context: RuntimeContext) : Closeable {
+internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
+  Closeable {
   private val httpClient = HttpClient(CIO) { install(HttpTimeout) }
 
   private val tools: List<Tool<*, *>> =
@@ -55,7 +57,8 @@ internal class KnoshToolSet(dispatcher: CoroutineDispatcher, private val context
   internal val knownToolNames: Set<String> = tools.map { it.name }.toSet()
 
   /**
-   * Builds a [ToolRegistry] with all tools wrapped in [PermissionCheckDecorator] carrying [agentConfig].
+   * Builds a [ToolRegistry] with all tools wrapped in [PermissionCheckDecorator] carrying [agentConfig], applying
+   * [toolLimits] to the four limit-sensitive tools.
    *
    * @param agentConfig the agent configuration for the current prompt
    * @param commandPermissions command-level tool permissions from a file-defined command; empty when absent
@@ -65,6 +68,8 @@ internal class KnoshToolSet(dispatcher: CoroutineDispatcher, private val context
    *   fields are redacted
    * @param allowedToolIds when `null`, all tools are included; when empty, no tools are included; when non-empty, only
    *   tools whose names appear in the list are included
+   * @param toolLimits the configurable response-size limits applied to the `glob`, `grep`, `text-read`, and `web-fetch`
+   *   tools; defaults to [ToolLimits] defaults
    * @return a [ToolRegistry] ready for use in an [ai.koog.agents.core.agent.AIAgent]
    */
   internal fun build(
@@ -73,13 +78,14 @@ internal class KnoshToolSet(dispatcher: CoroutineDispatcher, private val context
     commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     logFullToolCalls: Boolean = false,
     allowedToolIds: List<String>? = null,
+    toolLimits: ToolLimits = ToolLimits(),
   ): ToolRegistry = ToolRegistry {
     // Safe: PermissionCheckDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
     // execute(), which was typed at construction time. The erasure is invisible at runtime.
     @Suppress("UNCHECKED_CAST")
-    fun wrap(tool: Tool<*, *>): PermissionCheckDecorator<*, *> =
+    fun wrap(toolToWrap: Tool<*, *>): PermissionCheckDecorator<*, *> =
       PermissionCheckDecorator(
-        tool as Tool<Any, Any>,
+        toolToWrap as Tool<Any, Any>,
         agentConfig,
         commandPermissions,
         commandExternalDirectories,
@@ -88,10 +94,27 @@ internal class KnoshToolSet(dispatcher: CoroutineDispatcher, private val context
 
     val effectiveTools = if (allowedToolIds == null) tools else tools.filter { it.name in allowedToolIds }
 
-    for (tool in effectiveTools) {
-      tool(wrap(tool))
+    for (original in effectiveTools) {
+      tool(wrap(withLimits(original, toolLimits)))
     }
   }
+
+  /**
+   * Returns a limit-configured replacement for the four limit-sensitive tools, or [original] unchanged for any other
+   * tool.
+   *
+   * @param original the tool from the eager [tools] list
+   * @param toolLimits the configurable response-size limits to apply
+   * @return a freshly-constructed, limit-configured tool for `glob`/`grep`/`text-read`/`web-fetch`, or [original]
+   */
+  private fun withLimits(original: Tool<*, *>, toolLimits: ToolLimits): Tool<*, *> =
+    when (original) {
+      is GlobTool -> GlobTool(dispatcher, context, toolLimits.globMaxFiles)
+      is GrepTool -> GrepTool(dispatcher, context, toolLimits.grepMaxMatches)
+      is TextReadTool -> TextReadTool(dispatcher, context, toolLimits.textReadMaxBytes)
+      is WebFetchTool -> WebFetchTool(httpClient, toolLimits.webFetchMaxBytes)
+      else -> original
+    }
 
   override fun close() {
     httpClient.close()

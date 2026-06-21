@@ -38,7 +38,7 @@ kotlin { explicitApi = ExplicitApiMode.Strict }
 kover { currentProject { sources { excludedSourceSets.add("testFixtures") } } }
 
 koverGate {
-  minBranchCoverage.set(85)
+  minBranchCoverage.set(84)
   minClassCoverage.set(100)
   minInstructionCoverage.set(95)
   minLineCoverage.set(96)

@@ -15,11 +15,11 @@ import kotlinx.serialization.Serializable
 import okio.IOException
 import okio.buffer
 
-private const val MATCH_LIMIT = 100
+private const val DEFAULT_MATCH_LIMIT = 100
 private const val MAX_LINE_LENGTH = 2000
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
-private val DESCRIPTION =
+private fun describeGrep(maxMatches: Int): String =
   """
   You MUST use this tool to search file contents for text matching a pattern. You do not have access to a shell, Bash, or any command-line tools — do not guess whether files contain specific content.
 
@@ -30,7 +30,7 @@ private val DESCRIPTION =
     "**/*.json"); same syntax as the glob tool — **/*.ext requires at least one directory separator
     before the filename, so use *.ext to match files directly in the search root; if omitted, all
     files are searched
-  - Returns at most $MATCH_LIMIT matches; if truncated, a note is appended
+  - Returns at most $maxMatches matches; if truncated, a note is appended
   - Returns "No matches found" if nothing matches
   - Unreadable and binary files are silently skipped
   """
@@ -42,9 +42,13 @@ private val DESCRIPTION =
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
  * @param context the runtime context
+ * @param maxMatches the maximum number of matches to return before the results are truncated; defaults to 100
  */
-public class GrepTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
-  SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = DESCRIPTION) {
+public class GrepTool(
+  private val dispatcher: CoroutineDispatcher,
+  private val context: RuntimeContext,
+  private val maxMatches: Int = DEFAULT_MATCH_LIMIT,
+) : SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = describeGrep(maxMatches)) {
   /**
    * Arguments for [GrepTool].
    *
@@ -95,14 +99,14 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher, private val c
         } catch (e: IllegalArgumentException) {
           fail("Invalid regex pattern '${args.pattern}': ${e.message}")
         }
-      val cap = MATCH_LIMIT + 1
+      val cap = maxMatches + 1
       val collected =
         walkMatchingFiles(root, args.include, context.fileSystem)
           .flatMap { findMatchesInFile(it, regex, context.fileSystem).asSequence() }
           .take(cap)
           .toList()
-      val truncated = collected.size > MATCH_LIMIT
-      val matches = if (truncated) collected.take(MATCH_LIMIT) else collected
+      val truncated = collected.size > maxMatches
+      val matches = if (truncated) collected.take(maxMatches) else collected
       val sorted = matches.sortedWith(compareByDescending<Match> { it.fileMtime }.thenBy { it.lineNumber })
 
       if (sorted.isEmpty()) {
@@ -120,7 +124,7 @@ public class GrepTool(private val dispatcher: CoroutineDispatcher, private val c
             }
           if (truncated) {
             append(
-              "\n(Results truncated: showing first $MATCH_LIMIT matches." +
+              "\n(Results truncated: showing first $maxMatches matches." +
                 " Consider using a more specific path or pattern.)"
             )
           }

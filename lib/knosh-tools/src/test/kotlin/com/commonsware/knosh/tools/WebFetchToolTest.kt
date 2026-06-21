@@ -18,6 +18,7 @@ import io.ktor.utils.io.ByteReadChannel
 
 val WebFetchToolTest by testSuite {
   val maxResponseBytes = 5 * 1024 * 1024
+  val defaultContentCapBytes = 128 * 1024
 
   fun makeTool(
     content: String,
@@ -190,8 +191,8 @@ val WebFetchToolTest by testSuite {
     result shouldContain "$largeSizeBytes"
   }
 
-  test("body over 5 MB without Content-Length header is truncated with note appended") {
-    val oversizedBody = ByteArray(maxResponseBytes + 2) { 'x'.code.toByte() }
+  test("body larger than the content cap is truncated with a note appended") {
+    val oversizedBody = ByteArray(defaultContentCapBytes + 2) { 'x'.code.toByte() }
     val tool =
       makeTool(
         handler = {
@@ -205,7 +206,29 @@ val WebFetchToolTest by testSuite {
 
     val result = tool.execute(args())
 
-    result shouldContain "(Response truncated at 5 MB)"
+    result shouldContain "Response truncated to"
+  }
+
+  test("body larger than the 5 MB raw read cap stops reading at the cap before content cap applies") {
+    // maxResponseBytes here is 5 * 1024 * 1024 (the raw read cap). Serving more than this
+    // without a Content-Length causes the readBodyBytes while-loop to exit via the
+    // totalRead >= RAW_READ_CAP_BYTES condition rather than channel depletion.
+    val rawCapPlusBuffer = maxResponseBytes + 8192
+    val oversizedBody = ByteArray(rawCapPlusBuffer) { 'x'.code.toByte() }
+    val tool =
+      makeTool(
+        handler = {
+          respond(
+            content = ByteReadChannel(oversizedBody),
+            status = HttpStatusCode.OK,
+            headers = headersOf(HttpHeaders.ContentType, "text/plain"),
+          )
+        }
+      )
+
+    val result = tool.execute(args())
+
+    result shouldContain "Response truncated to"
   }
 
   // ── Image content type ────────────────────────────────────────────────────

@@ -20,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Braille spinner through `starting…`, `calling model…`, and `running tool: <name>` as the run
   progresses. It is omitted when iterations run in parallel (`--parallel` greater than 1).
 - New `defaultAgentId` field in `knosh.json` sets a project-wide fallback agent. When set, `--agentId` becomes optional for `prompt`, `kdocs`, and file-defined commands that do not declare `agent:` in their frontmatter.
+- New `toolLimits` object in `knosh.json` makes the maximum size of tool responses configurable: `globMaxFiles` (default 100), `grepMaxMatches` (default 100), `textReadMaxBytes` (default 51200), and `webFetchMaxBytes` (default 131072). Each field name carries its unit of measure, and each value must be greater than zero. See the [configuration reference](reference/options.md#toollimits).
+
+### Changed
+
+- The [`web-fetch`](tools/web-fetch.md) tool now caps the **returned content** (after HTML-to-Markdown/text conversion) at `webFetchMaxBytes` UTF-8 bytes — 128 KB (≈32K tokens) by default — instead of capping the raw download at 5 MB. A 5 MB internal limit still bounds how many raw bytes are read from the network.
 
 ## [0.2.0] - 2026-06-19
 

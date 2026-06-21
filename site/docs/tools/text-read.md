@@ -37,7 +37,7 @@ A footer is appended describing the result:
 - **More lines available:** `(Showing lines M-N. Use offset=N+1 to continue.)`
 - **Byte limit reached:** `(Output capped at 50 KB. Showing lines M-N. Use offset=N+1 to continue.)`
 
-**Limits:** At most 2000 lines and 50 KB per call. Lines longer than 2000 characters are truncated. Binary files (detected by extension or content sampling) are rejected.
+**Limits:** At most 2000 lines and 50 KB per call (the byte cap is configurable via [`toolLimits.textReadMaxBytes`](../reference/options.md#toollimits) in `knosh.json`). Lines longer than 2000 characters are truncated. Binary files (detected by extension or content sampling) are rejected.
 
 ## Directory output
 

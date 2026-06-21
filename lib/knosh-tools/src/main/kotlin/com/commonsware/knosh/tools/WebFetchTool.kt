@@ -20,12 +20,18 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.serialization.Serializable
 import okio.Buffer
 
-private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+private const val BYTES_PER_KB = 1024
+private const val BYTES_PER_MB = 1024 * 1024
+private const val RAW_READ_CAP_BYTES = 5 * BYTES_PER_MB
+private const val RAW_READ_CAP_MB = RAW_READ_CAP_BYTES / BYTES_PER_MB
+private const val DEFAULT_MAX_RESPONSE_BYTES = 128 * BYTES_PER_KB
 private const val DEFAULT_TIMEOUT_SECONDS = 30
 private const val MAX_TIMEOUT_SECONDS = 120
 private const val BODY_READ_BUFFER_SIZE = 8192
 private const val MILLIS_PER_SECOND = 1000L
 private const val CF_MITIGATED_HEADER = "cf-mitigated"
+private const val UTF8_CONTINUATION_MASK = 0xC0
+private const val UTF8_CONTINUATION_PREFIX = 0x80
 private const val PRIMARY_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
@@ -34,7 +40,7 @@ private val STRIP_SELECTOR = STRIP_TAGS.joinToString(", ")
 private val VALID_FORMATS = setOf("markdown", "html", "text")
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
-private val DESCRIPTION =
+private fun describeWebFetch(maxResponseBytes: Int): String =
   """
   You MUST use this tool to fetch content from URLs. You do not have access to a shell, Bash, curl, wget, or any command-line tools — do not guess the content of web pages.
 
@@ -42,7 +48,7 @@ private val DESCRIPTION =
   - url must start with http:// or https://
   - format: "markdown" (default) converts HTML to Markdown; "html" returns raw HTML; "text" returns plain text
   - Images are not supported and will return an error
-  - Maximum response size is 5 MB; larger responses are truncated with a note appended
+  - The returned content is truncated to about ${maxResponseBytes / BYTES_PER_KB} KB ($maxResponseBytes bytes) with a note appended when it is longer
   - Timeout is configurable from 1 to 120 seconds (default 30)
   """
     .trimIndent()
@@ -50,10 +56,23 @@ private val DESCRIPTION =
 /**
  * Tool that fetches a URL and returns its content as markdown, plain text, or raw HTML.
  *
+ * The returned content is capped at [maxResponseBytes] UTF-8 bytes (after any HTML-to-Markdown/text conversion); longer
+ * content is truncated and a note is appended. A separate internal 5 MB cap bounds how many raw bytes are read from the
+ * network and backs the over-size Content-Length pre-check.
+ *
  * @param client the HTTP client used to perform fetches
+ * @param maxResponseBytes the maximum number of UTF-8 bytes of returned content before truncation; defaults to 131072
+ *   (128 KB), which is roughly 32K tokens for a typical LLM tokenizer
  */
-public class WebFetchTool(private val client: HttpClient) :
-  SimpleTool<WebFetchTool.Args>(argsType = typeToken<Args>(), name = "web-fetch", description = DESCRIPTION) {
+public class WebFetchTool(
+  private val client: HttpClient,
+  private val maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
+) :
+  SimpleTool<WebFetchTool.Args>(
+    argsType = typeToken<Args>(),
+    name = "web-fetch",
+    description = describeWebFetch(maxResponseBytes),
+  ) {
   private val fallbackUserAgent = "knosh-$KNOSH_VERSION"
 
   /**
@@ -77,7 +96,7 @@ public class WebFetchTool(private val client: HttpClient) :
   )
 
   /**
-   * Fetches the given URL and returns its content in the requested format.
+   * Fetches the given URL and returns its content in the requested format, truncated to [maxResponseBytes] UTF-8 bytes.
    *
    * @param args the URL, format, and timeout for this request
    * @return the fetched content, or an error message string if the request failed
@@ -108,19 +127,35 @@ public class WebFetchTool(private val client: HttpClient) :
 
     if (error != null) return error
 
-    val (bodyBytes, truncated) = readBodyBytes(response)
+    val bodyBytes = readBodyBytes(response)
     val body = String(bodyBytes, Charsets.UTF_8)
     val content = if (contentType.contains("text/html")) processHtml(body, args.format) else body
 
-    return if (truncated) "$content\n\n(Response truncated at 5 MB)" else content
+    return capContent(content)
+  }
+
+  private fun capContent(content: String): String {
+    val bytes = content.toByteArray(Charsets.UTF_8)
+
+    if (bytes.size <= maxResponseBytes) return content
+
+    var end = maxResponseBytes
+
+    while (end > 0 && (bytes[end].toInt() and UTF8_CONTINUATION_MASK) == UTF8_CONTINUATION_PREFIX) {
+      end--
+    }
+
+    val truncated = String(bytes, 0, end, Charsets.UTF_8)
+
+    return "$truncated\n\n(Response truncated to $maxResponseBytes bytes / ~${maxResponseBytes / BYTES_PER_KB} KB)"
   }
 
   private fun checkResponse(response: HttpResponse, contentType: String, contentLength: Long?): String? =
     when {
       !response.status.isSuccess() -> "Error: HTTP ${response.status.value} ${response.status.description}"
       contentType.startsWith("image/") -> "Error: Image content is not supported"
-      contentLength != null && contentLength > MAX_RESPONSE_BYTES ->
-        "Error: Response too large: $contentLength bytes (limit is 5 MB)"
+      contentLength != null && contentLength > RAW_READ_CAP_BYTES ->
+        "Error: Response too large: $contentLength bytes (limit is $RAW_READ_CAP_MB MB)"
       else -> null
     }
 
@@ -138,23 +173,20 @@ public class WebFetchTool(private val client: HttpClient) :
     }
 
   @Suppress("RedundantSuspendModifier") // suspend inline functions not recognized as suspension points until Detekt 2.x
-  private suspend fun readBodyBytes(response: HttpResponse): Pair<ByteArray, Boolean> {
-    val cap = MAX_RESPONSE_BYTES + 1
+  private suspend fun readBodyBytes(response: HttpResponse): ByteArray {
     val out = Buffer()
     val buf = ByteArray(BODY_READ_BUFFER_SIZE)
     var totalRead = 0
     val channel = response.bodyAsChannel()
 
-    while (totalRead < cap) {
-      val read = channel.readAvailable(buf, 0, minOf(buf.size, cap - totalRead))
+    while (totalRead < RAW_READ_CAP_BYTES) {
+      val read = channel.readAvailable(buf, 0, minOf(buf.size, RAW_READ_CAP_BYTES - totalRead))
       if (read < 0) break
       out.write(buf, 0, read)
       totalRead += read
     }
 
-    val truncated = totalRead >= cap
-
-    return Pair(if (truncated) out.readByteArray(MAX_RESPONSE_BYTES.toLong()) else out.readByteArray(), truncated)
+    return out.readByteArray()
   }
 
   private fun processHtml(body: String, format: String): String {

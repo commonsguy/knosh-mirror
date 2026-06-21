@@ -12,12 +12,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
-private const val RESULT_LIMIT = 100
-private const val TRUNCATION_NOTE =
-  "(Results are truncated: showing first $RESULT_LIMIT results. Consider using a more specific path or pattern.)"
+private const val DEFAULT_RESULT_LIMIT = 100
+
+private fun truncationNote(maxFiles: Int): String =
+  "(Results are truncated: showing first $maxFiles results. Consider using a more specific path or pattern.)"
 
 // Raw string is exempt from MaxLineLength per project Detekt config (excludeRawStrings: true)
-private val DESCRIPTION =
+private fun describeGlob(maxFiles: Int): String =
   """
   You MUST use this tool to find files by name or glob pattern. You do not have access to a shell, Bash, or any command-line tools — do not guess file paths.
 
@@ -29,7 +30,7 @@ private val DESCRIPTION =
     use *.ext to match files directly in the search root
   - Only files are returned; directories are never included in results
   - Results are sorted by modification time (most recent first)
-  - Returns at most $RESULT_LIMIT results; if more matches exist, a truncation note is appended
+  - Returns at most $maxFiles results; if more matches exist, a truncation note is appended
   - Returns "No files found" if nothing matches the pattern
   """
     .trimIndent()
@@ -40,9 +41,13 @@ private val DESCRIPTION =
  *
  * @param dispatcher the coroutine dispatcher used for file I/O
  * @param context the runtime context
+ * @param maxFiles the maximum number of files to return before the result list is truncated; defaults to 100
  */
-public class GlobTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
-  SimpleTool<GlobTool.Args>(argsType = typeToken<Args>(), name = "glob", description = DESCRIPTION) {
+public class GlobTool(
+  private val dispatcher: CoroutineDispatcher,
+  private val context: RuntimeContext,
+  private val maxFiles: Int = DEFAULT_RESULT_LIMIT,
+) : SimpleTool<GlobTool.Args>(argsType = typeToken<Args>(), name = "glob", description = describeGlob(maxFiles)) {
   /**
    * Arguments for [GlobTool].
    *
@@ -77,16 +82,16 @@ public class GlobTool(private val dispatcher: CoroutineDispatcher, private val c
 
       validate(context.fileSystem.exists(root)) { "Path does not exist: $root" }
       validate(context.fileSystem.metadata(root).isDirectory) { "Path is not a directory: $root" }
-      val cap = RESULT_LIMIT + 1
+      val cap = maxFiles + 1
       val candidates = walkMatchingFiles(root, args.pattern, context.fileSystem).take(cap).toList()
-      val truncated = candidates.size > RESULT_LIMIT
-      val files = if (truncated) candidates.take(RESULT_LIMIT) else candidates
+      val truncated = candidates.size > maxFiles
+      val files = if (truncated) candidates.take(maxFiles) else candidates
       val sorted = files.sortedByDescending { context.fileSystem.metadata(it).lastModifiedAtMillis ?: 0L }
 
       if (sorted.isEmpty()) {
         "No files found"
       } else {
-        sorted.joinToString("\n") { it.toString() } + (if (truncated) "\n\n$TRUNCATION_NOTE" else "")
+        sorted.joinToString("\n") { it.toString() } + (if (truncated) "\n\n${truncationNote(maxFiles)}" else "")
       }
     }
 }

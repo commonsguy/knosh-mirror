@@ -27,10 +27,10 @@ Fetch content from a URL.
 
 ## Output
 
-The fetched content in the requested format. If the response exceeds 5 MB, the content is truncated and a note is appended.
+The fetched content in the requested format. The content is truncated to about 128 KB (≈32K tokens) by default and a note is appended; the cap is configurable via [`toolLimits.webFetchMaxBytes`](../reference/options.md#toollimits) in `knosh.json`.
 
 ## Limitations
 
 - Images are not supported and return an error.
-- Maximum response size: 5 MB (larger responses are truncated).
+- Returned content cap: ~128 KB / 131072 bytes by default (≈32K tokens), configurable via `toolLimits.webFetchMaxBytes`. A separate internal 5 MB limit bounds the raw download.
 - Timeout range: 1–120 seconds.

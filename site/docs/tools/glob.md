@@ -30,4 +30,4 @@ Find files by name or glob pattern.
 
 Newline-separated absolute paths of matching files, sorted by modification time (most recent first). Returns `No files found` if nothing matches. Only files are returned; directories are never included.
 
-Results are capped at 100. If more matches exist, a truncation note is appended — use a more specific pattern or `path` to narrow the search.
+Results are capped at 100 by default. If more matches exist, a truncation note is appended — use a more specific pattern or `path` to narrow the search. The cap is configurable via [`toolLimits.globMaxFiles`](../reference/options.md#toollimits) in `knosh.json`.

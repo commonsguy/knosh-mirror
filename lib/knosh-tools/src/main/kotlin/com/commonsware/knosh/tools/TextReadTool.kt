@@ -17,8 +17,8 @@ import okio.buffer
 private const val DEFAULT_READ_LIMIT = 2000
 private const val MAX_LINE_LENGTH = 2000
 private const val MAX_LINE_SUFFIX = "... (line truncated to 2000 chars)"
-private const val MAX_BYTES = 50 * 1024
-private const val MAX_BYTES_KB = MAX_BYTES / 1024
+private const val DEFAULT_MAX_BYTES = 50 * 1024
+private const val BYTES_PER_KB = 1024
 private const val BINARY_SAMPLE_SIZE = 4096
 private const val BINARY_NON_PRINTABLE_THRESHOLD = 0.3
 private const val SUGGESTION_MAX = 3
@@ -78,8 +78,19 @@ private val DESCRIPTION =
   """
     .trimIndent()
 
-public class TextReadTool(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
-  SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION) {
+/**
+ * Tool that reads text files or directory listings from the local filesystem, capping its output at a configurable
+ * number of bytes.
+ *
+ * @param dispatcher the coroutine dispatcher used for file I/O
+ * @param context the runtime context
+ * @param maxBytes the maximum number of output bytes to emit before the content is capped; defaults to 51200 (50 KB)
+ */
+public class TextReadTool(
+  private val dispatcher: CoroutineDispatcher,
+  private val context: RuntimeContext,
+  private val maxBytes: Int = DEFAULT_MAX_BYTES,
+) : SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION) {
   @Serializable
   @Poko
   public class Args(
@@ -227,7 +238,7 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher, private v
         val line = if (raw.length > MAX_LINE_LENGTH) raw.substring(0, MAX_LINE_LENGTH) + MAX_LINE_SUFFIX else raw
         val lineBytes = "$lineNumber: $line".toByteArray(Charsets.UTF_8).size + 1
 
-        if (bytesRead + lineBytes > MAX_BYTES) {
+        if (bytesRead + lineBytes > maxBytes) {
           truncatedByBytes = true
           hasMoreLines = true
         } else {
@@ -253,7 +264,7 @@ public class TextReadTool(private val dispatcher: CoroutineDispatcher, private v
     val footer =
       when {
         result.truncatedByBytes -> {
-          "\n\n(Output capped at $MAX_BYTES_KB KB." +
+          "\n\n(Output capped at ${maxBytes / BYTES_PER_KB} KB." +
             " Showing lines ${args.offset}-$lastReadLine. Use offset=$nextOffset to continue.)"
         }
 

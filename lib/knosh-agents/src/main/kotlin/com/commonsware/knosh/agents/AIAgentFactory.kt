@@ -257,47 +257,20 @@ public class AIAgentFactory(
     val agentsDir = expandHome(knoshConfig.agentsDir).toPath()
     val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir, fileSystem)
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
-    val promptExecutor =
-      testPromptExecutor
-        ?: run {
-          val entries = buildList {
-            add(
-              LLMProvider.Ollama to
-                OllamaClient(httpClientFactory = ollamaHttpClientFactory, baseUrl = knoshConfig.ollamaURL)
-            )
-            optionalApiKey(knoshConfig.anthropicApiKey, "ANTHROPIC_API_KEY", envLookup)?.let {
-              add(LLMProvider.Anthropic to AnthropicLLMClient(it))
-            }
-            optionalApiKey(knoshConfig.mistralApiKey, "MISTRAL_API_KEY", envLookup)?.let {
-              add(LLMProvider.MistralAI to MistralAILLMClient(it))
-            }
-            optionalApiKey(knoshConfig.openAiApiKey, "OPENAI_API_KEY", envLookup)?.let {
-              add(LLMProvider.OpenAI to OpenAILLMClient(it))
-            }
-          }
-
-          if (entries.none { it.first == llmProvider }) {
-            val (envVarName, providerName) =
-              when (llmProvider) {
-                LLMProvider.Anthropic -> "ANTHROPIC_API_KEY" to "anthropic"
-                LLMProvider.MistralAI -> "MISTRAL_API_KEY" to "mistral"
-                LLMProvider.OpenAI -> "OPENAI_API_KEY" to "openai"
-                // Unreachable: all keyless providers (Ollama) are always added to entries above.
-                // Any new provider added to the `providers` map must be handled in one of the
-                // named when() branches above; do not add it here.
-                else -> error("Unreachable: provider $llmProvider is keyless but not in entries")
-              }
-            requireApiKey(null, envVarName, providerName, envLookup)
-          }
-
-          MultiLLMPromptExecutor(entries.toMap())
-        }
+    val promptExecutor = testPromptExecutor ?: buildMultiLLMPromptExecutor(knoshConfig, llmProvider, envLookup)
 
     return AIAgent(
       promptExecutor = promptExecutor,
       llmModel = resolveModel(llmProvider, agentConfig.modelName, agentConfig.contextLength),
       toolRegistry =
-        toolSet.build(agentConfig, commandPermissions, commandExternalDirectories, logFullToolCalls, allowedToolIds),
+        toolSet.build(
+          agentConfig,
+          commandPermissions,
+          commandExternalDirectories,
+          logFullToolCalls,
+          allowedToolIds,
+          knoshConfig.toolLimits,
+        ),
       temperature = temperature ?: agentConfig.temperature,
       maxIterations = maxIterations,
       systemPrompt =
@@ -318,6 +291,43 @@ public class AIAgentFactory(
         install(StatusFeature.Feature) { callback = onStatus }
       }
     }
+  }
+
+  private fun buildMultiLLMPromptExecutor(
+    knoshConfig: KnoshConfig,
+    llmProvider: LLMProvider,
+    envLookup: (String) -> String?,
+  ): PromptExecutor {
+    val entries = buildList {
+      add(
+        LLMProvider.Ollama to OllamaClient(httpClientFactory = ollamaHttpClientFactory, baseUrl = knoshConfig.ollamaURL)
+      )
+      optionalApiKey(knoshConfig.anthropicApiKey, "ANTHROPIC_API_KEY", envLookup)?.let {
+        add(LLMProvider.Anthropic to AnthropicLLMClient(it))
+      }
+      optionalApiKey(knoshConfig.mistralApiKey, "MISTRAL_API_KEY", envLookup)?.let {
+        add(LLMProvider.MistralAI to MistralAILLMClient(it))
+      }
+      optionalApiKey(knoshConfig.openAiApiKey, "OPENAI_API_KEY", envLookup)?.let {
+        add(LLMProvider.OpenAI to OpenAILLMClient(it))
+      }
+    }
+
+    if (entries.none { it.first == llmProvider }) {
+      val (envVarName, providerName) =
+        when (llmProvider) {
+          LLMProvider.Anthropic -> "ANTHROPIC_API_KEY" to "anthropic"
+          LLMProvider.MistralAI -> "MISTRAL_API_KEY" to "mistral"
+          LLMProvider.OpenAI -> "OPENAI_API_KEY" to "openai"
+          // Unreachable: all keyless providers (Ollama) are always added to entries above.
+          // Any new provider added to the `providers` map must be handled in one of the
+          // named when() branches above; do not add it here.
+          else -> error("Unreachable: provider $llmProvider is keyless but not in entries")
+        }
+      requireApiKey(null, envVarName, providerName, envLookup)
+    }
+
+    return MultiLLMPromptExecutor(entries.toMap())
   }
 
   /**
