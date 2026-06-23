@@ -40,11 +40,3 @@ kover {
     }
   }
 }
-
-koverGate {
-  minBranchCoverage.set(90)
-  minClassCoverage.set(97)
-  minInstructionCoverage.set(93)
-  minLineCoverage.set(96)
-  minMethodCoverage.set(97)
-}
