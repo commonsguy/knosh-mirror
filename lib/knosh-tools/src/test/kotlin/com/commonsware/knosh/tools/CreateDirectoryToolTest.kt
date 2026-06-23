@@ -96,5 +96,20 @@ val CreateDirectoryToolTest by testSuite {
         result shouldBe "Created 1 directory successfully."
         fakeCtx.fakeFs.metadata(fakeCtx.workDir / relPath).isDirectory shouldBe true
       }
+
+      // ── Failure reporting ─────────────────────────────────────────────────────
+
+      test("directory creation failure is reported when an ancestor is a regular file") { fakeCtx ->
+        val tool = CreateDirectoryTool(Dispatchers.IO, fakeCtx.context)
+        val blocker = fakeCtx.workDir / "blocker"
+        val target = fakeCtx.workDir / "blocker/child"
+
+        fakeCtx.fakeFs.write(blocker) { writeUtf8("i am a file") }
+
+        val result = tool.execute(args(listOf(target.toString())))
+
+        result shouldContain "Failed to create"
+        result shouldContain "blocker/child"
+      }
     }
 }

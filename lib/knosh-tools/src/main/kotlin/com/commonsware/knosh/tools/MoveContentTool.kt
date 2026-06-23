@@ -78,7 +78,7 @@ public class MoveContentTool(private val dispatcher: CoroutineDispatcher, privat
 
       val destParent = destination.parent
 
-      if (destParent != null && !context.fileSystem.exists(destParent)) {
+      if (destParent != null) {
         try {
           context.fileSystem.createDirectories(destParent)
         } catch (e: IOException) {

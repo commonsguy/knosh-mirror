@@ -198,5 +198,21 @@ val MoveContentToolTest by testSuite {
         result shouldBe "Moved successfully."
         fakeCtx.fakeFs.exists(destination) shouldBe true
       }
+
+      // ── Destination parent creation failure ───────────────────────────────────
+
+      test("destination parent that collides with a regular file returns an error") { fakeCtx ->
+        val tool = MoveContentTool(Dispatchers.IO, fakeCtx.context)
+        val source = fakeCtx.workDir / "source.txt"
+        val blocker = fakeCtx.workDir / "blocker"
+        val destination = fakeCtx.workDir / "blocker/sub/dest.txt"
+
+        fakeCtx.fakeFs.write(source) { writeUtf8("content") }
+        fakeCtx.fakeFs.write(blocker) { writeUtf8("i am a file") }
+
+        val result = tool.execute(args(source.toString(), destination.toString()))
+
+        result shouldContain "Could not create destination directory"
+      }
     }
 }

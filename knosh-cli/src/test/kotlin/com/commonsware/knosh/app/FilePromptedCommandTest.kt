@@ -1549,4 +1549,27 @@ val FilePromptedCommandTest by testSuite {
 
     seenNonNull.get() shouldBe false
   }
+
+  test("output file template is resolved from boolean and string scalar option bindings") {
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "Process",
+        options =
+          listOf(
+            CommandOptionSpec("format", null, OptionType.StringType, required = false, multiple = false),
+            CommandOptionSpec("verbose", null, OptionType.BooleanFlagType, required = false, multiple = false),
+          ),
+        outputFile = "out-{{ format }}.txt",
+      )
+
+    val result =
+      FilePromptedCommand(command = cmd, executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _, _ -> "ok" })
+        .test("--format json --verbose --dry-run")
+
+    result.statusCode shouldBe 0
+    result.output shouldContain "out-json.txt"
+  }
 }

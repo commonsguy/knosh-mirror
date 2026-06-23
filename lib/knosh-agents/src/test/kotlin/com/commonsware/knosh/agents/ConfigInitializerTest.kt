@@ -164,4 +164,18 @@ val ConfigInitializerTest by testSuite {
     fs.exists(defaultGlobalConfigFile.parent!!) shouldBe true
     fs.exists(defaultGlobalConfigFile) shouldBe true
   }
+
+  test("installPrepackagedCommands throws ConfigInitException when a write fails") {
+    val fs = FakeFileSystem()
+    val dir = defaultGlobalCommandsDir
+
+    fs.createDirectories(dir)
+
+    val ex =
+      shouldThrow<ConfigInitException> {
+        installPrepackagedCommands(mapOf("missing-parent/foo.md" to "content"), dir, fs)
+      }
+
+    ex.message shouldContain "Failed to write bundled command"
+  }
 }
