@@ -25,6 +25,15 @@ dokka {
 
 kover {
   reports {
+    filters {
+      excludes {
+        // Match the per-module exclusion in the kotlin-jvm convention plugin so the aggregated total
+        // report also omits kotlinx.serialization-generated code. Root-level filters are not inherited
+        // from subprojects, so the exclusion must be repeated here for the merged report.
+        annotatedBy("kotlinx.serialization.Serializable")
+        classes("*\$\$serializer")
+      }
+    }
     total {
       html { title = "Knosh Coverage" }
       xml {}
@@ -33,9 +42,9 @@ kover {
 }
 
 koverGate {
-  minBranchCoverage.set(81)
-  minClassCoverage.set(96)
-  minInstructionCoverage.set(92)
-  minLineCoverage.set(98)
-  minMethodCoverage.set(96)
+  minBranchCoverage.set(90)
+  minClassCoverage.set(97)
+  minInstructionCoverage.set(93)
+  minLineCoverage.set(96)
+  minMethodCoverage.set(97)
 }

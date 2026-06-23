@@ -32,6 +32,22 @@ ktfmt {
   maxWidth.set(120)
 }
 
+kover {
+  reports {
+    filters {
+      excludes {
+        // Exclude code the kotlinx.serialization compiler plugin generates for @Serializable types
+        // (synthetic deserialization constructor, write$Self, the generated $serializer class, etc.).
+        // That code is not authored here and need not be covered by our tests. annotatedBy matches the
+        // @Serializable class itself; the "*$serializer" pattern catches the separate generated companion
+        // serializer class, which does not carry the annotation.
+        annotatedBy("kotlinx.serialization.Serializable")
+        classes("*\$\$serializer")
+      }
+    }
+  }
+}
+
 kotlin {
   // Use a specific Java version to make it easier to work in different environments.
   jvmToolchain(21)
