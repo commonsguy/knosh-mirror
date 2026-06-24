@@ -2,12 +2,12 @@ package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.api.InitResult
 import com.commonsware.knosh.api.initKnoshConfig
+import com.commonsware.knosh.common.RuntimeContext
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
-import okio.FileSystem
 
 /**
  * The command for creating a default Knosh configuration file.
@@ -23,7 +23,7 @@ import okio.FileSystem
  */
 internal class Init(
   private val executor: (Boolean, Map<String, String>) -> InitResult = { global, commands ->
-    initKnoshConfig(global, FileSystem.SYSTEM, commands)
+    initKnoshConfig(global, RuntimeContext(), commands)
   }
 ) : SuspendingCliktCommand() {
   /** Help text describing this command for agents and users. */

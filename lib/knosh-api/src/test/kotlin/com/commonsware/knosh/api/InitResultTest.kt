@@ -1,5 +1,6 @@
 package com.commonsware.knosh.api
 
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -10,13 +11,13 @@ import okio.fakefilesystem.FakeFileSystem
 
 val InitResultTest by testSuite {
   test("initKnoshConfig returns Success with a path") {
-    val result = initKnoshConfig(global = false, fileSystem = FakeFileSystem())
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = FakeFileSystem()))
 
     result.shouldBeInstanceOf<InitResult.Success>()
   }
 
   test("initKnoshConfig Success path is an okio.Path") {
-    val result = initKnoshConfig(global = false, fileSystem = FakeFileSystem())
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = FakeFileSystem()))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.path.toString().isNotEmpty() shouldBe true
@@ -29,34 +30,34 @@ val InitResultTest by testSuite {
   }
 
   test("initKnoshConfig with global=false returns InitResult.Success") {
-    val result = initKnoshConfig(global = false, fileSystem = FakeFileSystem())
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = FakeFileSystem()))
 
     result.shouldBeInstanceOf<InitResult.Success>()
   }
 
   test("initKnoshConfig with global=true sets agentsDir in Success") {
-    val result = initKnoshConfig(global = true, fileSystem = FakeFileSystem())
+    val result = initKnoshConfig(global = true, context = RuntimeContext(fileSystem = FakeFileSystem()))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.agentsDir.shouldNotBeNull()
   }
 
   test("initKnoshConfig with global=true sets commandsDir in Success") {
-    val result = initKnoshConfig(global = true, fileSystem = FakeFileSystem())
+    val result = initKnoshConfig(global = true, context = RuntimeContext(fileSystem = FakeFileSystem()))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.commandsDir.shouldNotBeNull()
   }
 
   test("initKnoshConfig with global=false leaves agentsDir null") {
-    val result = initKnoshConfig(global = false, fileSystem = FakeFileSystem())
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = FakeFileSystem()))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.agentsDir shouldBe null
   }
 
   test("initKnoshConfig with global=false leaves commandsDir null") {
-    val result = initKnoshConfig(global = false, fileSystem = FakeFileSystem())
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = FakeFileSystem()))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.commandsDir shouldBe null
@@ -80,7 +81,7 @@ val InitResultTest by testSuite {
   test("initKnoshConfig with global=true writes config and creates dirs using FakeFileSystem") {
     val fs = FakeFileSystem()
 
-    val result = initKnoshConfig(global = true, fileSystem = fs)
+    val result = initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.agentsDir.shouldNotBeNull()
@@ -90,7 +91,7 @@ val InitResultTest by testSuite {
   test("initKnoshConfig with global=false writes local config using FakeFileSystem") {
     val fs = FakeFileSystem()
 
-    val result = initKnoshConfig(global = false, fileSystem = fs)
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.agentsDir shouldBe null
@@ -100,9 +101,9 @@ val InitResultTest by testSuite {
   test("initKnoshConfig returns Failure using FakeFileSystem when config already exists") {
     val fs = FakeFileSystem()
 
-    initKnoshConfig(global = false, fileSystem = fs)
+    initKnoshConfig(global = false, context = RuntimeContext(fileSystem = fs))
 
-    val result = initKnoshConfig(global = false, fileSystem = fs)
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Failure>()
     result.message shouldContain "already exists"
@@ -111,9 +112,9 @@ val InitResultTest by testSuite {
   test("initKnoshConfig with global=true succeeds even when config already exists") {
     val fs = FakeFileSystem()
 
-    initKnoshConfig(global = true, fileSystem = fs)
+    initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
-    val result = initKnoshConfig(global = true, fileSystem = fs)
+    val result = initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Success>()
   }
@@ -121,9 +122,9 @@ val InitResultTest by testSuite {
   test("initKnoshConfig with global=true sets configWritten=false when config already existed") {
     val fs = FakeFileSystem()
 
-    initKnoshConfig(global = true, fileSystem = fs)
+    initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
-    val result = initKnoshConfig(global = true, fileSystem = fs)
+    val result = initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.configWritten shouldBe false
@@ -132,7 +133,7 @@ val InitResultTest by testSuite {
   test("initKnoshConfig with global=true sets configWritten=true on first run") {
     val fs = FakeFileSystem()
 
-    val result = initKnoshConfig(global = true, fileSystem = fs)
+    val result = initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.configWritten shouldBe true
@@ -141,9 +142,9 @@ val InitResultTest by testSuite {
   test("initKnoshConfig with global=false still returns Failure when config already exists") {
     val fs = FakeFileSystem()
 
-    initKnoshConfig(global = false, fileSystem = fs)
+    initKnoshConfig(global = false, context = RuntimeContext(fileSystem = fs))
 
-    val result = initKnoshConfig(global = false, fileSystem = fs)
+    val result = initKnoshConfig(global = false, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Failure>()
     result.message shouldContain "already exists"
@@ -153,7 +154,8 @@ val InitResultTest by testSuite {
     val fs = FakeFileSystem()
     val commands = mapOf("review-plan.md" to "---\ndescription: test\n---\nHello")
 
-    val result = initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+    val result =
+      initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs), prepackagedCommands = commands)
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.copiedCommands.size shouldBe 1
@@ -162,10 +164,11 @@ val InitResultTest by testSuite {
   test("initKnoshConfig installs missing prepackaged commands on subsequent run") {
     val fs = FakeFileSystem()
 
-    initKnoshConfig(global = true, fileSystem = fs)
+    initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
     val commands = mapOf("review-plan.md" to "content")
-    val result = initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+    val result =
+      initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs), prepackagedCommands = commands)
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.copiedCommands.size shouldBe 1
@@ -175,9 +178,10 @@ val InitResultTest by testSuite {
     val fs = FakeFileSystem()
     val commands = mapOf("review-plan.md" to "original")
 
-    initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+    initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs), prepackagedCommands = commands)
 
-    val result = initKnoshConfig(global = true, fileSystem = fs, prepackagedCommands = commands)
+    val result =
+      initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs), prepackagedCommands = commands)
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.copiedCommands shouldBe emptyList()
@@ -186,7 +190,7 @@ val InitResultTest by testSuite {
   test("initKnoshConfig returns empty copiedCommands when prepackagedCommands is empty") {
     val fs = FakeFileSystem()
 
-    val result = initKnoshConfig(global = true, fileSystem = fs)
+    val result = initKnoshConfig(global = true, context = RuntimeContext(fileSystem = fs))
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.copiedCommands shouldBe emptyList()
@@ -196,7 +200,8 @@ val InitResultTest by testSuite {
     val fs = FakeFileSystem()
     val commands = mapOf("review-plan.md" to "content")
 
-    val result = initKnoshConfig(global = false, fileSystem = fs, prepackagedCommands = commands)
+    val result =
+      initKnoshConfig(global = false, context = RuntimeContext(fileSystem = fs), prepackagedCommands = commands)
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.copiedCommands shouldBe emptyList()
@@ -206,7 +211,8 @@ val InitResultTest by testSuite {
     val fs = FakeFileSystem()
     val commands = mapOf("cmd1.md" to "content", "cmd2.md" to "more")
 
-    val result = initKnoshConfig(global = false, fileSystem = fs, prepackagedCommands = commands)
+    val result =
+      initKnoshConfig(global = false, context = RuntimeContext(fileSystem = fs), prepackagedCommands = commands)
 
     result.shouldBeInstanceOf<InitResult.Success>()
     result.copiedCommands shouldBe emptyList()

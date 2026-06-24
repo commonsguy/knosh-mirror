@@ -1,10 +1,10 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.RuntimeContext
 import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.IOException as OkioIOException
 import okio.Path
-import okio.Path.Companion.toPath
 
 private val prettyJson = Json {
   prettyPrint = true
@@ -14,27 +14,33 @@ private val prettyJson = Json {
 /**
  * The default agents directory for the global configuration: `~/.config/knosh/agents/`.
  *
+ * @param context the runtime context whose [RuntimeContext.userHome] anchors the path
+ * @return the default global agents directory path
  * @see createGlobalAgentsDir
  */
-public val defaultGlobalAgentsDir: Path = System.getProperty("user.home").toPath() / ".config" / "knosh" / "agents"
+public fun defaultGlobalAgentsDir(context: RuntimeContext): Path = context.userHome / ".config" / "knosh" / "agents"
 
 /**
  * The default commands directory for the global configuration: `~/.config/knosh/commands/`.
  *
+ * @param context the runtime context whose [RuntimeContext.userHome] anchors the path
+ * @return the default global commands directory path
  * @see createGlobalCommandsDir
  */
-public val defaultGlobalCommandsDir: Path = System.getProperty("user.home").toPath() / ".config" / "knosh" / "commands"
+public fun defaultGlobalCommandsDir(context: RuntimeContext): Path = context.userHome / ".config" / "knosh" / "commands"
 
 /**
  * Writes a JSON file containing all [KnoshConfig] defaults to the appropriate location.
  *
- * @param global when `true` writes to [defaultGlobalConfigFile]; when `false` writes to [defaultLocalConfigFile]
- * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param global when `true` writes to the global config file; when `false` writes to the local config file
+ * @param context the runtime context supplying the [FileSystem] and the home/working directories that anchor the
+ *   default config-file locations
  * @return the [Path] that was written
  * @throws ConfigInitException if the file already exists or a disk I/O error occurs
  */
-public fun writeDefaultConfig(global: Boolean, fileSystem: FileSystem = FileSystem.SYSTEM): Path {
-  val target = if (global) defaultGlobalConfigFile else defaultLocalConfigFile
+public fun writeDefaultConfig(global: Boolean, context: RuntimeContext): Path {
+  val target = if (global) defaultGlobalConfigFile(context) else defaultLocalConfigFile(context)
+  val fileSystem = context.fileSystem
 
   if (fileSystem.exists(target)) {
     throw ConfigInitException("Config file already exists: $target")
@@ -54,24 +60,24 @@ public fun writeDefaultConfig(global: Boolean, fileSystem: FileSystem = FileSyst
  *
  * This operation is idempotent: if the directory already exists the function succeeds silently.
  *
- * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param context the runtime context supplying the [FileSystem] and the home directory that anchors the directory
  * @return the [Path] of the created (or already-existing) directory
  * @throws ConfigInitException if a disk I/O error prevents directory creation
  */
-public fun createGlobalAgentsDir(fileSystem: FileSystem = FileSystem.SYSTEM): Path =
-  createDirectory(defaultGlobalAgentsDir, "agents", fileSystem)
+public fun createGlobalAgentsDir(context: RuntimeContext): Path =
+  createDirectory(defaultGlobalAgentsDir(context), "agents", context.fileSystem)
 
 /**
  * Creates the global commands directory, creating any missing parent directories.
  *
  * This operation is idempotent: if the directory already exists the function succeeds silently.
  *
- * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param context the runtime context supplying the [FileSystem] and the home directory that anchors the directory
  * @return the [Path] of the created (or already-existing) directory
  * @throws ConfigInitException if a disk I/O error prevents directory creation
  */
-public fun createGlobalCommandsDir(fileSystem: FileSystem = FileSystem.SYSTEM): Path =
-  createDirectory(defaultGlobalCommandsDir, "commands", fileSystem)
+public fun createGlobalCommandsDir(context: RuntimeContext): Path =
+  createDirectory(defaultGlobalCommandsDir(context), "commands", context.fileSystem)
 
 private fun createDirectory(target: Path, label: String, fileSystem: FileSystem): Path =
   try {

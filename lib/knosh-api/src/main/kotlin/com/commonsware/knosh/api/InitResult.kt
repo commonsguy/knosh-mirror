@@ -7,8 +7,8 @@ import com.commonsware.knosh.agents.defaultGlobalConfigFile
 import com.commonsware.knosh.agents.defaultLocalConfigFile
 import com.commonsware.knosh.agents.installPrepackagedCommands
 import com.commonsware.knosh.agents.writeDefaultConfig
+import com.commonsware.knosh.common.RuntimeContext
 import dev.drewhamilton.poko.Poko
-import okio.FileSystem
 import okio.Path
 
 /**
@@ -43,7 +43,8 @@ public sealed interface InitResult {
  *
  * @param global when `true` writes to the global config location and creates the agents and commands directories; when
  *   `false` writes to the local (project-level) config location only
- * @param fileSystem the [FileSystem] to use for all I/O
+ * @param context the runtime context supplying the [okio.FileSystem] and the home/working directories used for all I/O
+ *   and default config locations
  * @param prepackagedCommands a map of filename to content for each bundled command to install; only files that do not
  *   already exist in the commands directory are written
  * @return [InitResult.Success] with the config [Path], optional directory paths, whether the config was newly written,
@@ -51,10 +52,11 @@ public sealed interface InitResult {
  */
 public fun initKnoshConfig(
   global: Boolean,
-  fileSystem: FileSystem,
+  context: RuntimeContext,
   prepackagedCommands: Map<String, String> = emptyMap(),
 ): InitResult {
-  val configPath = if (global) defaultGlobalConfigFile else defaultLocalConfigFile
+  val fileSystem = context.fileSystem
+  val configPath = if (global) defaultGlobalConfigFile(context) else defaultLocalConfigFile(context)
 
   return try {
     val configWritten =
@@ -62,12 +64,12 @@ public fun initKnoshConfig(
         if (!global) return InitResult.Failure("Config file already exists: $configPath")
         false
       } else {
-        writeDefaultConfig(global, fileSystem)
+        writeDefaultConfig(global, context)
         true
       }
 
-    val agentsDir = if (global) createGlobalAgentsDir(fileSystem) else null
-    val commandsDir = if (global) createGlobalCommandsDir(fileSystem) else null
+    val agentsDir = if (global) createGlobalAgentsDir(context) else null
+    val commandsDir = if (global) createGlobalCommandsDir(context) else null
     val copied =
       when {
         commandsDir != null -> installPrepackagedCommands(prepackagedCommands, commandsDir, fileSystem)

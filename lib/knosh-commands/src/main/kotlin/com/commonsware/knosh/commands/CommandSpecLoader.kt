@@ -22,6 +22,8 @@ import okio.Path
  * @param knownToolNames registered tool names; entries for unknown tools in `permission:` blocks are silently ignored;
  *   `null` accepts all tool names
  * @param fileSystem the [FileSystem] used to read command files; defaults to [FileSystem.SYSTEM]
+ * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to
+ *   the current `user.home` system property
  * @throws CommandLoadException if any file has a load error
  */
 public fun loadCommandSpecs(
@@ -30,6 +32,7 @@ public fun loadCommandSpecs(
   reservedNames: Set<String>,
   knownToolNames: Set<String>? = null,
   fileSystem: FileSystem = FileSystem.SYSTEM,
+  userHome: String = System.getProperty("user.home"),
 ): List<CommandSpec> {
   if (!fileSystem.exists(commandsDir)) return emptyList()
 
@@ -45,7 +48,7 @@ public fun loadCommandSpecs(
   files.forEach { file ->
     val name = file.name.removeSuffix(".md")
 
-    when (val result = parseOne(name, file, knownAgentIds, reservedNames, knownToolNames, fileSystem)) {
+    when (val result = parseOne(name, file, knownAgentIds, reservedNames, knownToolNames, fileSystem, userHome)) {
       is ParseResult.Ok -> successes.add(result.command)
       is ParseResult.Err -> errors.add(result.error)
     }
@@ -110,6 +113,7 @@ private fun parseOne(
   reservedNames: Set<String>,
   knownToolNames: Set<String>?,
   fileSystem: FileSystem,
+  userHome: String,
 ): ParseResult {
   if (name in reservedNames) return ParseResult.Err(CommandLoadError.DuplicateName(name))
 
@@ -143,7 +147,7 @@ private fun parseOne(
 
   val permissionsSpec =
     try {
-      parsePermissionsYaml("Command '$name'", knownToolNames, Yaml.decodeYamlMapFromString(frontText))
+      parsePermissionsYaml("Command '$name'", knownToolNames, Yaml.decodeYamlMapFromString(frontText), userHome)
     } catch (e: PermissionsParseException) {
       return ParseResult.Err(CommandLoadError.Malformed(name, e.message ?: "invalid permission"))
     }

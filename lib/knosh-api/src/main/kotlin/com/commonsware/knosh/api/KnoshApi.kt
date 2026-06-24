@@ -201,7 +201,14 @@ public class KnoshApi(
     val (_, agentIds) = factory.listKnownAgentIds()
     val (_, commandsDir) = factory.resolveCommandsDir()
 
-    return loadCommandSpecs(commandsDir, agentIds, reservedNames, factory.knownToolNames, factory.context.fileSystem)
+    return loadCommandSpecs(
+      commandsDir,
+      agentIds,
+      reservedNames,
+      factory.knownToolNames,
+      factory.context.fileSystem,
+      factory.context.userHome.toString(),
+    )
   }
 
   /**

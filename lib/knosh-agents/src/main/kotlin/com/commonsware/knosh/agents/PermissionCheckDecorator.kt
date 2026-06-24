@@ -54,6 +54,7 @@ internal class PermissionCheckDecorator<A, B>(
   private val commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
   private val commandExternalDirectories: Map<String, Boolean> = emptyMap(),
   private val logFullToolCalls: Boolean = false,
+  private val userHome: String = System.getProperty("user.home"),
 ) : Tool<A, B>(argsType = wrapped.argsType, resultType = wrapped.resultType, descriptor = wrapped.descriptor) {
   private val logger = LoggerFactory.get("knosh.tool")
 
@@ -73,7 +74,7 @@ internal class PermissionCheckDecorator<A, B>(
     val paths = if (args is HasFilesystemPaths) args.getFilesystemPaths() else emptyList()
 
     for (path in paths) {
-      if (!isPathAllowed(path, agentConfig.externalDirectories)) {
+      if (!isPathAllowed(path, agentConfig.externalDirectories, userHome)) {
         fail("Path not permitted: $path")
       }
     }
@@ -114,7 +115,7 @@ internal class PermissionCheckDecorator<A, B>(
   private fun checkCommandPermissions(paths: List<String>) {
     if (commandExternalDirectories.isNotEmpty()) {
       for (path in paths) {
-        if (!isPathAllowed(path, commandExternalDirectories)) {
+        if (!isPathAllowed(path, commandExternalDirectories, userHome)) {
           fail("Path not permitted by command: $path")
         }
       }

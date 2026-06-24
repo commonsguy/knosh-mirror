@@ -154,7 +154,12 @@ public class AIAgentFactory(
     get() = toolSet.knownToolNames
 
   private val knoshConfigDeferred: Deferred<KnoshConfig> = scope.async {
-    loadKnoshConfig(fileSystem = fileSystem, dispatcher = dispatcher)
+    loadKnoshConfig(
+      globalConfigFile = defaultGlobalConfigFile(context),
+      localConfigFile = defaultLocalConfigFile(context),
+      fileSystem = fileSystem,
+      dispatcher = dispatcher,
+    )
   }
   private val toolSet = KnoshToolSet(dispatcher, context)
   private val ollamaBaseHttpClient: HttpClient = ollamaHttpClientFactory()
@@ -174,7 +179,6 @@ public class AIAgentFactory(
    *   file's temperature value is used; overrides the agent config value when provided
    * @param commandPermissions per-tool permission rules from a file-defined command; empty when absent
    * @param commandExternalDirectories external directory access rules from a file-defined command; empty when absent
-   * @param envLookup a function for reading environment variables; defaults to [System.getenv]; override in tests
    * @param onMetrics optional callback invoked with accumulated [AgentRunMetrics] when the run completes; `null` to
    *   disable metrics collection
    * @param onStatus optional callback invoked with each [AgentStatus] as the run progresses; `null` to disable status
@@ -184,7 +188,7 @@ public class AIAgentFactory(
    *   required API key
    * @throws KnoshConfigException if the global config file exists but cannot be read or parsed
    */
-  @Suppress("detekt:LongParameterList") // test-injection params (testPromptExecutor, envLookup) cannot be
+  @Suppress("detekt:LongParameterList") // test-injection param (testPromptExecutor) cannot be
   // grouped with functional params without a circular dependency
   public suspend fun buildAgent(
     agentId: String,
@@ -195,7 +199,6 @@ public class AIAgentFactory(
     temperature: Double? = null,
     commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
     commandExternalDirectories: Map<String, Boolean> = emptyMap(),
-    envLookup: (String) -> String? = System::getenv,
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> =
@@ -209,7 +212,6 @@ public class AIAgentFactory(
       temperature = temperature,
       commandPermissions = commandPermissions,
       commandExternalDirectories = commandExternalDirectories,
-      envLookup = envLookup,
       onMetrics = onMetrics,
       onStatus = onStatus,
     )
@@ -233,9 +235,9 @@ public class AIAgentFactory(
    */
   public suspend fun validateDefaultAgent(agentId: String) {
     val knoshConfig = knoshConfigDeferred.await()
-    val agentsDir = expandHome(knoshConfig.agentsDir).toPath()
+    val agentsDir = expandHome(knoshConfig.agentsDir, context.userHome.toString()).toPath()
 
-    loadAgentConfig(agentId, knownToolNames, agentsDir, fileSystem)
+    loadAgentConfig(agentId, knownToolNames, agentsDir, fileSystem, context.userHome.toString())
   }
 
   @Suppress("detekt:LongParameterList", "detekt:CyclomaticComplexMethod")
@@ -249,15 +251,15 @@ public class AIAgentFactory(
     temperature: Double? = null,
     commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
     commandExternalDirectories: Map<String, Boolean> = emptyMap(),
-    envLookup: (String) -> String? = System::getenv,
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> {
     val knoshConfig = testKnoshConfig ?: knoshConfigDeferred.await()
-    val agentsDir = expandHome(knoshConfig.agentsDir).toPath()
-    val agentConfig = loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir, fileSystem)
+    val agentsDir = expandHome(knoshConfig.agentsDir, context.userHome.toString()).toPath()
+    val agentConfig =
+      loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir, fileSystem, context.userHome.toString())
     val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
-    val promptExecutor = testPromptExecutor ?: buildMultiLLMPromptExecutor(knoshConfig, llmProvider, envLookup)
+    val promptExecutor = testPromptExecutor ?: buildMultiLLMPromptExecutor(knoshConfig, llmProvider)
 
     return AIAgent(
       promptExecutor = promptExecutor,
@@ -277,8 +279,8 @@ public class AIAgentFactory(
         assembleSystemPrompt(
           listOf(agentConfig.systemPrompt) +
             loadAgentsMarkdown(
-              configDir = System.getProperty("user.home").toPath() / ".config" / "knosh",
-              workingDir = System.getProperty("user.dir").toPath(),
+              configDir = context.userHome / ".config" / "knosh",
+              workingDir = context.workingDir,
               fileSystem = fileSystem,
             )
         ),
@@ -293,22 +295,18 @@ public class AIAgentFactory(
     }
   }
 
-  private fun buildMultiLLMPromptExecutor(
-    knoshConfig: KnoshConfig,
-    llmProvider: LLMProvider,
-    envLookup: (String) -> String?,
-  ): PromptExecutor {
+  private fun buildMultiLLMPromptExecutor(knoshConfig: KnoshConfig, llmProvider: LLMProvider): PromptExecutor {
     val entries = buildList {
       add(
         LLMProvider.Ollama to OllamaClient(httpClientFactory = ollamaHttpClientFactory, baseUrl = knoshConfig.ollamaURL)
       )
-      optionalApiKey(knoshConfig.anthropicApiKey, "ANTHROPIC_API_KEY", envLookup)?.let {
+      optionalApiKey(knoshConfig.anthropicApiKey, "ANTHROPIC_API_KEY", context.envLookup)?.let {
         add(LLMProvider.Anthropic to AnthropicLLMClient(it))
       }
-      optionalApiKey(knoshConfig.mistralApiKey, "MISTRAL_API_KEY", envLookup)?.let {
+      optionalApiKey(knoshConfig.mistralApiKey, "MISTRAL_API_KEY", context.envLookup)?.let {
         add(LLMProvider.MistralAI to MistralAILLMClient(it))
       }
-      optionalApiKey(knoshConfig.openAiApiKey, "OPENAI_API_KEY", envLookup)?.let {
+      optionalApiKey(knoshConfig.openAiApiKey, "OPENAI_API_KEY", context.envLookup)?.let {
         add(LLMProvider.OpenAI to OpenAILLMClient(it))
       }
     }
@@ -324,7 +322,7 @@ public class AIAgentFactory(
           // named when() branches above; do not add it here.
           else -> error("Unreachable: provider $llmProvider is keyless but not in entries")
         }
-      requireApiKey(null, envVarName, providerName, envLookup)
+      requireApiKey(null, envVarName, providerName, context.envLookup)
     }
 
     return MultiLLMPromptExecutor(entries.toMap())
@@ -343,7 +341,7 @@ public class AIAgentFactory(
   public suspend fun listAgents(): Pair<String, List<AgentEntryResult>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = expandHome(agentsDirStr).toPath()
+    val agentsDir = expandHome(agentsDirStr, context.userHome.toString()).toPath()
 
     return Pair(agentsDirStr, listAgentEntries(agentsDir, fileSystem))
   }
@@ -359,7 +357,7 @@ public class AIAgentFactory(
   public suspend fun listKnownAgentIds(): Pair<String, Set<String>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = expandHome(agentsDirStr).toPath()
+    val agentsDir = expandHome(agentsDirStr, context.userHome.toString()).toPath()
     val ids =
       listAgentEntries(agentsDir, fileSystem).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }.toSet()
 
@@ -374,7 +372,7 @@ public class AIAgentFactory(
   public suspend fun resolveCommandsDir(): Pair<String, Path> {
     val knoshConfig = knoshConfigDeferred.await()
     val dirStr = knoshConfig.commandsDir
-    val dir = expandHome(dirStr).toPath()
+    val dir = expandHome(dirStr, context.userHome.toString()).toPath()
 
     return Pair(dirStr, dir)
   }
@@ -389,9 +387,12 @@ public class AIAgentFactory(
   public suspend fun listAgentPermissions(): Pair<String, List<AgentPermissionsEntry>> {
     val knoshConfig = knoshConfigDeferred.await()
     val agentsDirStr = knoshConfig.agentsDir
-    val agentsDir = expandHome(agentsDirStr).toPath()
+    val agentsDir = expandHome(agentsDirStr, context.userHome.toString()).toPath()
 
-    return Pair(agentsDirStr, listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames, fileSystem))
+    return Pair(
+      agentsDirStr,
+      listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames, fileSystem, context.userHome.toString()),
+    )
   }
 
   override fun close() {

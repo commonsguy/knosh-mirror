@@ -1,5 +1,6 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -9,106 +10,119 @@ import okio.fakefilesystem.FakeFileSystem
 val ConfigInitializerTest by testSuite {
   test("writeDefaultConfig(global = false) writes to defaultLocalConfigFile by default") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    val result = writeDefaultConfig(global = false, fileSystem = fs)
+    val result = writeDefaultConfig(global = false, context = ctx)
 
-    result shouldBe defaultLocalConfigFile
-    fs.exists(defaultLocalConfigFile) shouldBe true
+    result shouldBe defaultLocalConfigFile(ctx)
+    fs.exists(defaultLocalConfigFile(ctx)) shouldBe true
   }
 
   test("writeDefaultConfig(global = true) writes to defaultGlobalConfigFile by default") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    val result = writeDefaultConfig(global = true, fileSystem = fs)
+    val result = writeDefaultConfig(global = true, context = ctx)
 
-    result shouldBe defaultGlobalConfigFile
-    fs.exists(defaultGlobalConfigFile) shouldBe true
+    result shouldBe defaultGlobalConfigFile(ctx)
+    fs.exists(defaultGlobalConfigFile(ctx)) shouldBe true
   }
 
   test("writeDefaultConfig file contains agentsDir default") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    writeDefaultConfig(global = false, fileSystem = fs)
+    writeDefaultConfig(global = false, context = ctx)
 
-    fs.read(defaultLocalConfigFile) { readUtf8() } shouldContain "agentsDir"
+    fs.read(defaultLocalConfigFile(ctx)) { readUtf8() } shouldContain "agentsDir"
   }
 
   test("writeDefaultConfig file contains ollamaURL default") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    writeDefaultConfig(global = false, fileSystem = fs)
+    writeDefaultConfig(global = false, context = ctx)
 
-    fs.read(defaultLocalConfigFile) { readUtf8() } shouldContain "ollamaURL"
+    fs.read(defaultLocalConfigFile(ctx)) { readUtf8() } shouldContain "ollamaURL"
   }
 
   test("writeDefaultConfig throws ConfigInitException when file already exists") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    fs.createDirectories(defaultLocalConfigFile.parent!!)
-    fs.write(defaultLocalConfigFile) { writeUtf8("{}") }
+    fs.createDirectories(defaultLocalConfigFile(ctx).parent!!)
+    fs.write(defaultLocalConfigFile(ctx)) { writeUtf8("{}") }
 
-    val ex = shouldThrow<ConfigInitException> { writeDefaultConfig(global = false, fileSystem = fs) }
+    val ex = shouldThrow<ConfigInitException> { writeDefaultConfig(global = false, context = ctx) }
 
     ex.message shouldContain "already exists"
   }
 
   test("writeDefaultConfig creates parent directories when they do not exist") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    writeDefaultConfig(global = true, fileSystem = fs)
+    writeDefaultConfig(global = true, context = ctx)
 
-    fs.exists(defaultGlobalConfigFile) shouldBe true
+    fs.exists(defaultGlobalConfigFile(ctx)) shouldBe true
   }
 
   test("createGlobalAgentsDir creates the directory when it does not exist") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    val result = createGlobalAgentsDir(fileSystem = fs)
+    val result = createGlobalAgentsDir(ctx)
 
-    result shouldBe defaultGlobalAgentsDir
-    fs.exists(defaultGlobalAgentsDir) shouldBe true
+    result shouldBe defaultGlobalAgentsDir(ctx)
+    fs.exists(defaultGlobalAgentsDir(ctx)) shouldBe true
   }
 
   test("createGlobalAgentsDir is idempotent when directory already exists") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    fs.createDirectories(defaultGlobalAgentsDir)
+    fs.createDirectories(defaultGlobalAgentsDir(ctx))
 
-    val result = createGlobalAgentsDir(fileSystem = fs)
+    val result = createGlobalAgentsDir(ctx)
 
-    result shouldBe defaultGlobalAgentsDir
-    fs.exists(defaultGlobalAgentsDir) shouldBe true
+    result shouldBe defaultGlobalAgentsDir(ctx)
+    fs.exists(defaultGlobalAgentsDir(ctx)) shouldBe true
   }
 
-  test("defaultGlobalAgentsDir path contains 'agents'") { defaultGlobalAgentsDir.toString() shouldContain "agents" }
+  test("defaultGlobalAgentsDir path contains 'agents'") {
+    defaultGlobalAgentsDir(RuntimeContext()).toString() shouldContain "agents"
+  }
 
   test("createGlobalCommandsDir creates the directory") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    val path = createGlobalCommandsDir(fileSystem = fs)
+    val path = createGlobalCommandsDir(ctx)
 
-    path shouldBe defaultGlobalCommandsDir
-    fs.exists(defaultGlobalCommandsDir) shouldBe true
+    path shouldBe defaultGlobalCommandsDir(ctx)
+    fs.exists(defaultGlobalCommandsDir(ctx)) shouldBe true
   }
 
   test("createGlobalCommandsDir is idempotent when directory already exists") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    fs.createDirectories(defaultGlobalCommandsDir)
+    fs.createDirectories(defaultGlobalCommandsDir(ctx))
 
-    val path = createGlobalCommandsDir(fileSystem = fs)
+    val path = createGlobalCommandsDir(ctx)
 
-    path shouldBe defaultGlobalCommandsDir
-    fs.exists(defaultGlobalCommandsDir) shouldBe true
+    path shouldBe defaultGlobalCommandsDir(ctx)
+    fs.exists(defaultGlobalCommandsDir(ctx)) shouldBe true
   }
 
   test("defaultGlobalCommandsDir path contains 'commands'") {
-    defaultGlobalCommandsDir.toString() shouldContain "commands"
+    defaultGlobalCommandsDir(RuntimeContext()).toString() shouldContain "commands"
   }
 
   test("installPrepackagedCommands writes missing files to the commands directory") {
     val fs = FakeFileSystem()
-    val dir = defaultGlobalCommandsDir
+    val ctx = RuntimeContext(fileSystem = fs)
+    val dir = defaultGlobalCommandsDir(ctx)
 
     fs.createDirectories(dir)
 
@@ -121,7 +135,8 @@ val ConfigInitializerTest by testSuite {
 
   test("installPrepackagedCommands does not overwrite an existing file") {
     val fs = FakeFileSystem()
-    val dir = defaultGlobalCommandsDir
+    val ctx = RuntimeContext(fileSystem = fs)
+    val dir = defaultGlobalCommandsDir(ctx)
 
     fs.createDirectories(dir)
     fs.write(dir / "review-plan.md") { writeUtf8("original") }
@@ -134,7 +149,8 @@ val ConfigInitializerTest by testSuite {
 
   test("installPrepackagedCommands returns empty list when commands map is empty") {
     val fs = FakeFileSystem()
-    val dir = defaultGlobalCommandsDir
+    val ctx = RuntimeContext(fileSystem = fs)
+    val dir = defaultGlobalCommandsDir(ctx)
 
     fs.createDirectories(dir)
 
@@ -145,7 +161,8 @@ val ConfigInitializerTest by testSuite {
 
   test("installPrepackagedCommands copies only the missing files when some already exist") {
     val fs = FakeFileSystem()
-    val dir = defaultGlobalCommandsDir
+    val ctx = RuntimeContext(fileSystem = fs)
+    val dir = defaultGlobalCommandsDir(ctx)
 
     fs.createDirectories(dir)
     fs.write(dir / "existing.md") { writeUtf8("keep") }
@@ -158,16 +175,18 @@ val ConfigInitializerTest by testSuite {
 
   test("writeDefaultConfig(global = true) creates parent directories for global config") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    writeDefaultConfig(global = true, fileSystem = fs)
+    writeDefaultConfig(global = true, context = ctx)
 
-    fs.exists(defaultGlobalConfigFile.parent!!) shouldBe true
-    fs.exists(defaultGlobalConfigFile) shouldBe true
+    fs.exists(defaultGlobalConfigFile(ctx).parent!!) shouldBe true
+    fs.exists(defaultGlobalConfigFile(ctx)) shouldBe true
   }
 
   test("installPrepackagedCommands throws ConfigInitException when a write fails") {
     val fs = FakeFileSystem()
-    val dir = defaultGlobalCommandsDir
+    val ctx = RuntimeContext(fileSystem = fs)
+    val dir = defaultGlobalCommandsDir(ctx)
 
     fs.createDirectories(dir)
 

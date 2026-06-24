@@ -1,5 +1,6 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -101,10 +102,11 @@ val ToolLimitsConfigTest by testSuite {
 
   test("writeDefaultConfig includes the toolLimits defaults") {
     val fs = FakeFileSystem()
+    val ctx = RuntimeContext(fileSystem = fs)
 
-    writeDefaultConfig(global = false, fileSystem = fs)
+    writeDefaultConfig(global = false, context = ctx)
 
-    val text = fs.read(defaultLocalConfigFile) { readUtf8() }
+    val text = fs.read(defaultLocalConfigFile(ctx)) { readUtf8() }
 
     text shouldContain "toolLimits"
     text shouldContain "webFetchMaxBytes"

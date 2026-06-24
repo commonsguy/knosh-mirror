@@ -187,7 +187,7 @@ val AIAgentFactoryTest by testSuite {
       writeUtf8("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
     }
 
-    val agent = factory.buildAgent("ollama-agent", testPromptExecutor = CapturingPromptExecutor(), envLookup = { null })
+    val agent = factory.buildAgent("ollama-agent", testPromptExecutor = CapturingPromptExecutor())
 
     agent.run("hello") shouldBe "mock response"
   }
@@ -292,7 +292,12 @@ val AIAgentFactoryTest by testSuite {
       writeUtf8("---\nmodel: ollama/test-model\n---\nYou are a test assistant.")
     }
 
-    val agent = factory.buildAgent("ollama-agent", envLookup = { null })
+    val nullEnvFactory =
+      AIAgentFactory(
+        CoroutineScope(SupervisorJob()),
+        context = RuntimeContext(fileSystem = fakeFs, envLookup = { null }),
+      )
+    val agent = nullEnvFactory.buildAgent("ollama-agent")
 
     agent.agentConfig.maxAgentIterations shouldBe 50
   }
@@ -303,11 +308,16 @@ val AIAgentFactoryTest by testSuite {
       writeUtf8("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
     }
 
-    val agent =
-      factory.buildAgent(
-        "anthropic-agent",
-        envLookup = { varName -> if (varName == "ANTHROPIC_API_KEY") "sk-fake" else null },
+    val keyedFactory =
+      AIAgentFactory(
+        CoroutineScope(SupervisorJob()),
+        context =
+          RuntimeContext(
+            fileSystem = fakeFs,
+            envLookup = { varName -> if (varName == "ANTHROPIC_API_KEY") "sk-fake" else null },
+          ),
       )
+    val agent = keyedFactory.buildAgent("anthropic-agent")
 
     agent.agentConfig.maxAgentIterations shouldBe 50
   }
@@ -318,11 +328,16 @@ val AIAgentFactoryTest by testSuite {
       writeUtf8("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
     }
 
-    val agent =
-      factory.buildAgent(
-        "mistral-agent",
-        envLookup = { varName -> if (varName == "MISTRAL_API_KEY") "sk-fake" else null },
+    val keyedFactory =
+      AIAgentFactory(
+        CoroutineScope(SupervisorJob()),
+        context =
+          RuntimeContext(
+            fileSystem = fakeFs,
+            envLookup = { varName -> if (varName == "MISTRAL_API_KEY") "sk-fake" else null },
+          ),
       )
+    val agent = keyedFactory.buildAgent("mistral-agent")
 
     agent.agentConfig.maxAgentIterations shouldBe 50
   }
@@ -331,11 +346,16 @@ val AIAgentFactoryTest by testSuite {
     fakeFs.createDirectories(agentsDir)
     fakeFs.write(agentsDir / "openai-agent.md") { writeUtf8("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.") }
 
-    val agent =
-      factory.buildAgent(
-        "openai-agent",
-        envLookup = { varName -> if (varName == "OPENAI_API_KEY") "sk-fake" else null },
+    val keyedFactory =
+      AIAgentFactory(
+        CoroutineScope(SupervisorJob()),
+        context =
+          RuntimeContext(
+            fileSystem = fakeFs,
+            envLookup = { varName -> if (varName == "OPENAI_API_KEY") "sk-fake" else null },
+          ),
       )
+    val agent = keyedFactory.buildAgent("openai-agent")
 
     agent.agentConfig.maxAgentIterations shouldBe 50
   }
@@ -348,10 +368,14 @@ val AIAgentFactoryTest by testSuite {
     noKeyFs.write(noKeyAgentsDir / "anthropic-agent.md") {
       writeUtf8("---\nmodel: anthropic/claude-haiku-4-5\n---\nSystem prompt.")
     }
-    val noKeyFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), context = RuntimeContext(fileSystem = noKeyFs))
+    val noKeyFactory =
+      AIAgentFactory(
+        CoroutineScope(SupervisorJob()),
+        context = RuntimeContext(fileSystem = noKeyFs, envLookup = { null }),
+      )
 
     shouldThrow<AgentConfigException> {
-        noKeyFactory.buildAgentInternal("anthropic-agent", testKnoshConfig = KnoshConfig(), envLookup = { null })
+        noKeyFactory.buildAgentInternal("anthropic-agent", testKnoshConfig = KnoshConfig())
       }
       .message shouldContain "ANTHROPIC_API_KEY"
   }
@@ -364,10 +388,14 @@ val AIAgentFactoryTest by testSuite {
     noKeyFs.write(noKeyAgentsDir / "openai-agent.md") {
       writeUtf8("---\nmodel: openai/gpt-4o-mini\n---\nSystem prompt.")
     }
-    val noKeyFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), context = RuntimeContext(fileSystem = noKeyFs))
+    val noKeyFactory =
+      AIAgentFactory(
+        CoroutineScope(SupervisorJob()),
+        context = RuntimeContext(fileSystem = noKeyFs, envLookup = { null }),
+      )
 
     shouldThrow<AgentConfigException> {
-        noKeyFactory.buildAgentInternal("openai-agent", testKnoshConfig = KnoshConfig(), envLookup = { null })
+        noKeyFactory.buildAgentInternal("openai-agent", testKnoshConfig = KnoshConfig())
       }
       .message shouldContain "OPENAI_API_KEY"
   }
@@ -380,10 +408,14 @@ val AIAgentFactoryTest by testSuite {
     noKeyFs.write(noKeyAgentsDir / "mistral-agent.md") {
       writeUtf8("---\nmodel: mistral/mistral-small-latest\n---\nSystem prompt.")
     }
-    val noKeyFactory = AIAgentFactory(CoroutineScope(SupervisorJob()), context = RuntimeContext(fileSystem = noKeyFs))
+    val noKeyFactory =
+      AIAgentFactory(
+        CoroutineScope(SupervisorJob()),
+        context = RuntimeContext(fileSystem = noKeyFs, envLookup = { null }),
+      )
 
     shouldThrow<AgentConfigException> {
-        noKeyFactory.buildAgentInternal("mistral-agent", testKnoshConfig = KnoshConfig(), envLookup = { null })
+        noKeyFactory.buildAgentInternal("mistral-agent", testKnoshConfig = KnoshConfig())
       }
       .message shouldContain "MISTRAL_API_KEY"
   }

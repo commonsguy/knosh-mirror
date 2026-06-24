@@ -12,10 +12,17 @@ import net.mamoe.yamlkt.YamlMap
  * @param source a human-readable source identifier used in error messages (e.g. `"Agent 'my-agent'"`)
  * @param knownToolNames registered tool names; entries for unknown tools are discarded; `null` accepts all
  * @param yamlMap the decoded YAML frontmatter map to read the `permission:` key from
+ * @param userHome the home directory used to expand `~`/`$HOME` in `external_directory` patterns; defaults to the
+ *   `user.home` system property
  * @return the parsed [PermissionsSpec]
  * @throws PermissionsParseException if any permission value is invalid (e.g. `"ask"` or unknown string)
  */
-public fun parsePermissionsYaml(source: String, knownToolNames: Set<String>?, yamlMap: YamlMap): PermissionsSpec {
+public fun parsePermissionsYaml(
+  source: String,
+  knownToolNames: Set<String>?,
+  yamlMap: YamlMap,
+  userHome: String = System.getProperty("user.home"),
+): PermissionsSpec {
   val permissionElement = yamlMap["permission"] as? YamlMap ?: return PermissionsSpec(emptyMap(), emptyMap())
   val permissions = mutableMapOf<String, List<ToolPermission>>()
   val externalDirectories = mutableMapOf<String, Boolean>()
@@ -24,7 +31,8 @@ public fun parsePermissionsYaml(source: String, knownToolNames: Set<String>?, ya
     val key = (keyElement as? YamlLiteral)?.content ?: continue
 
     when {
-      key == "external_directory" -> externalDirectories.putAll(parseExternalDirectories(source, valueElement))
+      key == "external_directory" ->
+        externalDirectories.putAll(parseExternalDirectories(source, valueElement, userHome))
 
       knownToolNames == null || key in knownToolNames ->
         when (valueElement) {
@@ -44,7 +52,7 @@ public fun parsePermissionsYaml(source: String, knownToolNames: Set<String>?, ya
   return PermissionsSpec(permissions, externalDirectories)
 }
 
-private fun parseExternalDirectories(source: String, valueElement: Any?): Map<String, Boolean> {
+private fun parseExternalDirectories(source: String, valueElement: Any?, userHome: String): Map<String, Boolean> {
   if (valueElement !is YamlMap) {
     throw PermissionsParseException("$source has invalid 'external_directory' permission: expected a map of patterns")
   }
@@ -56,7 +64,7 @@ private fun parseExternalDirectories(source: String, valueElement: Any?): Map<St
     val isAllowed =
       parseIsAllowed(source, "external_directory", pattern, (permElement as? YamlLiteral)?.content.orEmpty())
 
-    result[expandHome(pattern)] = isAllowed
+    result[expandHome(pattern, userHome)] = isAllowed
   }
 
   return result

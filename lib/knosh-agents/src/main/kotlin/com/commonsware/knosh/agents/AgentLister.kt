@@ -121,15 +121,18 @@ public class AgentPermissionsEntry(
  * @param knownToolNames the set of tool names registered in the application; permission entries for unknown tool names
  *   are silently ignored (delegated to [loadAgentConfig])
  * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to
+ *   the current `user.home` system property
  * @return a list of [AgentPermissionsEntry] values sorted by agent name
  */
 internal fun listAgentPermissionsEntries(
   agentsDir: Path,
   knownToolNames: Set<String>,
   fileSystem: FileSystem = FileSystem.SYSTEM,
+  userHome: String = System.getProperty("user.home"),
 ): List<AgentPermissionsEntry> =
   listAgentEntries(agentsDir, fileSystem).filterIsInstance<AgentEntryResult.Valid>().mapNotNull { result ->
-    runCatching { loadAgentConfig(result.entry.name, knownToolNames, agentsDir, fileSystem) }
+    runCatching { loadAgentConfig(result.entry.name, knownToolNames, agentsDir, fileSystem, userHome) }
       .getOrNull()
       ?.let { config -> AgentPermissionsEntry(result.entry.name, config.permissions) }
   }

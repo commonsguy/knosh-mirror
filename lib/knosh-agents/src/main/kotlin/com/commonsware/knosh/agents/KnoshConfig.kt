@@ -1,5 +1,6 @@
 package com.commonsware.knosh.agents
 
+import com.commonsware.knosh.common.RuntimeContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,7 +13,6 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import okio.FileSystem
 import okio.IOException as OkioIOException
 import okio.Path
-import okio.Path.Companion.toPath
 
 private const val DEFAULT_GLOB_MAX_FILES = 100
 private const val DEFAULT_GREP_MAX_MATCHES = 100
@@ -58,15 +58,26 @@ internal data class KnoshConfig(
 
 private val json = Json { ignoreUnknownKeys = true }
 
-/** The default global config file location: `~/.config/knosh/knosh.json`. */
-public val defaultGlobalConfigFile: Path = System.getProperty("user.home").toPath() / ".config" / "knosh" / "knosh.json"
+/**
+ * The default global config file location: `~/.config/knosh/knosh.json`.
+ *
+ * @param context the runtime context whose [RuntimeContext.userHome] anchors the path
+ * @return the default global config file path
+ */
+public fun defaultGlobalConfigFile(context: RuntimeContext): Path =
+  context.userHome / ".config" / "knosh" / "knosh.json"
 
-/** The default local config file location: `.knosh.json` in the current working directory. */
-public val defaultLocalConfigFile: Path = System.getProperty("user.dir").toPath() / ".knosh.json"
+/**
+ * The default local config file location: `.knosh.json` in the current working directory.
+ *
+ * @param context the runtime context whose [RuntimeContext.workingDir] anchors the path
+ * @return the default local config file path
+ */
+public fun defaultLocalConfigFile(context: RuntimeContext): Path = context.workingDir / ".knosh.json"
 
 internal suspend fun loadKnoshConfig(
-  globalConfigFile: Path = defaultGlobalConfigFile,
-  localConfigFile: Path = defaultLocalConfigFile,
+  globalConfigFile: Path,
+  localConfigFile: Path,
   fileSystem: FileSystem = FileSystem.SYSTEM,
   dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ): KnoshConfig =

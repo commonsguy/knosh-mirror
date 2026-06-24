@@ -2,15 +2,14 @@ package com.commonsware.knosh.common
 
 private const val HOME_PREFIX = $$"$HOME"
 
-private val userHome: String = System.getProperty("user.home")
-
 /**
  * Expands `~` and `$HOME` prefixes in [path] to the current user's home directory.
  *
  * @param path the path string to expand
+ * @param userHome the home directory to expand to; defaults to the `user.home` system property
  * @return the expanded path
  */
-public fun expandHome(path: String): String =
+public fun expandHome(path: String, userHome: String = System.getProperty("user.home")): String =
   when {
     path == "~" -> userHome
     path.startsWith("~/") -> userHome + path.substring(1)
@@ -30,14 +29,20 @@ public fun expandHome(path: String): String =
  *
  * @param receivedPath the path received by the tool call
  * @param externalDirectories the pre-expanded permission map
+ * @param userHome the home directory used to expand `~`/`$HOME` in [receivedPath]; defaults to the `user.home` system
+ *   property
  */
-public fun isPathAllowed(receivedPath: String, externalDirectories: Map<String, Boolean>): Boolean {
+public fun isPathAllowed(
+  receivedPath: String,
+  externalDirectories: Map<String, Boolean>,
+  userHome: String = System.getProperty("user.home"),
+): Boolean {
   val looksAbsolute =
     receivedPath.startsWith("/") || receivedPath.startsWith("~") || receivedPath.startsWith(HOME_PREFIX)
 
   if (!looksAbsolute) return true
 
-  return checkDirectoryRules(expandHome(receivedPath), externalDirectories)
+  return checkDirectoryRules(expandHome(receivedPath, userHome), externalDirectories)
 }
 
 private fun checkDirectoryRules(expandedPath: String, externalDirectories: Map<String, Boolean>): Boolean {

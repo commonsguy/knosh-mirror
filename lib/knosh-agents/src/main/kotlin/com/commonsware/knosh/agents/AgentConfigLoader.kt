@@ -23,6 +23,8 @@ private const val DEFAULT_CONTEXT_LENGTH = 131_072L
  *   are silently ignored
  * @param agentsDir the directory containing agent Markdown files
  * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to
+ *   the current `user.home` system property
  * @return the parsed [AgentConfig]
  * @throws AgentConfigException if the file does not exist, has no frontmatter, has missing or invalid properties, or
  *   the agent is disabled
@@ -32,6 +34,7 @@ internal fun loadAgentConfig(
   knownToolNames: Set<String>,
   agentsDir: Path,
   fileSystem: FileSystem = FileSystem.SYSTEM,
+  userHome: String = System.getProperty("user.home"),
 ): AgentConfig {
   val file = agentsDir / "$agentId.md"
 
@@ -39,10 +42,10 @@ internal fun loadAgentConfig(
     throw AgentConfigException("Agent configuration file not found: $file")
   }
 
-  return parseContent(agentId, fileSystem.read(file) { readUtf8() }, knownToolNames)
+  return parseContent(agentId, fileSystem.read(file) { readUtf8() }, knownToolNames, userHome)
 }
 
-private fun parseContent(agentId: String, content: String, knownToolNames: Set<String>): AgentConfig {
+private fun parseContent(agentId: String, content: String, knownToolNames: Set<String>, userHome: String): AgentConfig {
   val (frontmatter, body) =
     extractFrontmatter(content) ?: throw AgentConfigException("Agent '$agentId' configuration file has no frontmatter")
 
@@ -56,10 +59,16 @@ private fun parseContent(agentId: String, content: String, knownToolNames: Set<S
       )
     }
 
-  return parseYaml(agentId, yamlMap, body, knownToolNames)
+  return parseYaml(agentId, yamlMap, body, knownToolNames, userHome)
 }
 
-private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownToolNames: Set<String>): AgentConfig {
+private fun parseYaml(
+  agentId: String,
+  yamlMap: YamlMap,
+  body: String,
+  knownToolNames: Set<String>,
+  userHome: String,
+): AgentConfig {
   val disable = (yamlMap["disable"] as? YamlLiteral)?.content?.toBooleanStrictOrNull() ?: false
 
   if (disable) {
@@ -72,7 +81,7 @@ private fun parseYaml(agentId: String, yamlMap: YamlMap, body: String, knownTool
   val description = (yamlMap["description"] as? YamlLiteral)?.content
   val permissionsResult =
     try {
-      parsePermissionsYaml("Agent '$agentId'", knownToolNames, yamlMap)
+      parsePermissionsYaml("Agent '$agentId'", knownToolNames, yamlMap, userHome)
     } catch (e: PermissionsParseException) {
       throw AgentConfigException(e.message ?: "permission parse error", e)
     }
