@@ -3,6 +3,7 @@ package com.commonsware.knosh.agents
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.fail
 import ai.koog.http.client.ktor.KtorKoogHttpClient
+import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.LLModelDefinitions
 import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
 import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
@@ -33,23 +34,37 @@ import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 
-private val providers =
-  mapOf(
-    "anthropic" to LLMProvider.Anthropic,
-    "mistral" to LLMProvider.MistralAI,
-    "openai" to LLMProvider.OpenAI,
-    "ollama" to LLMProvider.Ollama,
-  )
-
-private val providerModelDefinitions: Map<LLMProvider, LLModelDefinitions> =
-  mapOf(
-    LLMProvider.Anthropic to AnthropicModels,
-    LLMProvider.MistralAI to MistralAIModels,
-    LLMProvider.OpenAI to OpenAIModels,
-  )
+/**
+ * Consolidates everything Knosh needs to know about a single LLM provider in one place: its config name, its
+ * [LLMProvider] token, its registered [LLModelDefinitions] (or `null` when the provider ships no canonical model list),
+ * the environment variable and [KnoshConfig] field that supply its API key (both `null` for keyless providers such as
+ * Ollama), and the factory that builds its [LLMClient].
+ *
+ * Adding a new provider is a single entry in [AIAgentFactory]'s descriptor list plus, for keyed providers, one field on
+ * [KnoshConfig]; every per-provider lookup in [AIAgentFactory] derives from that list, so the five formerly-scattered
+ * sites stay consistent by construction.
+ *
+ * @property configName the provider name as written in an agent's `model:` frontmatter (e.g. `"anthropic"`)
+ * @property provider the koog [LLMProvider] token this descriptor represents
+ * @property modelDefinitions the provider's canonical model list, or `null` when it ships none (e.g. Ollama)
+ * @property envVarName the environment variable that supplies the API key, or `null` for a keyless provider
+ * @property configKeyName the [KnoshConfig] field name that supplies the API key, or `null` for a keyless provider
+ * @property readKey reads this provider's API key from a [KnoshConfig], returning `null` when unset
+ * @property createClient builds the provider's [LLMClient]; its `apiKey` argument is the resolved API key for a keyed
+ *   provider and an empty string for a keyless provider (such as Ollama) that ignores it
+ */
+internal class ProviderDescriptor(
+  val configName: String,
+  val provider: LLMProvider,
+  val modelDefinitions: LLModelDefinitions?,
+  val envVarName: String?,
+  val configKeyName: String?,
+  val readKey: (KnoshConfig) -> String?,
+  val createClient: (apiKey: String, knoshConfig: KnoshConfig) -> LLMClient,
+)
 
 /**
- * Resolves the canonical [LLModel] for [provider] and [modelId] from the provider's registered model list.
+ * Resolves the canonical [LLModel] for [modelId] from [modelDefinitions].
  *
  * Returns the exact singleton instance used by the provider's LLM client (required for [AnthropicLLMClient],
  * [OpenAILLMClient], and [MistralAILLMClient] to resolve the API model string via their internal `modelVersionsMap`).
@@ -58,10 +73,16 @@ private val providerModelDefinitions: Map<LLMProvider, LLModelDefinitions> =
  * @param provider the LLM provider
  * @param modelId the model identifier string from the agent config (e.g. `"claude-sonnet-4-6"`)
  * @param fallbackContextLength context length to use when falling back to a constructed model
+ * @param modelDefinitions the provider's registered model list, or `null` when the provider ships none
  * @return the resolved [LLModel]
  */
-private fun resolveModel(provider: LLMProvider, modelId: String, fallbackContextLength: Long): LLModel =
-  providerModelDefinitions[provider]?.models?.find { it.id == modelId }
+private fun resolveModel(
+  provider: LLMProvider,
+  modelId: String,
+  fallbackContextLength: Long,
+  modelDefinitions: LLModelDefinitions?,
+): LLModel =
+  modelDefinitions?.models?.find { it.id == modelId }
     ?: LLModel(
       provider = provider,
       id = modelId,
@@ -81,6 +102,8 @@ private fun resolveModel(provider: LLMProvider, modelId: String, fallbackContext
  * @param configValue the API key from the config file, or `null` if not set
  * @param envVarName the name of the environment variable to check as a fallback
  * @param providerName the human-readable provider name, used in error messages
+ * @param configKeyNames the [KnoshConfig] field names that can supply an API key, listed in the error message so it
+ *   stays correct as providers are added or renamed; defaults to an empty list
  * @param envLookup a function that reads environment variables; defaults to [System.getenv]
  * @return the resolved API key
  * @throws AgentConfigException if neither the config value nor the environment variable is set
@@ -89,13 +112,14 @@ internal fun requireApiKey(
   configValue: String?,
   envVarName: String,
   providerName: String,
+  configKeyNames: List<String> = emptyList(),
   envLookup: (String) -> String? = System::getenv,
 ): String =
   configValue
     ?: envLookup(envVarName)
     ?: throw AgentConfigException(
       "No API key found for provider '$providerName': set '$envVarName' env var or " +
-        "'anthropicApiKey'/'mistralApiKey'/'openAiApiKey' in ~/.config/knosh/knosh.json"
+        "${configKeyNames.joinToString("/") { "'$it'" }} in ~/.config/knosh/knosh.json"
     )
 
 /**
@@ -165,6 +189,55 @@ public class AIAgentFactory(
   private val ollamaBaseHttpClient: HttpClient = ollamaHttpClientFactory()
   private val ollamaHttpClientFactory: KtorKoogHttpClient.Factory =
     KtorKoogHttpClient.Factory(baseClient = ollamaBaseHttpClient)
+
+  // The single home for per-provider knowledge. Every provider lookup below derives from this list, so adding a
+  // provider is one entry here (plus, for keyed providers, one field on KnoshConfig). The keyless Ollama entry must
+  // stay present so it is always added to the executor and never reaches the missing-key path.
+  private val descriptors: List<ProviderDescriptor> =
+    listOf(
+      ProviderDescriptor(
+        configName = "ollama",
+        provider = LLMProvider.Ollama,
+        modelDefinitions = null,
+        envVarName = null,
+        configKeyName = null,
+        readKey = { null },
+        createClient = { _, knoshConfig ->
+          OllamaClient(httpClientFactory = this.ollamaHttpClientFactory, baseUrl = knoshConfig.ollamaURL)
+        },
+      ),
+      ProviderDescriptor(
+        configName = "anthropic",
+        provider = LLMProvider.Anthropic,
+        modelDefinitions = AnthropicModels,
+        envVarName = "ANTHROPIC_API_KEY",
+        configKeyName = "anthropicApiKey",
+        readKey = { it.anthropicApiKey },
+        createClient = { apiKey, _ -> AnthropicLLMClient(apiKey) },
+      ),
+      ProviderDescriptor(
+        configName = "mistral",
+        provider = LLMProvider.MistralAI,
+        modelDefinitions = MistralAIModels,
+        envVarName = "MISTRAL_API_KEY",
+        configKeyName = "mistralApiKey",
+        readKey = { it.mistralApiKey },
+        createClient = { apiKey, _ -> MistralAILLMClient(apiKey) },
+      ),
+      ProviderDescriptor(
+        configName = "openai",
+        provider = LLMProvider.OpenAI,
+        modelDefinitions = OpenAIModels,
+        envVarName = "OPENAI_API_KEY",
+        configKeyName = "openAiApiKey",
+        readKey = { it.openAiApiKey },
+        createClient = { apiKey, _ -> OpenAILLMClient(apiKey) },
+      ),
+    )
+
+  /** The [KnoshConfig] field names that can supply an API key, one per keyed provider, in descriptor order. */
+  internal val knownProviderConfigKeys: List<String>
+    get() = descriptors.mapNotNull { it.configKeyName }
 
   /**
    * Builds an [AIAgent] ready to run a single prompt.
@@ -258,12 +331,19 @@ public class AIAgentFactory(
     val agentsDir = expandHome(knoshConfig.agentsDir, context.userHome.toString()).toPath()
     val agentConfig =
       loadAgentConfig(agentId, toolSet.knownToolNames, agentsDir, fileSystem, context.userHome.toString())
-    val llmProvider = providers[agentConfig.modelProvider] ?: fail("Unknown provider for agent '$agentId'")
-    val promptExecutor = testPromptExecutor ?: buildMultiLLMPromptExecutor(knoshConfig, llmProvider)
+    val descriptor =
+      descriptors.find { it.configName == agentConfig.modelProvider } ?: fail("Unknown provider for agent '$agentId'")
+    val promptExecutor = testPromptExecutor ?: buildMultiLLMPromptExecutor(knoshConfig, descriptor.provider)
 
     return AIAgent(
       promptExecutor = promptExecutor,
-      llmModel = resolveModel(llmProvider, agentConfig.modelName, agentConfig.contextLength),
+      llmModel =
+        resolveModel(
+          descriptor.provider,
+          agentConfig.modelName,
+          agentConfig.contextLength,
+          descriptor.modelDefinitions,
+        ),
       toolRegistry =
         toolSet.build(
           agentConfig,
@@ -296,36 +376,35 @@ public class AIAgentFactory(
   }
 
   private fun buildMultiLLMPromptExecutor(knoshConfig: KnoshConfig, llmProvider: LLMProvider): PromptExecutor {
-    val entries = buildList {
-      add(
-        LLMProvider.Ollama to OllamaClient(httpClientFactory = ollamaHttpClientFactory, baseUrl = knoshConfig.ollamaURL)
-      )
-      optionalApiKey(knoshConfig.anthropicApiKey, "ANTHROPIC_API_KEY", context.envLookup)?.let {
-        add(LLMProvider.Anthropic to AnthropicLLMClient(it))
-      }
-      optionalApiKey(knoshConfig.mistralApiKey, "MISTRAL_API_KEY", context.envLookup)?.let {
-        add(LLMProvider.MistralAI to MistralAILLMClient(it))
-      }
-      optionalApiKey(knoshConfig.openAiApiKey, "OPENAI_API_KEY", context.envLookup)?.let {
-        add(LLMProvider.OpenAI to OpenAILLMClient(it))
+    val entries = descriptors.mapNotNull { descriptor ->
+      val configKey = descriptor.readKey(knoshConfig)
+      val envVarName = descriptor.envVarName
+
+      if (envVarName == null) {
+        descriptor.provider to descriptor.createClient("", knoshConfig)
+      } else {
+        optionalApiKey(configKey, envVarName, context.envLookup)?.let { apiKey ->
+          descriptor.provider to descriptor.createClient(apiKey, knoshConfig)
+        }
       }
     }
 
     if (entries.none { it.first == llmProvider }) {
-      val (envVarName, providerName) =
-        when (llmProvider) {
-          LLMProvider.Anthropic -> "ANTHROPIC_API_KEY" to "anthropic"
-          LLMProvider.MistralAI -> "MISTRAL_API_KEY" to "mistral"
-          LLMProvider.OpenAI -> "OPENAI_API_KEY" to "openai"
-          // Unreachable: all keyless providers (Ollama) are always added to entries above.
-          // Any new provider added to the `providers` map must be handled in one of the
-          // named when() branches above; do not add it here.
-          else -> error("Unreachable: provider $llmProvider is keyless but not in entries")
-        }
-      requireApiKey(null, envVarName, providerName, context.envLookup)
+      requireMissingProviderKey(llmProvider)
     }
 
     return MultiLLMPromptExecutor(entries.toMap())
+  }
+
+  // Reached only for a keyed provider whose key resolved to null (keyless providers are always in `entries`), so
+  // requireApiKey always throws here; the null guard keeps the keyless case total without an unreachable error branch.
+  private fun requireMissingProviderKey(llmProvider: LLMProvider) {
+    val descriptor = descriptors.first { it.provider == llmProvider }
+    val envVarName = descriptor.envVarName
+
+    if (envVarName != null) {
+      requireApiKey(null, envVarName, descriptor.configName, knownProviderConfigKeys, context.envLookup)
+    }
   }
 
   /**

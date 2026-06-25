@@ -196,6 +196,10 @@ val AIAgentFactoryTest by testSuite {
     factory.knownToolNames.isEmpty() shouldBe false
   }
 
+  test("knownProviderConfigKeys lists the config key for every keyed provider") {
+    factory.knownProviderConfigKeys shouldBe listOf("anthropicApiKey", "mistralApiKey", "openAiApiKey")
+  }
+
   test("close() completes without error") {
     val closeable = AIAgentFactory(CoroutineScope(SupervisorJob()))
 

@@ -22,8 +22,8 @@ import okio.Path
  * @param knownToolNames registered tool names; entries for unknown tools in `permission:` blocks are silently ignored;
  *   `null` accepts all tool names
  * @param fileSystem the [FileSystem] used to read command files; defaults to [FileSystem.SYSTEM]
- * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to
- *   the current `user.home` system property
+ * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to the
+ *   current `user.home` system property
  * @throws CommandLoadException if any file has a load error
  */
 public fun loadCommandSpecs(

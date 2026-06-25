@@ -23,8 +23,8 @@ private const val DEFAULT_CONTEXT_LENGTH = 131_072L
  *   are silently ignored
  * @param agentsDir the directory containing agent Markdown files
  * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
- * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to
- *   the current `user.home` system property
+ * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to the
+ *   current `user.home` system property
  * @return the parsed [AgentConfig]
  * @throws AgentConfigException if the file does not exist, has no frontmatter, has missing or invalid properties, or
  *   the agent is disabled

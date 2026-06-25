@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The [`web-fetch`](tools/web-fetch.md) tool now caps the **returned content** (after HTML-to-Markdown/text conversion) at `webFetchMaxBytes` UTF-8 bytes — 128 KB (≈32K tokens) by default — instead of capping the raw download at 5 MB. A 5 MB internal limit still bounds how many raw bytes are read from the network.
 - Internal API: all environment access (`user.home`, `user.dir`, environment variables) now flows through `RuntimeContext`, which gains `userHome` and `envLookup` fields. The `defaultGlobalConfigFile`, `defaultLocalConfigFile`, `defaultGlobalAgentsDir`, and `defaultGlobalCommandsDir` values became functions taking a `RuntimeContext`; `writeDefaultConfig`, `createGlobalAgentsDir`, `createGlobalCommandsDir`, and `initKnoshConfig` now take a `RuntimeContext` instead of a `FileSystem`; and the `envLookup` parameter was removed from `AIAgentFactory.buildAgent`. No CLI behavior changes.
+- Internal API: per-provider knowledge in `AIAgentFactory` (the provider and model-definition maps, the executor's LLM-client list, the missing-API-key error path, and the config-key list in its error message) is now derived from a single internal `ProviderDescriptor` list. Adding an LLM provider is one descriptor entry plus its `KnoshConfig` API-key field. No CLI behavior changes.
 
 ## [0.2.0] - 2026-06-19
 
