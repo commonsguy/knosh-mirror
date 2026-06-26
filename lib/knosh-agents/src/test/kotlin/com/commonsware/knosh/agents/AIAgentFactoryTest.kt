@@ -219,14 +219,24 @@ val AIAgentFactoryTest by testSuite {
 
   test("buildAgent() forwards maxIterations to AIAgent config") {
     writeTestAgent("echo-agent")
-    val agent = factory.buildAgent("echo-agent", testPromptExecutor = CapturingPromptExecutor(), maxIterations = 7)
+    val agent =
+      factory.buildAgent(
+        "echo-agent",
+        AgentRunConfig(maxIterations = 7),
+        testPromptExecutor = CapturingPromptExecutor(),
+      )
 
     agent.agentConfig.maxAgentIterations shouldBe 7
   }
 
   test("buildAgent() forwards temperature to AIAgent prompt params") {
     writeTestAgent("echo-agent")
-    val agent = factory.buildAgent("echo-agent", testPromptExecutor = CapturingPromptExecutor(), temperature = 0.5)
+    val agent =
+      factory.buildAgent(
+        "echo-agent",
+        AgentRunConfig(temperature = 0.5),
+        testPromptExecutor = CapturingPromptExecutor(),
+      )
 
     agent.agentConfig.prompt.params.temperature shouldBe 0.5
   }
@@ -237,7 +247,12 @@ val AIAgentFactoryTest by testSuite {
       writeUtf8("---\nmodel: ollama/test-model\ntemperature: 0.7\n---\nTest.")
     }
 
-    val agent = factory.buildAgent("temp-agent", testPromptExecutor = CapturingPromptExecutor(), temperature = 0.2)
+    val agent =
+      factory.buildAgent(
+        "temp-agent",
+        AgentRunConfig(temperature = 0.2),
+        testPromptExecutor = CapturingPromptExecutor(),
+      )
 
     agent.agentConfig.prompt.params.temperature shouldBe 0.2
   }
@@ -523,13 +538,26 @@ val AIAgentFactoryTest by testSuite {
     scope.cancel()
   }
 
+  // ── AgentRunConfig ─────────────────────────────────────────────────────────
+
+  test("AgentRunConfig has expected defaults") {
+    val config = AgentRunConfig()
+
+    config.logFullToolCalls shouldBe false
+    config.maxIterations shouldBe 50
+    config.allowedToolIds shouldBe null
+    config.temperature shouldBe null
+    config.commandPermissions shouldBe emptyMap()
+    config.commandExternalDirectories shouldBe emptyMap()
+  }
+
   // ── allowedToolIds ────────────────────────────────────────────────────────
 
   test("buildAgent() with null allowedToolIds passes all tools to executor") {
     writeTestAgent("echo-agent")
     val executor = CapturingPromptExecutor()
 
-    val agent = factory.buildAgent("echo-agent", testPromptExecutor = executor, allowedToolIds = null)
+    val agent = factory.buildAgent("echo-agent", AgentRunConfig(allowedToolIds = null), testPromptExecutor = executor)
     agent.run("hello")
 
     executor.capturedTools.first() shouldHaveSize 12
@@ -539,7 +567,8 @@ val AIAgentFactoryTest by testSuite {
     writeTestAgent("echo-agent")
     val executor = CapturingPromptExecutor()
 
-    val agent = factory.buildAgent("echo-agent", testPromptExecutor = executor, allowedToolIds = emptyList())
+    val agent =
+      factory.buildAgent("echo-agent", AgentRunConfig(allowedToolIds = emptyList()), testPromptExecutor = executor)
     agent.run("hello")
 
     executor.capturedTools.first().shouldBeEmpty()
@@ -550,7 +579,11 @@ val AIAgentFactoryTest by testSuite {
     val executor = CapturingPromptExecutor()
 
     val agent =
-      factory.buildAgent("echo-agent", testPromptExecutor = executor, allowedToolIds = listOf("text-read", "glob"))
+      factory.buildAgent(
+        "echo-agent",
+        AgentRunConfig(allowedToolIds = listOf("text-read", "glob")),
+        testPromptExecutor = executor,
+      )
     agent.run("hello")
 
     executor.capturedTools.first().map { it.name }.toSet() shouldBe setOf("text-read", "glob")

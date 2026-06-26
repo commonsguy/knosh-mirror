@@ -1,9 +1,10 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
-import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
+import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.commands.CommandOptionSpec
 import com.commonsware.knosh.commands.CommandSpec
@@ -67,10 +68,16 @@ internal class FilePromptedCommand(
   interactive: Boolean = consoleIsInteractive(),
   private val executor:
     suspend (
-      String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?, ((AgentStatus) -> Unit)?,
+      String,
+      String,
+      CoroutineScope,
+      AgentRunConfig,
+      PromptRunConfig,
+      ((AgentRunMetrics) -> Unit)?,
+      ((AgentStatus) -> Unit)?,
     ) -> String? =
-    { prompt, agentId, scope, config, onMetrics, onStatus ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics, onStatus) }
+    { prompt, agentId, scope, agentConfig, promptConfig, onMetrics, onStatus ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus) }
     },
 ) :
   PromptedCommand(
@@ -206,13 +213,15 @@ internal class FilePromptedCommand(
         resolvedAgent,
         scope,
         AgentRunConfig(
-          logFullPrompts = logFullPrompts,
           logFullToolCalls = logFullToolCalls,
           maxIterations = maxIterations,
-          retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
           temperature = effectiveTemperature,
           commandPermissions = command.permissions,
           commandExternalDirectories = command.externalDirectories,
+        ),
+        PromptRunConfig(
+          logFullPrompts = logFullPrompts,
+          retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
         ),
         { capturedMetrics = it },
         statusLine?.let { line -> { line.update(it) } },

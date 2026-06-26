@@ -1,9 +1,10 @@
 package com.commonsware.knosh.app.subcommands
 
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
-import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
+import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
@@ -34,10 +35,16 @@ internal class Prompt(
   interactive: Boolean = consoleIsInteractive(),
   private val executor:
     suspend (
-      String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?, ((AgentStatus) -> Unit)?,
+      String,
+      String,
+      CoroutineScope,
+      AgentRunConfig,
+      PromptRunConfig,
+      ((AgentRunMetrics) -> Unit)?,
+      ((AgentStatus) -> Unit)?,
     ) -> String? =
-    { prompt, agentId, scope, config, onMetrics, onStatus ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics, onStatus) }
+    { prompt, agentId, scope, agentConfig, promptConfig, onMetrics, onStatus ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus) }
     },
 ) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {
   /** Help text describing this command for agents and users. */
@@ -97,11 +104,13 @@ internal class Prompt(
             agentId,
             scope,
             AgentRunConfig(
-              logFullPrompts = logFullPrompts,
               logFullToolCalls = logFullToolCalls,
               maxIterations = maxIterations,
-              retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
               temperature = temperature,
+            ),
+            PromptRunConfig(
+              logFullPrompts = logFullPrompts,
+              retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
             ),
             { capturedMetrics = it },
             statusLine?.let { line -> { line.update(it) } },

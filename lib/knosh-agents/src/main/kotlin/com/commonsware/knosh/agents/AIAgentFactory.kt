@@ -18,7 +18,6 @@ import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import com.commonsware.knosh.common.RuntimeContext
-import com.commonsware.knosh.common.ToolPermission
 import com.commonsware.knosh.common.expandHome
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -243,15 +242,9 @@ public class AIAgentFactory(
    * Builds an [AIAgent] ready to run a single prompt.
    *
    * @param agentId the identifier of the agent configuration to use
+   * @param config agent-execution tuning (tool-call logging, iteration limit, tool allowlist, temperature, command
+   *   permissions, external directories); defaults to [AgentRunConfig] defaults
    * @param testPromptExecutor a [PromptExecutor] to override standard one for testing; defaults to `null`
-   * @param logFullToolCalls when `true`, tool args and results are logged without redaction; defaults to `false`
-   * @param maxIterations the maximum number of LLM iterations the agent may perform; defaults to 50
-   * @param allowedToolIds when `null`, all tools are available; when empty, no tools are available; when non-empty,
-   *   only the listed tool IDs are offered to the agent; defaults to `null`
-   * @param temperature sampling temperature override in [0.0, 2.0]; when `null` (the default), the agent configuration
-   *   file's temperature value is used; overrides the agent config value when provided
-   * @param commandPermissions per-tool permission rules from a file-defined command; empty when absent
-   * @param commandExternalDirectories external directory access rules from a file-defined command; empty when absent
    * @param onMetrics optional callback invoked with accumulated [AgentRunMetrics] when the run completes; `null` to
    *   disable metrics collection
    * @param onStatus optional callback invoked with each [AgentStatus] as the run progresses; `null` to disable status
@@ -261,30 +254,18 @@ public class AIAgentFactory(
    *   required API key
    * @throws KnoshConfigException if the global config file exists but cannot be read or parsed
    */
-  @Suppress("detekt:LongParameterList") // test-injection param (testPromptExecutor) cannot be
-  // grouped with functional params without a circular dependency
   public suspend fun buildAgent(
     agentId: String,
+    config: AgentRunConfig = AgentRunConfig(),
     testPromptExecutor: PromptExecutor? = null,
-    logFullToolCalls: Boolean = false,
-    maxIterations: Int = 50,
-    allowedToolIds: List<String>? = null,
-    temperature: Double? = null,
-    commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
-    commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> =
     buildAgentInternal(
       agentId = agentId,
+      config = config,
       testPromptExecutor = testPromptExecutor,
       testKnoshConfig = null,
-      logFullToolCalls = logFullToolCalls,
-      maxIterations = maxIterations,
-      allowedToolIds = allowedToolIds,
-      temperature = temperature,
-      commandPermissions = commandPermissions,
-      commandExternalDirectories = commandExternalDirectories,
       onMetrics = onMetrics,
       onStatus = onStatus,
     )
@@ -313,17 +294,12 @@ public class AIAgentFactory(
     loadAgentConfig(agentId, knownToolNames, agentsDir, fileSystem, context.userHome.toString())
   }
 
-  @Suppress("detekt:LongParameterList", "detekt:CyclomaticComplexMethod")
+  @Suppress("detekt:CyclomaticComplexMethod")
   internal suspend fun buildAgentInternal(
     agentId: String,
+    config: AgentRunConfig = AgentRunConfig(),
     testPromptExecutor: PromptExecutor? = null,
     testKnoshConfig: KnoshConfig? = null,
-    logFullToolCalls: Boolean = false,
-    maxIterations: Int = 50,
-    allowedToolIds: List<String>? = null,
-    temperature: Double? = null,
-    commandPermissions: Map<String, List<ToolPermission>> = emptyMap(),
-    commandExternalDirectories: Map<String, Boolean> = emptyMap(),
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> {
@@ -347,14 +323,14 @@ public class AIAgentFactory(
       toolRegistry =
         toolSet.build(
           agentConfig,
-          commandPermissions,
-          commandExternalDirectories,
-          logFullToolCalls,
-          allowedToolIds,
+          config.commandPermissions,
+          config.commandExternalDirectories,
+          config.logFullToolCalls,
+          config.allowedToolIds,
           knoshConfig.toolLimits,
         ),
-      temperature = temperature ?: agentConfig.temperature,
-      maxIterations = maxIterations,
+      temperature = config.temperature ?: agentConfig.temperature,
+      maxIterations = config.maxIterations,
       systemPrompt =
         assembleSystemPrompt(
           listOf(agentConfig.systemPrompt) +

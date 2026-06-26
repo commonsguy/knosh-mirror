@@ -1,9 +1,10 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.KnoshConfigException
 import com.commonsware.knosh.api.AgentListing
-import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.AgentSummary
+import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.app.subcommands.Init
 import com.commonsware.knosh.app.subcommands.KDocs
 import com.commonsware.knosh.app.subcommands.ListAgents
@@ -112,7 +113,7 @@ val KnoshCommandTest by testSuite {
     KnoshCommand()
       .subcommands(
         Prompt(
-          executor = { _, _, _, _, _, _ ->
+          executor = { _, _, _, _, _, _, _ ->
             mainExecuted = true
             "ok"
           }
@@ -206,7 +207,7 @@ val KnoshCommandTest by testSuite {
         fileCommandFactory = { spec ->
           FilePromptedCommand(
             command = spec,
-            executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _, _ ->
+            executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _ ->
               executed = true
               "done"
             },

@@ -1,9 +1,10 @@
 package com.commonsware.knosh.app.subcommands
 
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
-import com.commonsware.knosh.api.AgentRunConfig
 import com.commonsware.knosh.api.KnoshApi
+import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.api.readOnlyToolIds
 import com.commonsware.knosh.app.FileSink
@@ -238,10 +239,16 @@ internal class KDocs(
    */
   private val executor:
     suspend (
-      String, String, CoroutineScope, AgentRunConfig, ((AgentRunMetrics) -> Unit)?, ((AgentStatus) -> Unit)?,
+      String,
+      String,
+      CoroutineScope,
+      AgentRunConfig,
+      PromptRunConfig,
+      ((AgentRunMetrics) -> Unit)?,
+      ((AgentStatus) -> Unit)?,
     ) -> String? =
-    { prompt, agentId, scope, config, onMetrics, onStatus ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, config, onMetrics, onStatus) }
+    { prompt, agentId, scope, agentConfig, promptConfig, onMetrics, onStatus ->
+      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus) }
     },
 ) :
   InternalPromptedCommand(
@@ -275,74 +282,85 @@ internal class KDocs(
   override suspend fun run() {
     super.run()
 
-    val logger = LoggerFactory.get("knosh.kdocs")
     val scope = CoroutineScope(SupervisorJob())
     val ctx =
       LogContext(mapOf("agentId" to agentId, "fileCount" to files.size, "requestId" to UUID.randomUUID().toString()))
 
     try {
       withLogContext(ctx) {
-        val modified = mutableListOf<File>()
-        val unmodified = mutableListOf<File>()
-        val couldNotProcess = mutableListOf<Pair<String, String>>()
-        val validFiles = mutableListOf<File>()
-
-        for (path in files) {
-          val file = File(path)
-
-          when {
-            !file.exists() -> couldNotProcess += path to "File does not exist"
-            file.isDirectory -> couldNotProcess += path to "Path is a directory"
-            !file.canRead() -> couldNotProcess += path to "File is not readable"
-            else -> validFiles += file
-          }
-        }
-
-        val config =
+        val (validFiles, couldNotProcess) = partitionInputFiles(files)
+        val agentConfig =
           AgentRunConfig(
-            logFullPrompts = logFullPrompts,
             logFullToolCalls = logFullToolCalls,
             maxIterations = maxIterations,
-            retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
             allowedToolIds = readOnlyToolIds,
             temperature = temperature ?: KDOCS_DEFAULT_TEMPERATURE,
           )
+        val promptConfig =
+          PromptRunConfig(
+            logFullPrompts = logFullPrompts,
+            retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
+          )
 
-        val effectiveParallel = parallel ?: 1
-        val statusLine = newStatusLine(effectiveParallel)
-        val benchmarkStart = System.currentTimeMillis()
-        val outcomes =
-          parallelMap(validFiles, effectiveParallel) { file -> processFile(file, config, scope, statusLine) }
-
-        statusLine?.clear()
-
-        for ((file, wasModified, errorMessage) in outcomes.map { it.first }) {
-          when {
-            errorMessage != null -> couldNotProcess += file.path to errorMessage
-            wasModified -> modified += file
-            else -> unmodified += file
-          }
-        }
-
-        val report = formatKDocsReport(modified, unmodified, couldNotProcess)
-
-        logger.info {
-          "KDocs report: ${modified.size} modified, ${unmodified.size} not modified, " +
-            "${couldNotProcess.size} could not process"
-        }
-
-        echo(report)
-
-        if (benchmarkEnabled()) {
-          val elapsed = System.currentTimeMillis() - benchmarkStart
-          val aggregate = AgentRunMetrics.aggregate(outcomes.mapNotNull { it.second }, elapsed)
-
-          echo("---", err = true)
-          echo(aggregate.format(), err = true)
-        }
+        processAndReport(validFiles, couldNotProcess, agentConfig, promptConfig, scope)
       }
     } finally {
       scope.cancel()
+    }
+  }
+
+  /**
+   * Processes [validFiles] in parallel, categorizes the outcomes, logs a summary, and echoes the report.
+   *
+   * @param validFiles the files to process; caller has already verified each exists and is readable
+   * @param couldNotProcess accumulates (path, reason) error entries; mutable so failures from parallel execution are
+   *   appended here
+   * @param agentConfig the [AgentRunConfig] to pass to the executor for each file
+   * @param promptConfig the [PromptRunConfig] to pass to the executor for each file
+   * @param scope the [CoroutineScope] to pass to the executor for each file
+   */
+  private suspend fun processAndReport(
+    validFiles: List<File>,
+    couldNotProcess: MutableList<Pair<String, String>>,
+    agentConfig: AgentRunConfig,
+    promptConfig: PromptRunConfig,
+    scope: CoroutineScope,
+  ) {
+    val modified = mutableListOf<File>()
+    val unmodified = mutableListOf<File>()
+    val effectiveParallel = parallel ?: 1
+    val statusLine = newStatusLine(effectiveParallel)
+    val benchmarkStart = System.currentTimeMillis()
+    val outcomes =
+      parallelMap(validFiles, effectiveParallel) { file ->
+        processFile(file, agentConfig, promptConfig, scope, statusLine)
+      }
+
+    statusLine?.clear()
+
+    for ((file, wasModified, errorMessage) in outcomes.map { it.first }) {
+      when {
+        errorMessage != null -> couldNotProcess += file.path to errorMessage
+        wasModified -> modified += file
+        else -> unmodified += file
+      }
+    }
+
+    val report = formatKDocsReport(modified, unmodified, couldNotProcess)
+
+    LoggerFactory.get("knosh.kdocs").info {
+      "KDocs report: ${modified.size} modified, ${unmodified.size} not modified, " +
+        "${couldNotProcess.size} could not process"
+    }
+
+    echo(report)
+
+    if (benchmarkEnabled()) {
+      val elapsed = System.currentTimeMillis() - benchmarkStart
+      val aggregate = AgentRunMetrics.aggregate(outcomes.mapNotNull { it.second }, elapsed)
+
+      echo("---", err = true)
+      echo(aggregate.format(), err = true)
     }
   }
 
@@ -351,7 +369,8 @@ internal class KDocs(
    * (i.e., did not return [NO_CHANGES_SENTINEL]).
    *
    * @param file the file to process; caller has already verified it exists and is readable
-   * @param config the [AgentRunConfig] to pass to the executor
+   * @param agentConfig the [AgentRunConfig] to pass to the executor
+   * @param promptConfig the [PromptRunConfig] to pass to the executor
    * @param scope the [CoroutineScope] to pass to the executor
    * @param statusLine the live status line to advance during the run, or `null` when none is shown
    * @return the [FileProcessResult] describing the outcome, paired with the run's [AgentRunMetrics], or `null` metrics
@@ -360,7 +379,8 @@ internal class KDocs(
   @Suppress("detekt:TooGenericExceptionCaught", "detekt:LoopWithTooManyJumpStatements", "detekt:NestedBlockDepth")
   private suspend fun processFile(
     file: File,
-    config: AgentRunConfig,
+    agentConfig: AgentRunConfig,
+    promptConfig: PromptRunConfig,
     scope: CoroutineScope,
     statusLine: StatusLine?,
   ): Pair<FileProcessResult, AgentRunMetrics?> {
@@ -378,7 +398,8 @@ internal class KDocs(
               prompt,
               agentId,
               scope,
-              config,
+              agentConfig,
+              promptConfig,
               { capturedMetrics = it },
               statusLine?.let { line -> { line.update(it) } },
             )
@@ -404,10 +425,10 @@ internal class KDocs(
                   file.writeText(revised.trimEnd() + "\n")
                   FileProcessResult(file, true, null)
                 }
-                attempt >= config.retryPolicy.maxRetries -> FileProcessResult(file, false, failureReason)
+                attempt >= promptConfig.retryPolicy.maxRetries -> FileProcessResult(file, false, failureReason)
                 else -> {
                   attempt++
-                  delay(computeKDocsRetryDelay(config.retryPolicy, attempt).milliseconds)
+                  delay(computeKDocsRetryDelay(promptConfig.retryPolicy, attempt).milliseconds)
                   prompt = kdocsRetryPrompt(file.canonicalPath, failureReason)
                   null
                 }
@@ -421,6 +442,31 @@ internal class KDocs(
 
     return result to capturedMetrics
   }
+}
+
+/**
+ * Partitions [paths] into valid readable files and a list of (path, reason) failure entries for paths that cannot be
+ * read.
+ *
+ * @param paths the raw file-path strings supplied by the caller
+ * @return a pair of the valid [File] list and a mutable list of (path, reason) error entries
+ */
+private fun partitionInputFiles(paths: List<String>): Pair<List<File>, MutableList<Pair<String, String>>> {
+  val couldNotProcess = mutableListOf<Pair<String, String>>()
+  val validFiles = mutableListOf<File>()
+
+  for (path in paths) {
+    val file = File(path)
+
+    when {
+      !file.exists() -> couldNotProcess += path to "File does not exist"
+      file.isDirectory -> couldNotProcess += path to "Path is a directory"
+      !file.canRead() -> couldNotProcess += path to "File is not readable"
+      else -> validFiles += file
+    }
+  }
+
+  return validFiles to couldNotProcess
 }
 
 private fun formatKDocsReport(

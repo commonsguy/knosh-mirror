@@ -3,6 +3,7 @@ package com.commonsware.knosh.api
 import ai.koog.agents.core.agent.AIAgent
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentEntryResult
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.agents.KnoshException
@@ -67,13 +68,13 @@ public class KnoshApi(
    *
    * Logs the prompt input at INFO before execution and the response at INFO after successful execution. Each entry
    * includes the [agentId] as a structured attribute; the response entry also includes `elapsed_ms`. When
-   * [AgentRunConfig.logFullPrompts] is `false` (the default), texts are truncated — at the first newline if one is
+   * [PromptRunConfig.logFullPrompts] is `false` (the default), texts are truncated — at the first newline if one is
    * present, otherwise at 200 characters (showing only the first 80) — so that each log entry occupies a single line.
    *
    * Catches [KnoshException] and returns the exception message without retrying, because these exceptions indicate
    * problems with Knosh configuration or tool execution that will not resolve on retry. Any other [Throwable] is
-   * retried up to [AgentRunConfig.retryPolicy]`.maxRetries` times with the delay and backoff strategy specified in
-   * [AgentRunConfig.retryPolicy]. After all retries are exhausted, logs at ERROR severity and returns the exception
+   * retried up to [PromptRunConfig.retryPolicy]`.maxRetries` times with the delay and backoff strategy specified in
+   * [PromptRunConfig.retryPolicy]. After all retries are exhausted, logs at ERROR severity and returns the exception
    * message.
    *
    * When [onMetrics] is non-null and the agent run succeeds, the callback is invoked with accumulated [AgentRunMetrics]
@@ -82,8 +83,9 @@ public class KnoshApi(
    *
    * @param prompt the prompt text to send to the agent
    * @param agentId the identifier of the agent configuration to use
-   * @param config execution-tuning options (logging, iteration limit, retry policy, tool allowlist); defaults to
-   *   [AgentRunConfig] defaults
+   * @param agentConfig agent-execution tuning (tool-call logging, iteration limit, tool allowlist, temperature, command
+   *   permissions, external directories); defaults to [AgentRunConfig] defaults
+   * @param promptConfig API-layer tuning (full-prompt logging, retry policy); defaults to [PromptRunConfig] defaults
    * @param onMetrics optional callback invoked with collected metrics after a successful agent run; `null` disables
    *   metrics collection
    * @param onStatus optional callback invoked with each [AgentStatus] as the run progresses; `null` disables status
@@ -96,26 +98,19 @@ public class KnoshApi(
   public suspend fun runPrompt(
     prompt: String,
     agentId: String,
-    config: AgentRunConfig = AgentRunConfig(),
+    agentConfig: AgentRunConfig = AgentRunConfig(),
+    promptConfig: PromptRunConfig = PromptRunConfig(),
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
     buildAgent: suspend (String) -> AIAgent<String, String> = {
-      factory.buildAgent(
-        it,
-        logFullToolCalls = config.logFullToolCalls,
-        maxIterations = config.maxIterations,
-        allowedToolIds = config.allowedToolIds,
-        temperature = config.temperature,
-        commandPermissions = config.commandPermissions.orEmpty(),
-        commandExternalDirectories = config.commandExternalDirectories.orEmpty(),
-        onMetrics = onMetrics,
-        onStatus = onStatus,
-      )
+      factory.buildAgent(it, agentConfig, onMetrics = onMetrics, onStatus = onStatus)
     },
   ): String {
     val start = System.currentTimeMillis()
 
-    promptLogger.info(attrs = { attr("agentId", agentId) }) { "prompt: ${maybeRedact(prompt, config.logFullPrompts)}" }
+    promptLogger.info(attrs = { attr("agentId", agentId) }) {
+      "prompt: ${maybeRedact(prompt, promptConfig.logFullPrompts)}"
+    }
 
     var attempt = 0
 
@@ -123,7 +118,7 @@ public class KnoshApi(
       val result = runCatching { buildAgent(agentId).run(prompt) }
       val exc = result.exceptionOrNull()
 
-      if (result.isSuccess || exc is KnoshException || attempt >= config.retryPolicy.maxRetries) {
+      if (result.isSuccess || exc is KnoshException || attempt >= promptConfig.retryPolicy.maxRetries) {
         val elapsed = System.currentTimeMillis() - start
 
         return result
@@ -141,7 +136,7 @@ public class KnoshApi(
                   attr("elapsed_ms", elapsed)
                 }
               ) {
-                "response: ${maybeRedact(response, config.logFullPrompts)}"
+                "response: ${maybeRedact(response, promptConfig.logFullPrompts)}"
               }
             }
           }
@@ -149,7 +144,7 @@ public class KnoshApi(
 
       logger.warn(throwable = exc) { "Agent '$agentId' attempt ${attempt + 1} failed, will retry" }
       attempt++
-      delay(computeRetryDelay(config.retryPolicy, attempt).milliseconds)
+      delay(computeRetryDelay(promptConfig.retryPolicy, attempt).milliseconds)
     }
   }
 

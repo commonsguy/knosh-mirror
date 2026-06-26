@@ -3,6 +3,7 @@ package com.commonsware.knosh.api
 import ai.koog.prompt.message.Message
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentConfigException
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.CapturingPromptExecutor
 import com.commonsware.knosh.common.RuntimeContext
@@ -79,7 +80,7 @@ val KnoshApiTest by testSuite {
       api.runPrompt(
         "hello",
         "nonexistent-knosh-xyz-test-agent",
-        config = AgentRunConfig(commandPermissions = permissions, commandExternalDirectories = extDirs),
+        agentConfig = AgentRunConfig(commandPermissions = permissions, commandExternalDirectories = extDirs),
       )
 
     result shouldContain "not found"
@@ -137,10 +138,10 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
     var capturedIterations = -1
 
-    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(maxIterations = 5)) { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), maxIterations = 5).also {
-        capturedIterations = it.agentConfig.maxAgentIterations
-      }
+    api.runPrompt("hello", "echo-agent", agentConfig = AgentRunConfig(maxIterations = 5)) { agentId ->
+      factory
+        .buildAgent(agentId, AgentRunConfig(maxIterations = 5), testPromptExecutor = CapturingPromptExecutor())
+        .also { capturedIterations = it.agentConfig.maxAgentIterations }
     }
 
     capturedIterations shouldBe 5
@@ -149,7 +150,7 @@ val KnoshApiTest by testSuite {
   test("runPrompt() does not retry when KnoshException is thrown from buildAgent") {
     var callCount = 0
     val result =
-      api.runPrompt("hello", "boom", config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 3))) {
+      api.runPrompt("hello", "boom", promptConfig = PromptRunConfig(retryPolicy = RetryPolicy(maxRetries = 3))) {
         callCount++
         throw AgentConfigException("bad config")
       }
@@ -168,7 +169,7 @@ val KnoshApiTest by testSuite {
       api.runPrompt(
         "hello",
         "echo-agent",
-        config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 1, retryDelayMs = 0)),
+        promptConfig = PromptRunConfig(retryPolicy = RetryPolicy(maxRetries = 1, retryDelayMs = 0)),
       ) { agentId ->
         callCount++
         val agent = factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
@@ -189,7 +190,7 @@ val KnoshApiTest by testSuite {
       api.runPrompt(
         "hello",
         "boom",
-        config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 2, retryDelayMs = 0)),
+        promptConfig = PromptRunConfig(retryPolicy = RetryPolicy(maxRetries = 2, retryDelayMs = 0)),
       ) {
         callCount++
         @Suppress("TooGenericExceptionThrown") throw RuntimeException("always fails")
@@ -207,7 +208,7 @@ val KnoshApiTest by testSuite {
     testApi.runPrompt(
       "hello",
       "boom",
-      config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 1, retryDelayMs = 0)),
+      promptConfig = PromptRunConfig(retryPolicy = RetryPolicy(maxRetries = 1, retryDelayMs = 0)),
     ) {
       @Suppress("TooGenericExceptionThrown") throw RuntimeException("transient")
     }
@@ -221,7 +222,8 @@ val KnoshApiTest by testSuite {
       api.runPrompt(
         "hello",
         "boom",
-        config = AgentRunConfig(retryPolicy = RetryPolicy(maxRetries = 2, retryDelayMs = 0, exponentialBackoff = true)),
+        promptConfig =
+          PromptRunConfig(retryPolicy = RetryPolicy(maxRetries = 2, retryDelayMs = 0, exponentialBackoff = true)),
       ) {
         callCount++
         @Suppress("TooGenericExceptionThrown") throw RuntimeException("always fails")
@@ -261,28 +263,21 @@ val KnoshApiTest by testSuite {
     testApi.close()
   }
 
-  test("AgentRunConfig has expected defaults") {
-    val config = AgentRunConfig()
+  test("PromptRunConfig has expected defaults") {
+    val config = PromptRunConfig()
 
     config.logFullPrompts shouldBe false
-    config.logFullToolCalls shouldBe false
-    config.maxIterations shouldBe 50
     config.retryPolicy shouldBe RetryPolicy()
-    config.allowedToolIds shouldBe null
   }
-
-  test("AgentRunConfig allowedToolIds defaults to null") { AgentRunConfig().allowedToolIds shouldBe null }
-
-  test("AgentRunConfig temperature defaults to null") { AgentRunConfig().temperature shouldBe null }
 
   test("runPrompt() forwards temperature to buildAgent lambda") {
     writeTestAgent("echo-agent")
     var capturedTemperature: Double? = -1.0
 
-    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(temperature = 0.3)) { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor(), temperature = 0.3).also {
-        capturedTemperature = it.agentConfig.prompt.params.temperature
-      }
+    api.runPrompt("hello", "echo-agent", agentConfig = AgentRunConfig(temperature = 0.3)) { agentId ->
+      factory
+        .buildAgent(agentId, AgentRunConfig(temperature = 0.3), testPromptExecutor = CapturingPromptExecutor())
+        .also { capturedTemperature = it.agentConfig.prompt.params.temperature }
     }
 
     capturedTemperature shouldBe 0.3
@@ -342,7 +337,7 @@ val KnoshApiTest by testSuite {
 
     writeTestAgent("echo-agent")
 
-    testApi.runPrompt(longPrompt, "echo-agent", config = AgentRunConfig(logFullPrompts = true)) { agentId ->
+    testApi.runPrompt(longPrompt, "echo-agent", promptConfig = PromptRunConfig(logFullPrompts = true)) { agentId ->
       factory.buildAgent(agentId, testPromptExecutor = CapturingPromptExecutor())
     }
 
@@ -414,8 +409,8 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
     val executor = CapturingPromptExecutor()
 
-    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(allowedToolIds = null)) { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = executor, allowedToolIds = null)
+    api.runPrompt("hello", "echo-agent", agentConfig = AgentRunConfig(allowedToolIds = null)) { agentId ->
+      factory.buildAgent(agentId, AgentRunConfig(allowedToolIds = null), testPromptExecutor = executor)
     }
 
     executor.capturedTools.first() shouldHaveSize 12
@@ -425,8 +420,9 @@ val KnoshApiTest by testSuite {
     writeTestAgent("echo-agent")
     val executor = CapturingPromptExecutor()
 
-    api.runPrompt("hello", "echo-agent", config = AgentRunConfig(allowedToolIds = listOf("text-read"))) { agentId ->
-      factory.buildAgent(agentId, testPromptExecutor = executor, allowedToolIds = listOf("text-read"))
+    api.runPrompt("hello", "echo-agent", agentConfig = AgentRunConfig(allowedToolIds = listOf("text-read"))) { agentId
+      ->
+      factory.buildAgent(agentId, AgentRunConfig(allowedToolIds = listOf("text-read")), testPromptExecutor = executor)
     }
 
     executor.capturedTools.first().map { it.name } shouldBe listOf("text-read")

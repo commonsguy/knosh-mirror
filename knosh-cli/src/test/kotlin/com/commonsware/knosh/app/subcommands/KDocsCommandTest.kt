@@ -1,8 +1,9 @@
 package com.commonsware.knosh.app.subcommands
 
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
-import com.commonsware.knosh.api.AgentRunConfig
+import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.readOnlyToolIds
 import com.commonsware.knosh.app.NoOpSink
 import com.github.ajalt.clikt.command.test
@@ -39,6 +40,7 @@ private fun fakeKDocs(
   capturedPrompts: MutableList<String> = mutableListOf(),
   capturedAgentIds: MutableList<String> = mutableListOf(),
   capturedConfigs: MutableList<AgentRunConfig> = mutableListOf(),
+  capturedPromptConfigs: MutableList<PromptRunConfig> = mutableListOf(),
   sinkFactory: (Path?, LogEventFormatter) -> LogSink = { _, _ -> NoOpSink() },
   defaultAgentId: String? = null,
 ): KDocs {
@@ -48,10 +50,11 @@ private fun fakeKDocs(
   return KDocs(
     defaultAgentId = defaultAgentId,
     sinkFactory = sinkFactory,
-    executor = { prompt, agentId, _: CoroutineScope, config, _, _ ->
+    executor = { prompt, agentId, _: CoroutineScope, config, promptConfig, _, _ ->
       capturedPrompts += prompt
       capturedAgentIds += agentId
       capturedConfigs += config
+      capturedPromptConfigs += promptConfig
       val result = responseList[minOf(callIndex, responseList.size - 1)]
 
       callIndex++
@@ -250,7 +253,7 @@ val KDocsCommandTest by testSuite {
     tmp.writeText("// test")
 
     val result =
-      KDocs(executor = { _, _, _, _, _, _ -> "NO_CHANGES" })
+      KDocs(executor = { _, _, _, _, _, _, _ -> "NO_CHANGES" })
         .test("--agentId test-agent --log-dir ${tmpDir.toAbsolutePath()} ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -435,7 +438,7 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-kdocs-test", ".kt")
     tmp.writeText("// test")
 
-    KDocs(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _ -> "NO_CHANGES" })
+    KDocs(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _ -> "NO_CHANGES" })
       .test("--agentId test-agent --log-level INFO ${tmp.toAbsolutePath()}")
 
     sink.hasLevel(LogLevel.INFO) shouldBe true
@@ -483,7 +486,7 @@ val KDocsCommandTest by testSuite {
     val result =
       KDocs(
           sinkFactory = { _, _ -> NoOpSink() },
-          executor = { _, _, _, _, _, _ -> throw NetworkException("network error") },
+          executor = { _, _, _, _, _, _, _ -> throw NetworkException("network error") },
         )
         .test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -743,11 +746,11 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-test", ".kt")
     tmp.writeText("fun hello() {}")
 
-    val capturedConfigs = mutableListOf<AgentRunConfig>()
-    fakeKDocs(capturedConfigs = capturedConfigs)
+    val capturedPromptConfigs = mutableListOf<PromptRunConfig>()
+    fakeKDocs(capturedPromptConfigs = capturedPromptConfigs)
       .test("kdocs --log-full-prompts --agentId test-agent ${tmp.toAbsolutePath()}")
 
-    receivedFlag = capturedConfigs.first().logFullPrompts
+    receivedFlag = capturedPromptConfigs.first().logFullPrompts
     receivedFlag shouldBe true
   }
 
@@ -756,10 +759,10 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-test", ".kt")
     tmp.writeText("fun hello() {}")
 
-    val capturedConfigs = mutableListOf<AgentRunConfig>()
-    fakeKDocs(capturedConfigs = capturedConfigs).test("kdocs --agentId test-agent ${tmp.toAbsolutePath()}")
+    val capturedPromptConfigs = mutableListOf<PromptRunConfig>()
+    fakeKDocs(capturedPromptConfigs = capturedPromptConfigs).test("kdocs --agentId test-agent ${tmp.toAbsolutePath()}")
 
-    receivedFlag = capturedConfigs.first().logFullPrompts
+    receivedFlag = capturedPromptConfigs.first().logFullPrompts
     receivedFlag shouldBe false
   }
 
@@ -799,7 +802,7 @@ val KDocsCommandTest by testSuite {
     val result =
       KDocs(
           interactive = true,
-          executor = { _, _, _: CoroutineScope, _, onMetrics, _ ->
+          executor = { _, _, _: CoroutineScope, _, _, onMetrics, _ ->
             onMetrics?.invoke(metrics)
             "NO_CHANGES"
           },
@@ -818,7 +821,7 @@ val KDocsCommandTest by testSuite {
     val result =
       KDocs(
           interactive = true,
-          executor = { _, _, _: CoroutineScope, _, onMetrics, _ ->
+          executor = { _, _, _: CoroutineScope, _, _, onMetrics, _ ->
             onMetrics?.invoke(metrics)
             "NO_CHANGES"
           },
@@ -835,7 +838,7 @@ val KDocsCommandTest by testSuite {
 
     KDocs(
         interactive = true,
-        executor = { _, _, _: CoroutineScope, _, _, onStatus ->
+        executor = { _, _, _: CoroutineScope, _, _, _, onStatus ->
           receivedOnStatus = onStatus
           onStatus?.invoke(AgentStatus.CallingModel)
           "NO_CHANGES"
@@ -855,7 +858,7 @@ val KDocsCommandTest by testSuite {
 
     KDocs(
         interactive = true,
-        executor = { _, _, _: CoroutineScope, _, _, onStatus ->
+        executor = { _, _, _: CoroutineScope, _, _, _, onStatus ->
           if (onStatus != null) seenNonNull.set(true)
           "NO_CHANGES"
         },
