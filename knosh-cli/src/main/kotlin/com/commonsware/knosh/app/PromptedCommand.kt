@@ -16,6 +16,8 @@ import dev.shivathapaa.logger.sink.LogSink
 import okio.Path
 import okio.Path.Companion.toPath
 
+import com.commonsware.knosh.agents.AgentRunMetrics
+
 private const val DEFAULT_MAX_ITERATIONS = 50
 
 private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoji = true)
@@ -174,6 +176,22 @@ internal open class PromptedCommand(
    * @return `true` when the metrics summary should be emitted
    */
   protected fun benchmarkEnabled(): Boolean = benchmark && interactive
+
+  /**
+   * Emits benchmark metrics to stderr if benchmarking is enabled.
+   *
+   * @param startMs the start time in milliseconds from [System.currentTimeMillis]
+   * @param metrics the list of per-run metrics to aggregate; null entries are filtered out
+   */
+  protected fun emitBenchmark(startMs: Long, metrics: List<AgentRunMetrics?>) {
+    if (benchmarkEnabled()) {
+      val elapsed = System.currentTimeMillis() - startMs
+      val aggregate = AgentRunMetrics.aggregate(metrics.filterNotNull(), elapsed)
+
+      echo("---", err = true)
+      echo(aggregate.format(), err = true)
+    }
+  }
 
   /** Installs the logger configuration so subcommands can use it. */
   override suspend fun run() {

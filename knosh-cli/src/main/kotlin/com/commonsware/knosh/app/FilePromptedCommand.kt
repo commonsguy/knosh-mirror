@@ -145,13 +145,12 @@ internal class FilePromptedCommand(
   override suspend fun run() {
     super.run()
 
-    if (agentIdOption == null && command.agentId == null && defaultAgentId == null) {
-      currentContext.fail(
-        "--agentId: required because the '${command.name}' command file does not declare an 'agent' in its frontmatter"
-      )
-    }
-
-    val resolvedAgent = agentIdOption ?: command.agentId ?: defaultAgentId ?: error("agent unresolved")
+    val resolvedAgent =
+      agentIdOption ?: command.agentId ?: defaultAgentId ?: run {
+        currentContext.fail(
+          "--agentId: required because the '${command.name}' command file does not declare an 'agent' in its frontmatter"
+        )
+      }
     val logContext = LogContext(mapOf("agentId" to resolvedAgent, "requestId" to UUID.randomUUID().toString()))
     val scope = CoroutineScope(SupervisorJob())
     val scalarBindings = scalarBindings()
@@ -176,13 +175,7 @@ internal class FilePromptedCommand(
           }
         }
 
-      if (benchmarkEnabled()) {
-        val elapsed = System.currentTimeMillis() - benchmarkStart
-        val aggregate = AgentRunMetrics.aggregate(metrics.filterNotNull(), elapsed)
-
-        echo("---", err = true)
-        echo(aggregate.format(), err = true)
-      }
+      emitBenchmark(benchmarkStart, metrics)
     } finally {
       scope.cancel()
     }

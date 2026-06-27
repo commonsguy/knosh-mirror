@@ -355,13 +355,7 @@ internal class KDocs(
 
     echo(report)
 
-    if (benchmarkEnabled()) {
-      val elapsed = System.currentTimeMillis() - benchmarkStart
-      val aggregate = AgentRunMetrics.aggregate(outcomes.mapNotNull { it.second }, elapsed)
-
-      echo("---", err = true)
-      echo(aggregate.format(), err = true)
-    }
+    emitBenchmark(benchmarkStart, outcomes.map { it.second })
   }
 
   /**
