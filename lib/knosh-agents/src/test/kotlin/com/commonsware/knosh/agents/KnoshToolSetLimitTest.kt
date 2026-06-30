@@ -2,6 +2,7 @@ package com.commonsware.knosh.agents
 
 import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.GlobTool
+import com.commonsware.knosh.tools.ToolLimits
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.Dispatchers

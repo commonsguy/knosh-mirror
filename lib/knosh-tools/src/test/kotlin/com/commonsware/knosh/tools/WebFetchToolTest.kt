@@ -296,4 +296,15 @@ val WebFetchToolTest by testSuite {
 
     result shouldNotContain "Error:"
   }
+
+  // ── LimitConfigurable ──────────────────────────────────────────────────────────
+
+  test("withLimits returns a tool with the configured webFetchMaxBytes") {
+    val tool = makeTool("<p>" + "a".repeat(20000) + "</p>")
+
+    val limitedTool = tool.withLimits(ToolLimits(webFetchMaxBytes = 100))
+    val result = (limitedTool as WebFetchTool).execute(args())
+
+    result shouldContain "Response truncated to 100 bytes"
+  }
 }

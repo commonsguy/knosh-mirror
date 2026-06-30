@@ -1,6 +1,7 @@
 package com.commonsware.knosh.tools
 
 import ai.koog.agents.core.tools.SimpleTool
+import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
@@ -90,7 +91,8 @@ public class TextReadTool(
   private val dispatcher: CoroutineDispatcher,
   private val context: RuntimeContext,
   private val maxBytes: Int = DEFAULT_MAX_BYTES,
-) : SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION) {
+) : SimpleTool<TextReadTool.Args>(argsType = typeToken<Args>(), name = "text-read", description = DESCRIPTION),
+  LimitConfigurable {
   @Serializable
   @Poko
   public class Args(
@@ -102,6 +104,9 @@ public class TextReadTool(
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOf(filePath)
   }
+
+  override fun withLimits(limits: ToolLimits): Tool<*, *> =
+    TextReadTool(dispatcher, context, limits.textReadMaxBytes)
 
   override suspend fun execute(args: Args): String {
     validate(args.offset >= 1) { "offset must be greater than or equal to 1" }

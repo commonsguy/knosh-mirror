@@ -305,5 +305,21 @@ val TextReadToolTest by testSuite {
         val ex = shouldThrow<ToolException.ValidationFailure> { tool.execute(args("/work/short.txt", offset = 10)) }
         ex.message shouldContain "Offset 10 is out of range"
       }
+
+      // ── LimitConfigurable ──────────────────────────────────────────────────────────
+
+      test("withLimits returns a tool with the configured textReadMaxBytes") { fakeCtx ->
+        val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
+        val filePath = (fakeCtx.workDir / "test.txt").toString()
+
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "test.txt") {
+          writeUtf8("a".repeat(10000))
+        }
+
+        val limitedTool = tool.withLimits(ToolLimits(textReadMaxBytes = 100))
+        val result = (limitedTool as TextReadTool).execute(args(filePath, offset = 1))
+
+        result shouldContain "Output capped at"
+      }
     }
 }

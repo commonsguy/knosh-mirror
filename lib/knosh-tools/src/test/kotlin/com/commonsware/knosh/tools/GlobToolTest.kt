@@ -186,5 +186,24 @@ val GlobToolTest by testSuite {
         result shouldContain (root / "bar.kt").toString()
         result shouldNotContain (root / "foo.kt").toString()
       }
+
+      // ── LimitConfigurable ────────────────────────────────────────────────────────────
+
+      test("withLimits returns a tool with the configured globMaxFiles") { fakeCtx ->
+        val tool = GlobTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "limit-test"
+
+        fakeCtx.fakeFs.createDirectories(root)
+
+        for (i in 1..5) {
+          fakeCtx.fakeFs.write(root / "file$i.kt") { writeUtf8("") }
+        }
+
+        val limitedTool = tool.withLimits(ToolLimits(globMaxFiles = 2))
+        val result = (limitedTool as GlobTool).execute(args("*.kt", root.toString()))
+
+        result.lines().count { it.endsWith(".kt") } shouldBe 2
+        result shouldContain "Results are truncated"
+      }
     }
 }

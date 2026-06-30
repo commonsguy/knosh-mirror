@@ -227,5 +227,21 @@ val GrepToolTest by testSuite {
         lineText.endsWith("...") shouldBe true
         lineText.length shouldBe 2003
       }
+
+      // ── LimitConfigurable ──────────────────────────────────────────────────────────
+
+      test("withLimits returns a tool with the configured grepMaxMatches") { fakeCtx ->
+        val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)
+        val root = fakeCtx.workDir / "limit-test"
+
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "f.txt") { writeUtf8("hit\nhit\nhit\nhit\n") }
+
+        val limitedTool = tool.withLimits(ToolLimits(grepMaxMatches = 2))
+        val result = (limitedTool as GrepTool).execute(args("hit", root.toString()))
+
+        result shouldContain "Found 2 matches"
+        result shouldContain "showing first 2 matches"
+      }
     }
 }

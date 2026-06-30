@@ -1,6 +1,7 @@
 package com.commonsware.knosh.agents
 
 import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.tools.ToolLimits
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,36 +14,6 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import okio.FileSystem
 import okio.IOException as OkioIOException
 import okio.Path
-
-private const val DEFAULT_GLOB_MAX_FILES = 100
-private const val DEFAULT_GREP_MAX_MATCHES = 100
-private const val DEFAULT_TEXT_READ_MAX_BYTES = 50 * 1024
-private const val DEFAULT_WEB_FETCH_MAX_BYTES = 128 * 1024
-
-/**
- * Configurable upper bounds on the size of tool responses, surfaced through [KnoshConfig.toolLimits]. Every value must
- * be greater than zero; constructing an instance with a non-positive value throws [IllegalArgumentException].
- *
- * @property globMaxFiles the maximum number of files the `glob` tool returns before truncating; defaults to 100
- * @property grepMaxMatches the maximum number of matches the `grep` tool returns before truncating; defaults to 100
- * @property textReadMaxBytes the maximum number of output bytes the `text-read` tool emits; defaults to 51200 (50 KB)
- * @property webFetchMaxBytes the maximum number of UTF-8 bytes of content the `web-fetch` tool returns; defaults to
- *   131072 (128 KB, roughly 32K tokens)
- */
-@Serializable
-internal data class ToolLimits(
-  val globMaxFiles: Int = DEFAULT_GLOB_MAX_FILES,
-  val grepMaxMatches: Int = DEFAULT_GREP_MAX_MATCHES,
-  val textReadMaxBytes: Int = DEFAULT_TEXT_READ_MAX_BYTES,
-  val webFetchMaxBytes: Int = DEFAULT_WEB_FETCH_MAX_BYTES,
-) {
-  init {
-    require(globMaxFiles > 0) { "globMaxFiles must be greater than 0, got $globMaxFiles" }
-    require(grepMaxMatches > 0) { "grepMaxMatches must be greater than 0, got $grepMaxMatches" }
-    require(textReadMaxBytes > 0) { "textReadMaxBytes must be greater than 0, got $textReadMaxBytes" }
-    require(webFetchMaxBytes > 0) { "webFetchMaxBytes must be greater than 0, got $webFetchMaxBytes" }
-  }
-}
 
 @Serializable
 internal data class KnoshConfig(
@@ -89,7 +60,7 @@ internal suspend fun loadKnoshConfig(
   }
 
 // SerializationException is a subtype of IllegalArgumentException, so a single catch covers both
-// structural decode failures and the require() validation in ToolLimits.
+// structural decode failures and the require() validation in com.commonsware.knosh.tools.ToolLimits.
 private fun decodeKnoshConfig(element: JsonObject): KnoshConfig =
   try {
     json.decodeFromJsonElement<KnoshConfig>(element)

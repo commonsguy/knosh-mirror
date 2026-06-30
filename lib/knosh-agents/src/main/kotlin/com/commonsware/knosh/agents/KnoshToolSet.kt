@@ -10,11 +10,13 @@ import com.commonsware.knosh.tools.FileInfoTool
 import com.commonsware.knosh.tools.GetWorkingDirectoryTool
 import com.commonsware.knosh.tools.GlobTool
 import com.commonsware.knosh.tools.GrepTool
+import com.commonsware.knosh.tools.LimitConfigurable
 import com.commonsware.knosh.tools.ListDirectoryTreeTool
 import com.commonsware.knosh.tools.MoveContentTool
 import com.commonsware.knosh.tools.TextEditTool
 import com.commonsware.knosh.tools.TextReadTool
 import com.commonsware.knosh.tools.TextWriteTool
+import com.commonsware.knosh.tools.ToolLimits
 import com.commonsware.knosh.tools.WebFetchTool
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -27,8 +29,8 @@ import kotlinx.coroutines.CoroutineDispatcher
  *
  * The eagerly-created tool instances back the set of tool names (which do not depend on limits). Each [build] call
  * wraps the tools in [PermissionCheckDecorator] with the supplied [AgentConfig], and substitutes freshly-constructed,
- * limit-configured instances for the four limit-sensitive tools (`glob`, `grep`, `text-read`, `web-fetch`) using the
- * supplied [ToolLimits].
+ * limit-configured instances for limit-sensitive tools (those implementing [LimitConfigurable]) using the supplied
+ * [ToolLimits].
  *
  * @param dispatcher the coroutine dispatcher used for tool I/O operations
  * @param context the runtime context
@@ -58,7 +60,7 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
 
   /**
    * Builds a [ToolRegistry] with all tools wrapped in [PermissionCheckDecorator] carrying [agentConfig], applying
-   * [toolLimits] to the four limit-sensitive tools.
+   * [toolLimits] to limit-sensitive tools (those implementing [LimitConfigurable]).
    *
    * @param agentConfig the agent configuration for the current prompt
    * @param commandPermissions command-level tool permissions from a file-defined command; empty when absent
@@ -68,8 +70,8 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
    *   fields are redacted
    * @param allowedToolIds when `null`, all tools are included; when empty, no tools are included; when non-empty, only
    *   tools whose names appear in the list are included
-   * @param toolLimits the configurable response-size limits applied to the `glob`, `grep`, `text-read`, and `web-fetch`
-   *   tools; defaults to [ToolLimits] defaults
+   * @param toolLimits the configurable response-size limits applied to limit-sensitive tools; defaults to
+   *   [ToolLimits] defaults
    * @return a [ToolRegistry] ready for use in an [ai.koog.agents.core.agent.AIAgent]
    */
   internal fun build(
@@ -101,21 +103,18 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
   }
 
   /**
-   * Returns a limit-configured replacement for the four limit-sensitive tools, or [original] unchanged for any other
-   * tool.
+   * Returns a limit-configured replacement for tools that implement [LimitConfigurable], or [original] unchanged
+   * for any other tool.
+   *
+   * Tools opt in to limit configuration by implementing [LimitConfigurable], which allows new limit-sensitive tools
+   * to be added without modifying this central function.
    *
    * @param original the tool from the eager [tools] list
    * @param toolLimits the configurable response-size limits to apply
-   * @return a freshly-constructed, limit-configured tool for `glob`/`grep`/`text-read`/`web-fetch`, or [original]
+   * @return a freshly-constructed, limit-configured tool for limit-sensitive tools, or [original]
    */
   private fun withLimits(original: Tool<*, *>, toolLimits: ToolLimits): Tool<*, *> =
-    when (original) {
-      is GlobTool -> GlobTool(dispatcher, context, toolLimits.globMaxFiles)
-      is GrepTool -> GrepTool(dispatcher, context, toolLimits.grepMaxMatches)
-      is TextReadTool -> TextReadTool(dispatcher, context, toolLimits.textReadMaxBytes)
-      is WebFetchTool -> WebFetchTool(httpClient, toolLimits.webFetchMaxBytes)
-      else -> original
-    }
+    (original as? LimitConfigurable)?.withLimits(toolLimits) ?: original
 
   override fun close() {
     httpClient.close()

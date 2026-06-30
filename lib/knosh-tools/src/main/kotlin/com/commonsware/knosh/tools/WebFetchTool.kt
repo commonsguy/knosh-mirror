@@ -1,6 +1,7 @@
 package com.commonsware.knosh.tools
 
 import ai.koog.agents.core.tools.SimpleTool
+import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
@@ -72,7 +73,8 @@ public class WebFetchTool(
     argsType = typeToken<Args>(),
     name = "web-fetch",
     description = describeWebFetch(maxResponseBytes),
-  ) {
+  ),
+  LimitConfigurable {
   private val fallbackUserAgent = "knosh-$KNOSH_VERSION"
 
   /**
@@ -94,6 +96,9 @@ public class WebFetchTool(
     @property:LLMDescription("OPTIONAL. Timeout in seconds (1-120). Defaults to 30.")
     public val timeout: Int = DEFAULT_TIMEOUT_SECONDS,
   )
+
+  override fun withLimits(limits: ToolLimits): Tool<*, *> =
+    WebFetchTool(client, limits.webFetchMaxBytes)
 
   /**
    * Fetches the given URL and returns its content in the requested format, truncated to [maxResponseBytes] UTF-8 bytes.

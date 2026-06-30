@@ -1,6 +1,7 @@
 package com.commonsware.knosh.tools
 
 import ai.koog.agents.core.tools.SimpleTool
+import ai.koog.agents.core.tools.Tool
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.fail
 import ai.koog.agents.core.tools.validate
@@ -48,7 +49,8 @@ public class GrepTool(
   private val dispatcher: CoroutineDispatcher,
   private val context: RuntimeContext,
   private val maxMatches: Int = DEFAULT_MATCH_LIMIT,
-) : SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = describeGrep(maxMatches)) {
+) : SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = describeGrep(maxMatches)),
+  LimitConfigurable {
   /**
    * Arguments for [GrepTool].
    *
@@ -76,6 +78,9 @@ public class GrepTool(
   ) : HasFilesystemPaths {
     override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
   }
+
+  override fun withLimits(limits: ToolLimits): Tool<*, *> =
+    GrepTool(dispatcher, context, limits.grepMaxMatches)
 
   private data class Match(val path: okio.Path, val lineNumber: Int, val lineText: String, val fileMtime: Long)
 
