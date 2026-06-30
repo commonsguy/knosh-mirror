@@ -2,6 +2,7 @@ plugins {
   id("org.jetbrains.dokka")
   id("org.jetbrains.kotlinx.kover")
   id("com.commonsware.kovergate")
+  id("com.squareup.sort-dependencies")
 }
 
 dependencies {
@@ -21,6 +22,11 @@ dependencies {
 
 dokka {
   moduleName = "Knosh"
+}
+
+sortDependencies {
+  insertBlankLines = true
+  check(true)
 }
 
 kover {

@@ -20,6 +20,8 @@ plugins {
   id("org.jetbrains.kotlinx.kover")
   // Apply the koverGate plugin for coverage threshold enforcement.
   id("com.commonsware.kovergate")
+  // Apply the sort-dependencies plugin to enforce dependency ordering.
+  id("com.squareup.sort-dependencies")
 }
 
 detekt {
@@ -30,6 +32,11 @@ detekt {
 ktfmt {
   googleStyle()
   maxWidth.set(120)
+}
+
+sortDependencies {
+  insertBlankLines = true
+  check(true)
 }
 
 kover {

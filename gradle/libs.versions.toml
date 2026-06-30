@@ -22,6 +22,7 @@ okio = "3.16.2"
 poko = "0.22.1"
 shadow = "9.4.1"
 slf4j = "2.0.17"
+sort-dependencies = "0.19.0"
 testBalloon = "1.0.0-K2.3.20"
 yamlkt = "0.13.0"
 
@@ -63,6 +64,7 @@ ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 pokoAnnotations = { module = "dev.drewhamilton.poko:poko-annotations", version.ref = "poko" }
 pokoGradlePlugin = { module = "dev.drewhamilton.poko:poko-gradle-plugin", version.ref = "poko" }
 slf4jNop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
+sortDependenciesGradlePlugin = { module = "com.squareup.sort-dependencies:com.squareup.sort-dependencies.gradle.plugin", version.ref = "sort-dependencies" }
 testBalloon-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testBalloon" }
 testBalloon-kotest = { module = "de.infix.testBalloon:testBalloon-integration-kotest-assertions", version.ref = "testBalloon" }
 yamlkt = { module = "net.mamoe.yamlkt:yamlkt-jvm", version.ref = "yamlkt" }
@@ -70,4 +72,5 @@ yamlkt = { module = "net.mamoe.yamlkt:yamlkt-jvm", version.ref = "yamlkt" }
 [plugins]
 kotlinPluginSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
+sort-dependencies = { id = "com.squareup.sort-dependencies", version.ref = "sort-dependencies" }
 testBalloon = { id = "de.infix.testBalloon", version.ref = "testBalloon" }

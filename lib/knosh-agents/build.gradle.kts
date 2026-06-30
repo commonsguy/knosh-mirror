@@ -8,6 +8,8 @@ plugins {
 }
 
 dependencies {
+  api(project(":lib:knosh-common"))
+  api(project(":lib:knosh-tools"))
   api(libs.kmpLogger)
   api(libs.koog.agents.core) {
     exclude(group = "ai.koog", module = "agents-utils")
@@ -16,8 +18,7 @@ dependencies {
     exclude(group = "io.ktor", module = "ktor-server-sse")
   }
   api(libs.okio)
-  api(project(":lib:knosh-common"))
-  api(project(":lib:knosh-tools"))
+
   implementation(libs.koog.anthropic)
   implementation(libs.koog.http.client.ktor)
   implementation(libs.koog.mistral)
@@ -26,6 +27,7 @@ dependencies {
   implementation(libs.ktor.client.cio)
   implementation(libs.ktor.client.core)
   implementation(libs.yamlkt)
+
   testImplementation(libs.kotlinxDatetime)
   testImplementation(libs.ktor.client.mock)
   testImplementation(libs.okio.fakefilesystem)

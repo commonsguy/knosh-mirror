@@ -30,12 +30,14 @@ dependencies {
     exclude(group = "io.ktor", module = "ktor-server-sse")
   }
   api(libs.kotlinxSerializationCore)
+
   implementation(project(":lib:knosh-common"))
-  implementation(libs.ktor.client.core)
   implementation(libs.khtmltomarkdown)
   implementation(libs.ksoup)
-  testImplementation(libs.okio.fakefilesystem)
+  implementation(libs.ktor.client.core)
+
   testImplementation(libs.ktor.client.mock)
+  testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)
 }

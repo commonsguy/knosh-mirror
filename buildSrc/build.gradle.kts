@@ -19,4 +19,5 @@ dependencies {
   implementation(libs.kotlinGradlePlugin)
   implementation(libs.ktfmtGradlePlugin)
   implementation(libs.pokoGradlePlugin)
+  implementation(libs.sortDependenciesGradlePlugin)
 }

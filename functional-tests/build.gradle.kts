@@ -4,16 +4,16 @@ plugins {
 }
 
 dependencies {
-  testImplementation(libs.testBalloon.core)
-  testImplementation(libs.testBalloon.kotest)
-  testImplementation(libs.slf4jNop)
-  testImplementation(libs.okio.fakefilesystem)
+  testImplementation(project(":lib:knosh-agents"))
+  testImplementation(project(":lib:knosh-api"))
   testImplementation(libs.koog.agents.test)
   testImplementation(libs.ktor.client.cio)
   testImplementation(libs.ktor.server.cio)
   testImplementation(libs.ktor.server.core)
-  testImplementation(project(":lib:knosh-agents"))
-  testImplementation(project(":lib:knosh-api"))
+  testImplementation(libs.okio.fakefilesystem)
+  testImplementation(libs.slf4jNop)
+  testImplementation(libs.testBalloon.core)
+  testImplementation(libs.testBalloon.kotest)
 }
 
 tasks.named<Test>("test") { workingDir = projectDir }
