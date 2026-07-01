@@ -4,27 +4,30 @@
 // https://docs.gradle.org/current/userguide/settings_file_basics.html
 
 dependencyResolutionManagement {
-    // Use Maven Central as the default repository (where Gradle will download dependencies) in all subprojects.
-    @Suppress("UnstableApiUsage")
-    repositories {
-        mavenCentral()
-    }
+  // Use Maven Central as the default repository (where Gradle will download dependencies) in all subprojects.
+  @Suppress("UnstableApiUsage") repositories { mavenCentral() }
 }
 
 plugins {
-    // Use the Foojay Toolchains plugin to automatically download JDKs required by subprojects.
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+  // Use the Foojay Toolchains plugin to automatically download JDKs required by subprojects.
+  id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
 // Include subprojects in the build.
 // If there are changes in only one of the projects, Gradle will rebuild only the one that has changed.
 // Learn more about structuring projects with Gradle - https://docs.gradle.org/8.7/userguide/multi_project_builds.html
 include(":functional-tests")
+
 include(":knosh-cli")
+
 include(":lib:knosh-api")
+
 include(":lib:knosh-agents")
+
 include(":lib:knosh-commands")
+
 include(":lib:knosh-common")
+
 include(":lib:knosh-tools")
 
 rootProject.name = "knosh"

@@ -1,8 +1,9 @@
 plugins {
+  id("com.commonsware.kovergate")
+  id("com.ncorti.ktfmt.gradle")
+  id("com.squareup.sort-dependencies")
   id("org.jetbrains.dokka")
   id("org.jetbrains.kotlinx.kover")
-  id("com.commonsware.kovergate")
-  id("com.squareup.sort-dependencies")
 }
 
 dependencies {
@@ -20,13 +21,24 @@ dependencies {
   kover(project(":lib:knosh-tools"))
 }
 
-dokka {
-  moduleName = "Knosh"
+dokka { moduleName = "Knosh" }
+
+ktfmt {
+  googleStyle()
+  maxWidth.set(120)
 }
 
 sortDependencies {
   insertBlankLines = true
   check(true)
+}
+
+tasks.check { dependsOn("checkSortDependencies", "ktfmtCheck", "koverGateReport") }
+
+tasks.register("cleanup") {
+  description = "Perform mechanical reformatting, then check the project"
+  dependsOn("ktfmtFormat", "sortDependencies")
+  finalizedBy("check")
 }
 
 kover {
