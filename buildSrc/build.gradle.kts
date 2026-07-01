@@ -12,7 +12,6 @@ kotlin {
 dependencies {
   implementation(libs.detektGradlePlugin)
   implementation(libs.detektifierGradlePlugin)
-  implementation(libs.dokkaGradlePlugin)
   implementation(libs.koverGradlePlugin)
   implementation(libs.koverGateGradlePlugin)
   // Add a dependency on the Kotlin Gradle plugin, so that convention plugins can apply it.
