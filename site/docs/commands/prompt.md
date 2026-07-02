@@ -14,9 +14,18 @@ knosh prompt [--agentId <id>] --promptFile <path> [options]
 echo "..." | knosh prompt [--agentId <id>] [options]
 ```
 
+Because `prompt` is the default command, the `prompt` keyword can be omitted:
+
+```sh
+knosh [--agentId <id>] [options] [PROMPT...]
+echo "..." | knosh [--agentId <id>] [options]
+```
+
 ## Description
 
 `prompt` sends a prompt to the specified agent and streams the response to standard output. The agent is identified by its filename (without the `.md` extension) in the agents directory; use [`list-agents`](list-agents.md) to see what is available.
+
+`prompt` is the **default command**: when the first argument is not a recognized subcommand name or a root-level flag (`--help`, `--version`), Knosh automatically routes the invocation to `prompt`. Running `knosh` with no arguments still prints root help.
 
 ## Supplying the prompt
 

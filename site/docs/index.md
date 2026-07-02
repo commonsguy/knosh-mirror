@@ -95,6 +95,12 @@ At this point, you can run Knosh commands that use your agent:
 knosh prompt --agentId general "What model is this, and what can you do for me?"
 ```
 
+`prompt` is the default command, so you can omit the subcommand name when you are running a prompt:
+
+```shell
+knosh --agentId general "What model is this, and what can you do for me?"
+```
+
 ### Tools
 
 Agents can have access to tools to perform operations on the machine where Knosh runs. By default, agents have access

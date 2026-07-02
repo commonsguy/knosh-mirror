@@ -21,6 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   progresses. It is omitted when iterations run in parallel (`--parallel` greater than 1).
 - New `defaultAgentId` field in `knosh.json` sets a project-wide fallback agent. When set, `--agentId` becomes optional for `prompt`, `kdocs`, and file-defined commands that do not declare `agent:` in their frontmatter.
 - New `toolLimits` object in `knosh.json` makes the maximum size of tool responses configurable: `globMaxFiles` (default 100), `grepMaxMatches` (default 100), `textReadMaxBytes` (default 51200), and `webFetchMaxBytes` (default 131072). Each field name carries its unit of measure, and each value must be greater than zero. See the [configuration reference](reference/options.md#toollimits).
+- `prompt` is now the default command. When the first argument is not a recognized subcommand name or a
+  root-level flag (`--help`, `--version`), Knosh routes the invocation to `prompt` automatically. For example,
+  `knosh "summarize this"` is equivalent to `knosh prompt "summarize this"`, and
+  `knosh --agentId helper "hello"` is equivalent to `knosh prompt --agentId helper "hello"`.
+  Running `knosh` with no arguments still prints root help.
 
 ### Changed
 

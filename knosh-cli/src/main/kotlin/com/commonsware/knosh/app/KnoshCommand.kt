@@ -105,6 +105,36 @@ internal suspend fun buildRootCommand(
   return command
 }
 
+/** The subcommand invoked when the user supplies arguments that do not name a recognized subcommand. */
+private const val DEFAULT_COMMAND_NAME = "prompt"
+
+/**
+ * Root-level flags that must reach the root command rather than the default subcommand, so that `knosh --help` and
+ * `knosh --version` continue to report root help and the version instead of being rerouted to [DEFAULT_COMMAND_NAME].
+ */
+private val ROOT_PASSTHROUGH_FLAGS = setOf("--help", "-h", "--version")
+
+/**
+ * Rewrites [args] to invoke the [DEFAULT_COMMAND_NAME] subcommand when the user supplied arguments that begin with
+ * neither a recognized subcommand nor a root-level help/version flag.
+ *
+ * A bare invocation (no arguments) is left unchanged so the root help is shown; only arguments that clearly target a
+ * command are rerouted to the default. This lets `knosh "some prompt"` behave like `knosh prompt "some prompt"` while
+ * `knosh`, `knosh --help`, and `knosh list-agents` are untouched.
+ *
+ * @param args the raw command-line arguments
+ * @param knownCommandNames the names of every registered subcommand
+ * @return [args] unchanged, or a new array with [DEFAULT_COMMAND_NAME] prepended
+ */
+internal fun applyDefaultCommand(args: Array<String>, knownCommandNames: Set<String>): Array<String> {
+  val first = args.firstOrNull()
+
+  return when {
+    first == null || first in knownCommandNames || first in ROOT_PASSTHROUGH_FLAGS -> args
+    else -> arrayOf(DEFAULT_COMMAND_NAME, *args)
+  }
+}
+
 /**
  * Entry point for the Knosh application.
  *
@@ -113,7 +143,7 @@ internal suspend fun buildRootCommand(
 @Suppress("RedundantSuspendModifier") // needed until we move to Detekt 2.0.0 or higher
 suspend fun main(args: Array<String>) {
   try {
-    buildRootCommand().main(args)
+    buildRootCommand().let { it.main(applyDefaultCommand(args, it.registeredSubcommandNames().toSet())) }
   } catch (e: CommandLoadException) {
     e.errors.forEach { System.err.println("Error: ${it.message}") }
     kotlin.system.exitProcess(1)

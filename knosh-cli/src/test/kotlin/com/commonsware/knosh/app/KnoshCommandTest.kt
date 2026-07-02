@@ -229,4 +229,64 @@ val KnoshCommandTest by testSuite {
     val aaaCmdIdx = result.output.indexOf("aaa-cmd")
     aaaCmdIdx shouldBe (aaaCmdIdx.coerceAtMost(initIdx))
   }
+
+  // ── applyDefaultCommand routing ───────────────────────────────────────────
+
+  val knownCommandNames = setOf("prompt", "list-agents", "init")
+
+  test("applyDefaultCommand leaves an empty argument array unchanged") {
+    val args = emptyArray<String>()
+
+    val result = applyDefaultCommand(args, knownCommandNames)
+
+    result.toList() shouldBe emptyList()
+  }
+
+  test("applyDefaultCommand leaves a recognized subcommand unchanged") {
+    val args = arrayOf("list-agents", "--verbose")
+
+    val result = applyDefaultCommand(args, knownCommandNames)
+
+    result.toList() shouldBe listOf("list-agents", "--verbose")
+  }
+
+  test("applyDefaultCommand passes --help through to the root command") {
+    val args = arrayOf("--help")
+
+    val result = applyDefaultCommand(args, knownCommandNames)
+
+    result.toList() shouldBe listOf("--help")
+  }
+
+  test("applyDefaultCommand passes -h through to the root command") {
+    val args = arrayOf("-h")
+
+    val result = applyDefaultCommand(args, knownCommandNames)
+
+    result.toList() shouldBe listOf("-h")
+  }
+
+  test("applyDefaultCommand passes --version through to the root command") {
+    val args = arrayOf("--version")
+
+    val result = applyDefaultCommand(args, knownCommandNames)
+
+    result.toList() shouldBe listOf("--version")
+  }
+
+  test("applyDefaultCommand prepends the default command to inline prompt text") {
+    val args = arrayOf("summarize this")
+
+    val result = applyDefaultCommand(args, knownCommandNames)
+
+    result.toList() shouldBe listOf("prompt", "summarize this")
+  }
+
+  test("applyDefaultCommand prepends the default command when leading with a prompt option") {
+    val args = arrayOf("--agentId", "helper", "hello")
+
+    val result = applyDefaultCommand(args, knownCommandNames)
+
+    result.toList() shouldBe listOf("prompt", "--agentId", "helper", "hello")
+  }
 }
