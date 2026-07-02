@@ -146,11 +146,14 @@ internal class FilePromptedCommand(
     super.run()
 
     val resolvedAgent =
-      agentIdOption ?: command.agentId ?: defaultAgentId ?: run {
-        currentContext.fail(
-          "--agentId: required because the '${command.name}' command file does not declare an 'agent' in its frontmatter"
-        )
-      }
+      agentIdOption
+        ?: command.agentId
+        ?: defaultAgentId
+        ?: run {
+          currentContext.fail(
+            "--agentId: required because the '${command.name}' command file does not declare an 'agent' in its frontmatter"
+          )
+        }
     val logContext = LogContext(mapOf("agentId" to resolvedAgent, "requestId" to UUID.randomUUID().toString()))
     val scope = CoroutineScope(SupervisorJob())
     val scalarBindings = scalarBindings()

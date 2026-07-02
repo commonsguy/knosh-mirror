@@ -1,5 +1,6 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.AgentRunMetrics
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
@@ -15,8 +16,6 @@ import dev.shivathapaa.logger.formatters.LogFormatters
 import dev.shivathapaa.logger.sink.LogSink
 import okio.Path
 import okio.Path.Companion.toPath
-
-import com.commonsware.knosh.agents.AgentRunMetrics
 
 private const val DEFAULT_MAX_ITERATIONS = 50
 
