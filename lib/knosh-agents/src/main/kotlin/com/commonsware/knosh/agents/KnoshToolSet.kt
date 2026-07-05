@@ -70,8 +70,8 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
    *   fields are redacted
    * @param allowedToolIds when `null`, all tools are included; when empty, no tools are included; when non-empty, only
    *   tools whose names appear in the list are included
-   * @param toolLimits the configurable response-size limits applied to limit-sensitive tools; defaults to
-   *   [ToolLimits] defaults
+   * @param toolLimits the configurable response-size limits applied to limit-sensitive tools; defaults to [ToolLimits]
+   *   defaults
    * @return a [ToolRegistry] ready for use in an [ai.koog.agents.core.agent.AIAgent]
    */
   internal fun build(
@@ -103,11 +103,11 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
   }
 
   /**
-   * Returns a limit-configured replacement for tools that implement [LimitConfigurable], or [original] unchanged
-   * for any other tool.
+   * Returns a limit-configured replacement for tools that implement [LimitConfigurable], or [original] unchanged for
+   * any other tool.
    *
-   * Tools opt in to limit configuration by implementing [LimitConfigurable], which allows new limit-sensitive tools
-   * to be added without modifying this central function.
+   * Tools opt in to limit configuration by implementing [LimitConfigurable], which allows new limit-sensitive tools to
+   * be added without modifying this central function.
    *
    * @param original the tool from the eager [tools] list
    * @param toolLimits the configurable response-size limits to apply

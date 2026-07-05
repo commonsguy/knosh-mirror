@@ -312,9 +312,7 @@ val TextReadToolTest by testSuite {
         val tool = TextReadTool(Dispatchers.IO, fakeCtx.context)
         val filePath = (fakeCtx.workDir / "test.txt").toString()
 
-        fakeCtx.fakeFs.write(fakeCtx.workDir / "test.txt") {
-          writeUtf8("a".repeat(10000))
-        }
+        fakeCtx.fakeFs.write(fakeCtx.workDir / "test.txt") { writeUtf8("a".repeat(10000)) }
 
         val limitedTool = tool.withLimits(ToolLimits(textReadMaxBytes = 100))
         val result = (limitedTool as TextReadTool).execute(args(filePath, offset = 1))

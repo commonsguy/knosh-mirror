@@ -4,6 +4,7 @@ plugins {
   id("com.ncorti.ktfmt.gradle")
   id("com.squareup.sort-dependencies")
   id("org.jetbrains.kotlinx.kover")
+  id("nl.littlerobots.version-catalog-update") version "1.1.0"
 }
 
 dependencies {

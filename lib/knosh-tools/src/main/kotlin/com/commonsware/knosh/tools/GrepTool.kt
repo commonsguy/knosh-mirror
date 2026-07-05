@@ -49,7 +49,8 @@ public class GrepTool(
   private val dispatcher: CoroutineDispatcher,
   private val context: RuntimeContext,
   private val maxMatches: Int = DEFAULT_MATCH_LIMIT,
-) : SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = describeGrep(maxMatches)),
+) :
+  SimpleTool<GrepTool.Args>(argsType = typeToken<Args>(), name = "grep", description = describeGrep(maxMatches)),
   LimitConfigurable {
   /**
    * Arguments for [GrepTool].
@@ -79,8 +80,7 @@ public class GrepTool(
     override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
   }
 
-  override fun withLimits(limits: ToolLimits): Tool<*, *> =
-    GrepTool(dispatcher, context, limits.grepMaxMatches)
+  override fun withLimits(limits: ToolLimits): Tool<*, *> = GrepTool(dispatcher, context, limits.grepMaxMatches)
 
   private data class Match(val path: okio.Path, val lineNumber: Int, val lineText: String, val fileMtime: Long)
 

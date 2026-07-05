@@ -126,6 +126,7 @@ private val ROOT_PASSTHROUGH_FLAGS = setOf("--help", "-h", "--version")
  * @param knownCommandNames the names of every registered subcommand
  * @return [args] unchanged, or a new array with [DEFAULT_COMMAND_NAME] prepended
  */
+@Suppress("detekt:SpreadOperator")
 internal fun applyDefaultCommand(args: Array<String>, knownCommandNames: Set<String>): Array<String> {
   val first = args.firstOrNull()
 

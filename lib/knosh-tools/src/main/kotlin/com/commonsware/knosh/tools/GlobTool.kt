@@ -48,7 +48,8 @@ public class GlobTool(
   private val dispatcher: CoroutineDispatcher,
   private val context: RuntimeContext,
   private val maxFiles: Int = DEFAULT_RESULT_LIMIT,
-) : SimpleTool<GlobTool.Args>(argsType = typeToken<Args>(), name = "glob", description = describeGlob(maxFiles)),
+) :
+  SimpleTool<GlobTool.Args>(argsType = typeToken<Args>(), name = "glob", description = describeGlob(maxFiles)),
   LimitConfigurable {
   /**
    * Arguments for [GlobTool].
@@ -71,8 +72,7 @@ public class GlobTool(
     override fun getFilesystemPaths(): List<String> = listOfNotNull(path)
   }
 
-  override fun withLimits(limits: ToolLimits): Tool<*, *> =
-    GlobTool(dispatcher, context, limits.globMaxFiles)
+  override fun withLimits(limits: ToolLimits): Tool<*, *> = GlobTool(dispatcher, context, limits.globMaxFiles)
 
   /**
    * Finds files under the search root that match [Args.pattern], sorted by modification time descending (most recent

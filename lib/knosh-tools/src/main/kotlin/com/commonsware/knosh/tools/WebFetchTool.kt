@@ -97,8 +97,7 @@ public class WebFetchTool(
     public val timeout: Int = DEFAULT_TIMEOUT_SECONDS,
   )
 
-  override fun withLimits(limits: ToolLimits): Tool<*, *> =
-    WebFetchTool(client, limits.webFetchMaxBytes)
+  override fun withLimits(limits: ToolLimits): Tool<*, *> = WebFetchTool(client, limits.webFetchMaxBytes)
 
   /**
    * Fetches the given URL and returns its content in the requested format, truncated to [maxResponseBytes] UTF-8 bytes.

@@ -8,16 +8,15 @@ private const val DEFAULT_TEXT_READ_MAX_BYTES = 50 * 1024
 private const val DEFAULT_WEB_FETCH_MAX_BYTES = 128 * 1024
 
 /**
- * Configurable upper bounds on the size of tool responses, surfaced through [com.commonsware.knosh.agents.KnoshConfig.toolLimits].
- * Every value must be greater than zero; constructing an instance with a non-positive value throws
- * [IllegalArgumentException].
+ * Configurable upper bounds on the size of tool responses, surfaced through
+ * [com.commonsware.knosh.agents.KnoshConfig.toolLimits]. Every value must be greater than zero; constructing an
+ * instance with a non-positive value throws [IllegalArgumentException].
  *
  * @property globMaxFiles the maximum number of files the `glob` tool returns before truncating; defaults to 100
  * @property grepMaxMatches the maximum number of matches the `grep` tool returns before truncating; defaults to 100
- * @property textReadMaxBytes the maximum number of output bytes the `text-read` tool emits; defaults to 51200
- *   (50 KB)
- * @property webFetchMaxBytes the maximum number of UTF-8 bytes of content the `web-fetch` tool returns;
- *   defaults to 131072 (128 KB, roughly 32K tokens)
+ * @property textReadMaxBytes the maximum number of output bytes the `text-read` tool emits; defaults to 51200 (50 KB)
+ * @property webFetchMaxBytes the maximum number of UTF-8 bytes of content the `web-fetch` tool returns; defaults to
+ *   131072 (128 KB, roughly 32K tokens)
  */
 @Serializable
 public data class ToolLimits(
