@@ -29,11 +29,14 @@ sortDependencies {
 
 tasks.named("check") { dependsOn("checkSortDependencies", "ktfmtCheck", "koverGateReport") }
 
+val formatTasks = listOf("ktfmtFormat", "sortDependencies")
+
 tasks.register("cleanup") {
   description = "Perform mechanical reformatting, then check the project"
-  dependsOn("ktfmtFormat", "sortDependencies")
-  finalizedBy("check")
+  dependsOn(formatTasks + "check")
 }
+
+tasks.named("check") { mustRunAfter(formatTasks) }
 
 kover {
   reports {
