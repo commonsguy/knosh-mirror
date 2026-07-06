@@ -28,6 +28,22 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
   archiveClassifier.set("all")
   archiveVersion.set("")
   manifest { attributes["Implementation-Version"] = libs.versions.knosh.get() }
+
+  // Jackson: Koog ships serialization-jackson as an opt-in alternative to KotlinxSerializer.
+  // Knosh always uses KotlinxSerializer (the default), so Jackson is never instantiated.
+  exclude("com/fasterxml/**")
+  exclude("META-INF/services/com.fasterxml.*")
+
+  // mordant-jvm-jna / JNA: Mordant probes backends via ServiceLoader in preference order
+  // (FFM → NativeImage → JNA). Knosh uses Mordant only for Clikt help rendering — no raw-mode
+  // input — so the JNA backend and its bundled native libraries are never needed.
+  exclude("com/sun/jna/**")
+  exclude("META-INF/services/com.github.ajalt.mordant.terminal.terminalinterface.jna.*")
+  exclude("com/github/ajalt/mordant/terminal/terminalinterface/jna/**")
+
+  // mordant-jvm-graal-ffi: GraalVM native-image only; not used in the JVM fat-JAR distribution.
+  exclude("com/github/ajalt/mordant/terminal/terminalinterface/nativeimage/**")
+  exclude("META-INF/services/com.github.ajalt.mordant.terminal.terminalinterface.nativeimage.*")
 }
 
 koverGate {
