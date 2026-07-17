@@ -111,6 +111,34 @@ Because config files are merged at the level of top-level keys, a project-local 
 }
 ```
 
+### `webFetch`
+
+**Type:** object  
+**Default:** `{"allowedHosts": [], "allowInternalHosts": false}`
+
+SSRF egress policy for the [`web-fetch`](../tools/web-fetch.md) tool: an optional host allowlist and a toggle for blocking requests that resolve to internal network addresses.
+
+| Field | Type | Default | Controls |
+|-------|------|---------|----------|
+| `allowedHosts` | array of strings | `[]` | The hosts `web-fetch` may reach, matched case-insensitively against the request URL's host. An empty list (the default) allows any host, subject to `allowInternalHosts`. A non-empty list refuses any host not present in it |
+| `allowInternalHosts` | boolean | `false` | When `false`, a request that resolves to a loopback, link-local (including the `169.254.169.254` cloud-metadata address), site-local, any-local, multicast, or IPv6 unique-local (`fc00::/7`) address is refused. Set to `true` to allow an agent to deliberately reach an internal resource — a local dev server, an intranet wiki; `allowedHosts`, if non-empty, still applies |
+
+Every requested URL is checked against this policy, and so is every redirect hop the tool follows (up to an internal cap of 5), so a clean allowlisted URL cannot 302 into an internal address.
+
+Because config files are merged at the level of top-level keys, a project-local `webFetch` object **replaces** the global one entirely rather than merging field by field. Within a single `webFetch` object, any omitted field falls back to its default.
+
+```json
+"webFetch": {
+  "allowedHosts": ["example.com", "api.example.com"],
+  "allowInternalHosts": false
+}
+```
+
+!!! note
+    The allowlist is host-based, not domain-name based — subdomains are not implicitly included. The internal-address block is IP-range based (name-based blocklists are trivially bypassed by IP literals). See [`web-fetch`'s Security / SSRF section](../tools/web-fetch.md#security-ssrf) for the full list of blocked ranges and a known limitation around DNS rebinding.
+
+---
+
 ## Config file merging
 
 When both a global and a local config exist, their JSON keys are merged before parsing. The local file's values win on any key that appears in both. This lets you set API keys globally and override individual settings (such as `agentsDir`) per project.

@@ -328,6 +328,7 @@ public class AIAgentFactory(
           config.logFullToolCalls,
           config.allowedToolIds,
           knoshConfig.toolLimits,
+          knoshConfig.webFetch,
         ),
       temperature = config.temperature ?: agentConfig.temperature,
       maxIterations = config.maxIterations,

@@ -2,6 +2,7 @@ package com.commonsware.knosh.agents
 
 import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.ToolLimits
+import com.commonsware.knosh.tools.WebFetchConfig
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,6 +26,7 @@ internal data class KnoshConfig(
   val ollamaURL: String = "http://localhost:11434",
   val openAiApiKey: String? = null,
   val toolLimits: ToolLimits = ToolLimits(),
+  val webFetch: WebFetchConfig = WebFetchConfig(),
 )
 
 private val json = Json { ignoreUnknownKeys = true }

@@ -17,6 +17,7 @@ import com.commonsware.knosh.tools.TextEditTool
 import com.commonsware.knosh.tools.TextReadTool
 import com.commonsware.knosh.tools.TextWriteTool
 import com.commonsware.knosh.tools.ToolLimits
+import com.commonsware.knosh.tools.WebFetchConfig
 import com.commonsware.knosh.tools.WebFetchTool
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -37,7 +38,11 @@ import kotlinx.coroutines.CoroutineDispatcher
  */
 internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private val context: RuntimeContext) :
   Closeable {
-  private val httpClient = HttpClient(CIO) { install(HttpTimeout) }
+  private val httpClient =
+    HttpClient(CIO) {
+      install(HttpTimeout)
+      followRedirects = false
+    }
 
   private val tools: List<Tool<*, *>> =
     listOf(
@@ -72,6 +77,7 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
    *   tools whose names appear in the list are included
    * @param toolLimits the configurable response-size limits applied to limit-sensitive tools; defaults to [ToolLimits]
    *   defaults
+   * @param webFetch the SSRF egress policy applied to the `web-fetch` tool; defaults to [WebFetchConfig] defaults
    * @return a [ToolRegistry] ready for use in an [ai.koog.agents.core.agent.AIAgent]
    */
   internal fun build(
@@ -81,6 +87,7 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
     logFullToolCalls: Boolean = false,
     allowedToolIds: List<String>? = null,
     toolLimits: ToolLimits = ToolLimits(),
+    webFetch: WebFetchConfig = WebFetchConfig(),
   ): ToolRegistry = ToolRegistry {
     // Safe: PermissionCheckDecorator<Any, Any>.execute() delegates directly to the wrapped tool's
     // execute(), which was typed at construction time. The erasure is invisible at runtime.
@@ -99,9 +106,20 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
     val effectiveTools = if (allowedToolIds == null) tools else tools.filter { it.name in allowedToolIds }
 
     for (original in effectiveTools) {
-      tool(wrap(withLimits(original, toolLimits)))
+      tool(wrap(withLimits(applyWebFetchConfig(original, webFetch), toolLimits)))
     }
   }
+
+  /**
+   * Returns a freshly-constructed, guard-configured [WebFetchTool] built from [webFetch] when [original] is the
+   * `web-fetch` tool, or [original] unchanged for any other tool.
+   *
+   * @param original the tool from the eager [tools] list
+   * @param webFetch the SSRF egress policy to apply when [original] is [WebFetchTool]
+   * @return a guard-configured [WebFetchTool] replacement, or [original]
+   */
+  private fun applyWebFetchConfig(original: Tool<*, *>, webFetch: WebFetchConfig): Tool<*, *> =
+    if (original is WebFetchTool) WebFetchTool.withConfig(httpClient, webFetch) else original
 
   /**
    * Returns a limit-configured replacement for tools that implement [LimitConfigurable], or [original] unchanged for
