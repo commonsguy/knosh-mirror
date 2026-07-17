@@ -92,7 +92,8 @@ internal class KnoshToolSet(private val dispatcher: CoroutineDispatcher, private
         commandPermissions,
         commandExternalDirectories,
         logFullToolCalls,
-        context.userHome.toString(),
+        context.workingDir,
+        context.userHome,
       )
 
     val effectiveTools = if (allowedToolIds == null) tools else tools.filter { it.name in allowedToolIds }

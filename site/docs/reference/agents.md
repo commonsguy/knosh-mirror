@@ -115,9 +115,9 @@ For tools that take no filesystem paths (`get-working-directory`, `web-fetch`), 
 
 #### `external_directory`
 
-Controls which absolute paths outside the project root the agent's filesystem tools may access. **Deny wins**: if any matching rule denies a path, access is refused even if another rule allows it. If no rule matches, access is refused.
+Controls which paths outside the working directory the agent's filesystem tools may access. Every path a tool receives is resolved and lexically normalized against the working directory before this check runs, so `..` segments cannot be used to escape the working directory undetected. A path that resolves inside the working directory is always allowed, with no rule required. A path that resolves outside must match an `external_directory` rule: **deny wins** — if any matching rule denies the path, access is refused even if another rule allows it — and if no rule matches, access is refused.
 
-Relative paths passed to tools are always allowed. `~` and `$HOME` are expanded before matching.
+`~` and `$HOME` are expanded before matching. Symlinks are not resolved; a symlink whose target lies outside the working directory is not currently detected by this check. Real-path (symlink-aware) containment is a documented follow-up, not yet implemented.
 
 ```yaml
 permission:

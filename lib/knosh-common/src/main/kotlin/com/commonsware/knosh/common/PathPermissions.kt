@@ -1,5 +1,7 @@
 package com.commonsware.knosh.common
 
+import okio.Path
+
 private const val HOME_PREFIX = $$"$HOME"
 
 /**
@@ -19,30 +21,33 @@ public fun expandHome(path: String, userHome: String = System.getProperty("user.
   }
 
 /**
- * Returns `true` if [receivedPath] is permitted under the [externalDirectories] rules.
+ * Returns `true` if [receivedPath] is permitted, by containment against [workingDir] and the [externalDirectories]
+ * rules.
  *
- * Relative paths are always allowed. For absolute paths, `~` and `$HOME` in [receivedPath] are expanded before
- * matching. Patterns in [externalDirectories] are expected to be pre-expanded (see [expandHome]).
+ * [receivedPath] is resolved and normalized via [resolveAndNormalize] against [workingDir] and [userHome], so `~`,
+ * `$HOME`, and `..` segments are accounted for before any decision is made. A resolved path inside [workingDir] is
+ * always allowed, with no rule required. A resolved path outside [workingDir] is matched against [externalDirectories];
+ * patterns there are expected to be pre-expanded (see [expandHome]).
  *
  * Deny wins: if any matching rule denies the path, `false` is returned immediately. If at least one matching rule
  * allows the path (and none deny it), `true` is returned. If no rule matches, `false` is returned.
  *
  * @param receivedPath the path received by the tool call
  * @param externalDirectories the pre-expanded permission map
- * @param userHome the home directory used to expand `~`/`$HOME` in [receivedPath]; defaults to the `user.home` system
- *   property
+ * @param workingDir the working directory that defines the always-allowed containment boundary
+ * @param userHome the home directory used to expand `~`/`$HOME` in [receivedPath]
  */
 public fun isPathAllowed(
   receivedPath: String,
   externalDirectories: Map<String, Boolean>,
-  userHome: String = System.getProperty("user.home"),
+  workingDir: Path,
+  userHome: Path,
 ): Boolean {
-  val looksAbsolute =
-    receivedPath.startsWith("/") || receivedPath.startsWith("~") || receivedPath.startsWith(HOME_PREFIX)
+  val resolved = resolveAndNormalize(receivedPath, workingDir, userHome)
 
-  if (!looksAbsolute) return true
+  if (isWithin(resolved, workingDir)) return true
 
-  return checkDirectoryRules(expandHome(receivedPath, userHome), externalDirectories)
+  return checkDirectoryRules(resolved.toString(), externalDirectories)
 }
 
 private fun checkDirectoryRules(expandedPath: String, externalDirectories: Map<String, Boolean>): Boolean {

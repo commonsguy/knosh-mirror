@@ -134,7 +134,7 @@ public class TextEditTool(private val dispatcher: CoroutineDispatcher, private v
         return@withContext "No changes to make: old_string and new_string are exactly the same."
       }
 
-      val path = resolvePath(args.filePath, context.workingDir)
+      val path = resolvePath(args.filePath, context.workingDir, context.userHome)
 
       if (args.oldString.isEmpty()) {
         path.parent?.let { context.fileSystem.createDirectories(it) }

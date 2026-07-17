@@ -215,7 +215,7 @@ permission:
     "*": deny
 ```
 
-**External directory access** (`deny` wins; relative paths are always allowed):
+**External directory access** (`deny` wins; paths that resolve inside the working directory are always allowed, including relative paths and `..` segments that stay inside it):
 
 ```yaml
 permission:

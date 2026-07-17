@@ -27,6 +27,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `knosh --agentId helper "hello"` is equivalent to `knosh prompt --agentId helper "hello"`.
   Running `knosh` with no arguments still prints root help.
 
+### Fixed
+
+- Closed a path-traversal gap in filesystem-tool permission checks: `..` segments (and un-expanded `~`/`$HOME`) in a tool's path argument could previously reach files outside the intended boundary, because the permission check and the actual file resolution derived different values from the same raw string. Path resolution and normalization are now unified behind a single primitive shared by both the permission check and the filesystem tools, and the external-directory boundary is now containment-based: a path that resolves inside the working directory is always allowed, and a path that resolves outside must match an `external_directory` rule (see [Agents](reference/agents.md#external_directory)). Symlink (real-path) canonicalization is a deferred follow-up — this fix normalizes lexically only.
+
 ### Changed
 
 - The [`web-fetch`](tools/web-fetch.md) tool now caps the **returned content** (after HTML-to-Markdown/text conversion) at `webFetchMaxBytes` UTF-8 bytes — 128 KB (≈32K tokens) by default — instead of capping the raw download at 5 MB. A 5 MB internal limit still bounds how many raw bytes are read from the network.

@@ -76,7 +76,7 @@ public class ListDirectoryTreeTool(private val dispatcher: CoroutineDispatcher, 
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val root = resolvePath(args.path, context.workingDir)
+      val root = resolvePath(args.path, context.workingDir, context.userHome)
 
       validate(context.fileSystem.exists(root)) { "Path does not exist: $root" }
       validate(context.fileSystem.metadata(root).isDirectory) { "Path is not a directory: $root" }

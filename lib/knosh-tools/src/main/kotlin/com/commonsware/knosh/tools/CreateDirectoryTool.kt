@@ -74,7 +74,7 @@ public class CreateDirectoryTool(private val dispatcher: CoroutineDispatcher, pr
         return@withContext "No paths provided."
       }
 
-      val resolvedPaths = args.paths.map { resolvePath(it, context.workingDir) }
+      val resolvedPaths = args.paths.map { resolvePath(it, context.workingDir, context.userHome) }
       val failures = linkedMapOf<Path, String>()
 
       for (path in resolvedPaths) {

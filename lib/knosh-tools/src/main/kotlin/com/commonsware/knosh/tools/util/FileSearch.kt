@@ -1,21 +1,15 @@
 package com.commonsware.knosh.tools.util
 
+import com.commonsware.knosh.common.resolveAndNormalize
 import java.nio.file.FileSystems
 import okio.FileSystem
 import okio.Path
-import okio.Path.Companion.toPath
 
-internal fun resolvePath(pathString: String, workingDir: Path): Path {
-  val path = pathString.toPath()
+internal fun resolvePath(pathString: String, workingDir: Path, userHome: Path): Path =
+  resolveAndNormalize(pathString, workingDir, userHome)
 
-  return if (path.isAbsolute) path else workingDir / pathString
-}
-
-internal fun resolveSearchRoot(pathString: String?, workingDir: Path): Path =
-  pathString?.let {
-    val path = it.toPath()
-    if (path.isAbsolute) path else workingDir / it
-  } ?: workingDir
+internal fun resolveSearchRoot(pathString: String?, workingDir: Path, userHome: Path): Path =
+  pathString?.let { resolveAndNormalize(it, workingDir, userHome) } ?: workingDir
 
 internal fun walkMatchingFiles(root: Path, globPattern: String?, fileSystem: FileSystem): Sequence<Path> {
   val matcher = globPattern?.let { FileSystems.getDefault().getPathMatcher("glob:$it") }

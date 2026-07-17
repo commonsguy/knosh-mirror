@@ -17,6 +17,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.serialization.Serializable
+import okio.Path.Companion.toPath
 
 // Custom exception to avoid detekt's TooGenericExceptionThrown violation
 private class DiskFullException(message: String) : Exception(message)
@@ -240,6 +241,25 @@ val PermissionCheckDecoratorTest by testSuite {
 
     shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("/denied/file.kt")) }
       .message shouldContain "Path not permitted"
+  }
+
+  // ── containment / traversal ─────────────────────────────────────────────────
+
+  test("path-bearing tool traversal escaping workingDir is denied") {
+    val stub = PathStubTool()
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), workingDir = "/work".toPath())
+
+    shouldThrow<ToolException.ValidationFailure> { tool.execute(PathStubTool.Args("../../etc/passwd")) }
+      .message shouldContain "Path not permitted"
+  }
+
+  test("path-bearing tool relative path inside workingDir is allowed") {
+    val stub = PathStubTool()
+    val tool = PermissionCheckDecorator(stub, minimalConfig(), workingDir = "/work".toPath())
+
+    val result = tool.execute(PathStubTool.Args("src/main/Foo.kt"))
+
+    result shouldBe "ok"
   }
 
   // ── logging ───────────────────────────────────────────────────────────────

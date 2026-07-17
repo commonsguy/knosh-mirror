@@ -6,13 +6,13 @@ import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.validate
 import ai.koog.serialization.typeToken
 import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.tools.util.resolvePath
 import dev.drewhamilton.poko.Poko
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okio.Buffer
 import okio.BufferedSource
-import okio.Path.Companion.toPath
 import okio.buffer
 
 private const val DEFAULT_READ_LIMIT = 2000
@@ -113,7 +113,7 @@ public class TextReadTool(
     validate(args.limit >= 1) { "limit must be greater than or equal to 1" }
 
     return withContext(dispatcher) {
-      val path = args.filePath.toPath().let { if (it.isAbsolute) it else context.workingDir / args.filePath }
+      val path = resolvePath(args.filePath, context.workingDir, context.userHome)
 
       checkExists(path)
 

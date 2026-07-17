@@ -73,7 +73,7 @@ public class FileInfoTool(private val dispatcher: CoroutineDispatcher, private v
 
       args.paths
         .map { pathString ->
-          val path = resolvePath(pathString, context.workingDir)
+          val path = resolvePath(pathString, context.workingDir, context.userHome)
 
           buildString {
             appendLine("path: $path")

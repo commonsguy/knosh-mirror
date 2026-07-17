@@ -64,7 +64,7 @@ public class TextWriteTool(private val dispatcher: CoroutineDispatcher, private 
 
   override suspend fun execute(args: Args): String {
     withContext(dispatcher) {
-      val path = resolvePath(args.filePath, context.workingDir)
+      val path = resolvePath(args.filePath, context.workingDir, context.userHome)
 
       path.parent?.let { context.fileSystem.createDirectories(it) }
 

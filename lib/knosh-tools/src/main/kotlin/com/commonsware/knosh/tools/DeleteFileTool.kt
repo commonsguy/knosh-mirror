@@ -70,7 +70,7 @@ public class DeleteFileTool(private val dispatcher: CoroutineDispatcher, private
         return@withContext "No paths provided."
       }
 
-      val resolvedPaths = args.paths.map { resolvePath(it, context.workingDir) }
+      val resolvedPaths = args.paths.map { resolvePath(it, context.workingDir, context.userHome) }
       val doesNotExist = resolvedPaths.filter { !context.fileSystem.exists(it) }
       val isDirectory = resolvedPaths.filter {
         context.fileSystem.exists(it) && context.fileSystem.metadata(it).isDirectory

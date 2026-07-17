@@ -93,7 +93,7 @@ public class GrepTool(
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val root = resolveSearchRoot(args.path, context.workingDir)
+      val root = resolveSearchRoot(args.path, context.workingDir, context.userHome)
 
       validate(context.fileSystem.exists(root)) { "Path does not exist: $root" }
       validate(context.fileSystem.metadata(root).isDirectory) { "Path is not a directory: $root" }

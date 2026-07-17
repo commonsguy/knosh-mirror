@@ -65,8 +65,8 @@ public class MoveContentTool(private val dispatcher: CoroutineDispatcher, privat
    */
   override suspend fun execute(args: Args): String =
     withContext(dispatcher) {
-      val source = resolvePath(args.sourcePath, context.workingDir)
-      val destination = resolvePath(args.destinationPath, context.workingDir)
+      val source = resolvePath(args.sourcePath, context.workingDir, context.userHome)
+      val destination = resolvePath(args.destinationPath, context.workingDir, context.userHome)
 
       if (source == destination) {
         return@withContext "Source and destination are the same path: $source"
