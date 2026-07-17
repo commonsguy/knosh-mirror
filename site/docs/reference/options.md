@@ -143,6 +143,27 @@ Because config files are merged at the level of top-level keys, a project-local 
 
 When both a global and a local config exist, their JSON keys are merged before parsing. The local file's values win on any key that appears in both. This lets you set API keys globally and override individual settings (such as `agentsDir`) per project.
 
+## File permission advisory
+
+A `knosh.json` that anyone on the system can modify undermines the trust that other settings — such as
+the [`webFetch`](#webfetch) SSRF allowlist — are meant to provide: a local attacker who can write the
+file can simply rewrite it. At startup, Knosh checks whether the global config file
+(`~/.config/knosh/knosh.json`), its parent directory (`~/.config/knosh/`), the local config file
+(`.knosh.json`), and its parent directory (the current working directory) are writable by other users
+on the system, and prints a `Warning: …` line to stderr for each one that is.
+
+This check is **advisory only**: Knosh does not refuse to start, and it does not change or repair the
+file's permissions. It only flags the `others`-writable (world-writable) bit — group-writable files are
+not flagged, since per-user private groups make that bit common and not necessarily a security issue.
+The check is POSIX-only; on a filesystem with no POSIX permission view (such as Windows), it is a silent
+no-op.
+
+!!! note
+    The permission check and the actual config read happen as separate filesystem operations, so a
+    race is possible between the two (check-then-use, or TOCTOU). The warning is a best-effort signal
+    of an existing exposure, not a guarantee that the file read afterward is untampered — the same
+    caveat noted for [DNS rebinding in the `web-fetch` SSRF guard](../tools/web-fetch.md#security-ssrf).
+
 ## Example
 
 ```json

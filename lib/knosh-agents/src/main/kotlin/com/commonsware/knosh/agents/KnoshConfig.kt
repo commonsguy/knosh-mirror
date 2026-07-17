@@ -3,6 +3,7 @@ package com.commonsware.knosh.agents
 import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.tools.ToolLimits
 import com.commonsware.knosh.tools.WebFetchConfig
+import java.nio.file.attribute.PosixFilePermission
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,10 +54,14 @@ internal suspend fun loadKnoshConfig(
   localConfigFile: Path,
   fileSystem: FileSystem = FileSystem.SYSTEM,
   dispatcher: CoroutineDispatcher = Dispatchers.IO,
+  permissions: (Path) -> Set<PosixFilePermission>? = RuntimeContext().posixPermissions,
+  warn: (String) -> Unit = { System.err.println("Warning: $it") },
 ): KnoshConfig =
   withContext(dispatcher) {
     val globalEntries = readJsonEntries(globalConfigFile, fileSystem, strict = true)
     val localEntries = readJsonEntries(localConfigFile, fileSystem, strict = false)
+
+    warnOnInsecureConfigPermissions(listOf(globalConfigFile, localConfigFile), permissions, warn)
 
     decodeKnoshConfig(JsonObject(globalEntries + localEntries))
   }

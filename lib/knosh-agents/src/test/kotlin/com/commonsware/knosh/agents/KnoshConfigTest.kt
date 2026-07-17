@@ -2,8 +2,10 @@ package com.commonsware.knosh.agents
 
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import java.nio.file.attribute.PosixFilePermission
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toPath
@@ -351,5 +353,26 @@ val KnoshConfigTest by testSuite {
     config.mistralApiKey shouldBe "sk-mis"
     config.ollamaURL shouldBe "http://example.com"
     config.openAiApiKey shouldBe "sk-oai"
+  }
+
+  test("world-writable global config file emits a warning via the injected seams") {
+    val fs = FakeFileSystem()
+    val file = "/knosh-config-test/knosh.json".toPath()
+    val noLocalConfig = "/knosh-no-local/.knosh.json".toPath()
+    val warnings = mutableListOf<String>()
+    val permissions: (okio.Path) -> Set<PosixFilePermission>? = { path ->
+      if (path == file) setOf(PosixFilePermission.OTHERS_WRITE) else null
+    }
+
+    loadKnoshConfig(
+      globalConfigFile = file,
+      localConfigFile = noLocalConfig,
+      fileSystem = fs,
+      permissions = permissions,
+      warn = warnings::add,
+    )
+
+    warnings shouldHaveSize 1
+    warnings[0] shouldContain file.toString()
   }
 }

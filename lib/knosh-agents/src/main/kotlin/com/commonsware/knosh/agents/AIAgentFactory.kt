@@ -182,6 +182,7 @@ public class AIAgentFactory(
       localConfigFile = defaultLocalConfigFile(context),
       fileSystem = fileSystem,
       dispatcher = dispatcher,
+      permissions = context.posixPermissions,
     )
   }
   private val toolSet = KnoshToolSet(dispatcher, context)

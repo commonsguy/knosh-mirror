@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `knosh --agentId helper "hello"` is equivalent to `knosh prompt --agentId helper "hello"`.
   Running `knosh` with no arguments still prints root help.
 - New `webFetch` object in `knosh.json` configures the SSRF egress policy for the [`web-fetch`](tools/web-fetch.md) tool: `allowedHosts` (default `[]`, meaning any host) restricts fetches to an explicit host allowlist, and `allowInternalHosts` (default `false`) controls whether a request may resolve to a loopback, link-local, site-local, any-local, multicast, or IPv6 unique-local address. See the [configuration reference](reference/options.md#webfetch).
+- Knosh now warns on stderr at startup if the global config file (`~/.config/knosh/knosh.json`), its parent directory, the local config file (`.knosh.json`), or its parent directory is writable by other users on the system — a world-writable config lets a local attacker rewrite trusted settings such as the `webFetch` allowlist. The check is advisory only (Knosh does not refuse to start or alter permissions), flags only the world-writable bit (not group-writable), and is a silent no-op on non-POSIX filesystems. See [File permission advisory](reference/options.md#file-permission-advisory).
 
 ### Fixed
 
