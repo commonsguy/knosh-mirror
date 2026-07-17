@@ -20,6 +20,8 @@ val ToolLimitsConfigTest by testSuite {
     config.toolLimits.grepMaxMatches shouldBe 100
     config.toolLimits.textReadMaxBytes shouldBe 51200
     config.toolLimits.webFetchMaxBytes shouldBe 131072
+    config.toolLimits.grepMaxLineLength shouldBe 100000
+    config.toolLimits.grepTimeoutMillis shouldBe 5000
   }
 
   test("a partial toolLimits object overrides one field and defaults the rest") {
@@ -98,6 +100,38 @@ val ToolLimitsConfigTest by testSuite {
       }
 
     ex.message shouldContain "webFetchMaxBytes"
+  }
+
+  test("a non-positive grepMaxLineLength throws KnoshConfigException") {
+    val fs = FakeFileSystem()
+    val file = "/tl/invalid-grep-line.json".toPath()
+    val noLocal = "/tl-no-local/.knosh.json".toPath()
+
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"toolLimits":{"grepMaxLineLength":0}}""") }
+
+    val ex =
+      shouldThrow<KnoshConfigException> {
+        loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocal, fileSystem = fs)
+      }
+
+    ex.message shouldContain "grepMaxLineLength"
+  }
+
+  test("a non-positive grepTimeoutMillis throws KnoshConfigException") {
+    val fs = FakeFileSystem()
+    val file = "/tl/invalid-grep-timeout.json".toPath()
+    val noLocal = "/tl-no-local/.knosh.json".toPath()
+
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"toolLimits":{"grepTimeoutMillis":0}}""") }
+
+    val ex =
+      shouldThrow<KnoshConfigException> {
+        loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocal, fileSystem = fs)
+      }
+
+    ex.message shouldContain "grepTimeoutMillis"
   }
 
   test("writeDefaultConfig includes the toolLimits defaults") {

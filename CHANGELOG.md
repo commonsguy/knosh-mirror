@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   progresses. It is omitted when iterations run in parallel (`--parallel` greater than 1).
 - New `defaultAgentId` field in `knosh.json` sets a project-wide fallback agent. When set, `--agentId` becomes optional for `prompt`, `kdocs`, and file-defined commands that do not declare `agent:` in their frontmatter.
 - New `toolLimits` object in `knosh.json` makes the maximum size of tool responses configurable: `globMaxFiles` (default 100), `grepMaxMatches` (default 100), `textReadMaxBytes` (default 51200), and `webFetchMaxBytes` (default 131072). Each field name carries its unit of measure, and each value must be greater than zero. See the [configuration reference](reference/options.md#toollimits).
+- New `toolLimits.grepMaxLineLength` (default 100000 characters) and `toolLimits.grepTimeoutMillis` (default 5000 ms) fields bound the [`grep`](tools/grep.md) tool's regex matching: lines are matched only within the first `grepMaxLineLength` characters, and the whole search aborts after `grepTimeoutMillis` of wall-clock time, returning partial results with a note. See [Limits](tools/grep.md#limits).
 - `prompt` is now the default command. When the first argument is not a recognized subcommand name or a
   root-level flag (`--help`, `--version`), Knosh routes the invocation to `prompt` automatically. For example,
   `knosh "summarize this"` is equivalent to `knosh prompt "summarize this"`, and
@@ -29,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Hardened the [`grep`](tools/grep.md) tool against pathological caller-supplied regexes (ReDoS): a wall-clock time budget (`toolLimits.grepTimeoutMillis`) can now abort a match already in progress, and a per-line input-length cap (`toolLimits.grepMaxLineLength`) bounds the characters fed to the matcher. A search that exceeds its time budget returns partial results with a note rather than hanging or erroring.
 - Closed a path-traversal gap in filesystem-tool permission checks: `..` segments (and un-expanded `~`/`$HOME`) in a tool's path argument could previously reach files outside the intended boundary, because the permission check and the actual file resolution derived different values from the same raw string. Path resolution and normalization are now unified behind a single primitive shared by both the permission check and the filesystem tools, and the external-directory boundary is now containment-based: a path that resolves inside the working directory is always allowed, and a path that resolves outside must match an `external_directory` rule (see [Agents](reference/agents.md#external_directory)). Symlink (real-path) canonicalization is a deferred follow-up — this fix normalizes lexically only.
 
 ### Changed

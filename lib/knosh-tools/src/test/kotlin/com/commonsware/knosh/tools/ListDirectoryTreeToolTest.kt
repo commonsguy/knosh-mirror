@@ -1,13 +1,17 @@
 package com.commonsware.knosh.tools
 
 import ai.koog.agents.core.tools.ToolException
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import okio.ForwardingFileSystem
+import okio.Path
 
 val ListDirectoryTreeToolTest by testSuite {
   fun args(path: String, depth: Int = 3) = ListDirectoryTreeTool.Args(path = path, depth = depth)
@@ -210,6 +214,34 @@ val ListDirectoryTreeToolTest by testSuite {
         val result = tool.execute(args(relPath, 0))
 
         result shouldStartWith "$relPath/"
+      }
+
+      // ── Directory listing failure ─────────────────────────────────────────────
+
+      test("a subdirectory that cannot be listed is reported inline and the rest of the tree still renders") { fakeCtx
+        ->
+        val root = fakeCtx.workDir / "tree-tool-test"
+        val unreadable = root / "unreadable"
+
+        fakeCtx.fakeFs.createDirectories(unreadable)
+        fakeCtx.fakeFs.write(root / "sibling.txt") { writeUtf8("content") }
+
+        val flakyFs =
+          object : ForwardingFileSystem(fakeCtx.fakeFs) {
+            override fun list(dir: Path): List<Path> {
+              if (dir == unreadable) throw IOException("permission denied")
+
+              return super.list(dir)
+            }
+          }
+        val tool =
+          ListDirectoryTreeTool(Dispatchers.IO, RuntimeContext(fileSystem = flakyFs, workingDir = fakeCtx.workDir))
+
+        val result = tool.execute(args(root.toString(), 1))
+
+        result shouldContain "unreadable/"
+        result shouldContain "[error listing directory: permission denied]"
+        result shouldContain "sibling.txt"
       }
     }
 }

@@ -1,6 +1,7 @@
 package com.commonsware.knosh.tools
 
 import ai.koog.agents.core.tools.ToolException
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -8,6 +9,8 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import okio.ForwardingFileSystem
+import okio.Path
 
 val GrepToolTest by testSuite {
   fun args(pattern: String, path: String? = null, include: String? = null) =
@@ -229,6 +232,29 @@ val GrepToolTest by testSuite {
       }
 
       // ── LimitConfigurable ──────────────────────────────────────────────────────────
+
+      // ── Missing modification time ─────────────────────────────────────────────
+
+      test("a file with no reported modification time still matches, defaulting mtime to 0") { fakeCtx ->
+        val root = fakeCtx.workDir / "grep-null-mtime"
+
+        fakeCtx.fakeFs.createDirectories(root)
+        fakeCtx.fakeFs.write(root / "f.txt") { writeUtf8("hit\n") }
+
+        val noMtimeFs =
+          object : ForwardingFileSystem(fakeCtx.fakeFs) {
+            override fun metadataOrNull(path: Path): okio.FileMetadata? =
+              super.metadataOrNull(path)?.let {
+                if (path == root / "f.txt") it.copy(lastModifiedAtMillis = null) else it
+              }
+          }
+        val context = RuntimeContext(fileSystem = noMtimeFs, workingDir = fakeCtx.workDir)
+        val tool = GrepTool(Dispatchers.Unconfined, context)
+
+        val result = tool.execute(args("hit", root.toString()))
+
+        result shouldContain "hit"
+      }
 
       test("withLimits returns a tool with the configured grepMaxMatches") { fakeCtx ->
         val tool = GrepTool(Dispatchers.Unconfined, fakeCtx.context)

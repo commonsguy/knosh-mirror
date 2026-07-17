@@ -1,9 +1,13 @@
 package com.commonsware.knosh.tools
 
+import com.commonsware.knosh.common.RuntimeContext
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import okio.ForwardingFileSystem
+import okio.Path
 
 val CreateDirectoryToolTest by testSuite {
   fun args(paths: List<String>) = CreateDirectoryTool.Args(paths = paths)
@@ -110,6 +114,86 @@ val CreateDirectoryToolTest by testSuite {
 
         result shouldContain "Failed to create"
         result shouldContain "blocker/child"
+      }
+
+      // ── SecurityException handling ────────────────────────────────────────────
+
+      test("SecurityException during directory creation is reported with its message") { fakeCtx ->
+        val target = fakeCtx.workDir / "guarded"
+        val guardedFs =
+          object : ForwardingFileSystem(fakeCtx.fakeFs) {
+            override fun createDirectory(dir: Path, mustCreate: Boolean) {
+              if (dir == target) throw SecurityException("access denied")
+
+              super.createDirectory(dir, mustCreate)
+            }
+          }
+        val tool =
+          CreateDirectoryTool(Dispatchers.IO, RuntimeContext(fileSystem = guardedFs, workingDir = fakeCtx.workDir))
+
+        val result = tool.execute(args(listOf(target.toString())))
+
+        result shouldContain "Failed to create"
+        result shouldContain "access denied"
+      }
+
+      test("SecurityException with a null message falls back to 'permission denied'") { fakeCtx ->
+        val target = fakeCtx.workDir / "guarded"
+        val guardedFs =
+          object : ForwardingFileSystem(fakeCtx.fakeFs) {
+            override fun createDirectory(dir: Path, mustCreate: Boolean) {
+              if (dir == target) throw SecurityException()
+
+              super.createDirectory(dir, mustCreate)
+            }
+          }
+        val tool =
+          CreateDirectoryTool(Dispatchers.IO, RuntimeContext(fileSystem = guardedFs, workingDir = fakeCtx.workDir))
+
+        val result = tool.execute(args(listOf(target.toString())))
+
+        result shouldContain "permission denied"
+      }
+
+      test("IOException with a null message falls back to 'unknown error'") { fakeCtx ->
+        val target = fakeCtx.workDir / "flaky"
+        val flakyFs =
+          object : ForwardingFileSystem(fakeCtx.fakeFs) {
+            override fun createDirectory(dir: Path, mustCreate: Boolean) {
+              if (dir == target) throw IOException()
+
+              super.createDirectory(dir, mustCreate)
+            }
+          }
+        val tool =
+          CreateDirectoryTool(Dispatchers.IO, RuntimeContext(fileSystem = flakyFs, workingDir = fakeCtx.workDir))
+
+        val result = tool.execute(args(listOf(target.toString())))
+
+        result shouldContain "unknown error"
+      }
+
+      // ── Singular/plural grammar with one success and multiple failures ───────
+
+      test("one success and multiple failures uses singular 'directory' and plural 'directories'") { fakeCtx ->
+        val ok = fakeCtx.workDir / "ok"
+        val bad1 = fakeCtx.workDir / "bad1"
+        val bad2 = fakeCtx.workDir / "bad2"
+        val flakyFs =
+          object : ForwardingFileSystem(fakeCtx.fakeFs) {
+            override fun createDirectory(dir: Path, mustCreate: Boolean) {
+              if (dir == bad1 || dir == bad2) throw IOException("boom")
+
+              super.createDirectory(dir, mustCreate)
+            }
+          }
+        val tool =
+          CreateDirectoryTool(Dispatchers.IO, RuntimeContext(fileSystem = flakyFs, workingDir = fakeCtx.workDir))
+
+        val result = tool.execute(args(listOf(ok.toString(), bad1.toString(), bad2.toString())))
+
+        result shouldContain "Created 1 directory successfully"
+        result shouldContain "Failed to create 2 directories"
       }
     }
 }

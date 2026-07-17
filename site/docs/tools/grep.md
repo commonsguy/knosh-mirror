@@ -37,4 +37,11 @@ Found 3 matches
  Line 7: val name = "default"
 ```
 
-Returns `No matches found` if nothing matches. Unreadable and binary files are silently skipped. Results are capped at 100 matches by default (configurable via [`toolLimits.grepMaxMatches`](../reference/options.md#toollimits) in `knosh.json`); a truncation note is appended when the limit is reached. Lines longer than 2000 characters are truncated.
+Returns `No matches found` if nothing matches. Unreadable and binary files are silently skipped. Results are capped at 100 matches by default (configurable via [`toolLimits.grepMaxMatches`](../reference/options.md#toollimits) in `knosh.json`); a truncation note is appended when the limit is reached. Lines longer than 2000 characters are truncated for display.
+
+## Limits
+
+To keep a pathological caller-supplied pattern (e.g. catastrophic backtracking) from hanging the search, `grep` enforces two additional bounds:
+
+- **Time budget** — the whole search has a wall-clock budget, `5000` ms by default (configurable via [`toolLimits.grepTimeoutMillis`](../reference/options.md#toollimits)). If the budget is exceeded, the search stops and returns whatever matches were collected before the deadline, followed by a note (e.g. `(Search stopped after 5000ms time budget; results may be incomplete.)`). If the budget is exceeded before any matches are found, this note is returned instead of `No matches found`, so a timeout is never mistaken for a genuine absence of matches.
+- **Line-length cap** — each line is matched against only its first `100000` characters by default (configurable via [`toolLimits.grepMaxLineLength`](../reference/options.md#toollimits)); a match starting beyond the cap is not found. This is independent of the 2000-character *display* truncation above: a line between 2000 and `grepMaxLineLength` characters is fully searched, but its displayed match text is still clipped at 2000 characters.

@@ -93,6 +93,8 @@ Upper bounds on the size of tool responses. Each sub-field is an integer that mu
 |-------|------|---------|----------|
 | `globMaxFiles` | files | `100` | Maximum files the [`glob`](../tools/glob.md) tool returns before truncating |
 | `grepMaxMatches` | matches | `100` | Maximum matches the [`grep`](../tools/grep.md) tool returns before truncating |
+| `grepMaxLineLength` | characters | `100000` | Maximum characters of a line the [`grep`](../tools/grep.md) tool feeds to the regex matcher; longer lines are matched only within this prefix |
+| `grepTimeoutMillis` | milliseconds | `5000` | Wall-clock time budget for a single [`grep`](../tools/grep.md) search; the search stops early and returns partial results with a note once exceeded |
 | `textReadMaxBytes` | bytes | `51200` | Maximum output bytes the [`text-read`](../tools/text-read.md) tool emits (50 KB) |
 | `webFetchMaxBytes` | bytes | `131072` | Maximum bytes of content the [`web-fetch`](../tools/web-fetch.md) tool returns (128 KB, ≈32K tokens) |
 
@@ -102,6 +104,8 @@ Because config files are merged at the level of top-level keys, a project-local 
 "toolLimits": {
   "globMaxFiles": 100,
   "grepMaxMatches": 100,
+  "grepMaxLineLength": 100000,
+  "grepTimeoutMillis": 5000,
   "textReadMaxBytes": 51200,
   "webFetchMaxBytes": 131072
 }
