@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.3.0] - 2026-07-18
 
 ### Added
 
@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   LLM call count, tool call count, and elapsed time. Example:
   `42,318 in / 1,205 out tokens · 6 LLM calls · 3 tool calls · 12.4 seconds`. The summary appears only
   when `--benchmark` is set and stderr is an interactive terminal. For commands that run multiple
-  iterations (a file-defined command over a Cartesian product, or `kdocs` over several files), a single
+  iterations (e.g., `kdocs` over several files), a single
   summary is printed at the end with token and call counts summed across all iterations. Token counts
   are omitted when the provider does not return usage metadata.
 - A live status line is shown on stderr while an agent runs in an interactive terminal, cycling a
@@ -39,9 +39,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The [`web-fetch`](tools/web-fetch.md) tool now caps the **returned content** (after HTML-to-Markdown/text conversion) at `webFetchMaxBytes` UTF-8 bytes — 128 KB (≈32K tokens) by default — instead of capping the raw download at 5 MB. A 5 MB internal limit still bounds how many raw bytes are read from the network.
-- Internal API: all environment access (`user.home`, `user.dir`, environment variables) now flows through `RuntimeContext`, which gains `userHome` and `envLookup` fields. The `defaultGlobalConfigFile`, `defaultLocalConfigFile`, `defaultGlobalAgentsDir`, and `defaultGlobalCommandsDir` values became functions taking a `RuntimeContext`; `writeDefaultConfig`, `createGlobalAgentsDir`, `createGlobalCommandsDir`, and `initKnoshConfig` now take a `RuntimeContext` instead of a `FileSystem`; and the `envLookup` parameter was removed from `AIAgentFactory.buildAgent`. No CLI behavior changes.
-- Internal API: per-provider knowledge in `AIAgentFactory` (the provider and model-definition maps, the executor's LLM-client list, the missing-API-key error path, and the config-key list in its error message) is now derived from a single internal `ProviderDescriptor` list. Adding an LLM provider is one descriptor entry plus its `KnoshConfig` API-key field. No CLI behavior changes.
-- Internal API: the per-run agent configuration is split in two. `AgentRunConfig` moved from `com.commonsware.knosh.api` to `com.commonsware.knosh.agents` and now carries only agent-execution knobs (`logFullToolCalls`, `maxIterations`, `allowedToolIds`, `temperature`, `commandPermissions`, `commandExternalDirectories`), with `commandPermissions`/`commandExternalDirectories` now non-nullable and defaulting to empty maps. A new `com.commonsware.knosh.api.PromptRunConfig` carries the API-layer concerns (`logFullPrompts`, `retryPolicy`). `AIAgentFactory.buildAgent` now takes an `AgentRunConfig` plus standalone test seams instead of a flat parameter list, and `KnoshApi.runPrompt` takes `agentConfig` and `promptConfig` as two separate parameters. No CLI behavior changes.
 
 ## [0.2.0] - 2026-06-19
 
@@ -78,5 +75,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Global and project-local `knosh.json` config with optional per-provider API keys
 - Functional test suite running against a local Ollama instance
 
+[0.3.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.3.0
 [0.2.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.2.0
 [0.1.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.1.0
