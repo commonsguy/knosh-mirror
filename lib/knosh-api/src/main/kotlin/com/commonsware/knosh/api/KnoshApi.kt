@@ -173,6 +173,26 @@ public class KnoshApi(
     }
 
   /**
+   * Lists all MCP servers configured under `mcp` in the loaded configuration.
+   *
+   * @return an [McpListing] containing a [McpServerSummary] for each configured server, sorted by name
+   */
+  public suspend fun listMcpServers(): McpListing =
+    McpListing(
+      servers =
+        factory.listMcpServers().map {
+          McpServerSummary(
+            name = it.name,
+            type = it.type,
+            command = it.command,
+            enabled = it.enabled,
+            environmentCount = it.environment.size,
+            timeout = it.timeout,
+          )
+        }
+    )
+
+  /**
    * Lists all tools registered in the application, with per-agent access summaries.
    *
    * @return a [ToolListing] containing a [ToolSummary] for each registered tool, sorted by ID

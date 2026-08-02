@@ -163,6 +163,7 @@ private fun createDefaultOllamaHttpClient(): HttpClient =
  * @property context the [RuntimeContext] that supplies the [FileSystem] (and, in future releases, other runtime
  *   concerns); defaults to a [RuntimeContext] backed by [FileSystem.SYSTEM]
  */
+@Suppress("detekt:TooManyFunctions")
 public class AIAgentFactory(
   scope: CoroutineScope,
   dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -450,6 +451,28 @@ public class AIAgentFactory(
       agentsDirStr,
       listAgentPermissionsEntries(agentsDir, toolSet.knownToolNames, fileSystem, context.userHome.toString()),
     )
+  }
+
+  /**
+   * Lists all MCP servers configured under `mcp` in the loaded configuration.
+   *
+   * @return the configured [McpServerEntry] values, sorted by name
+   */
+  public suspend fun listMcpServers(): List<McpServerEntry> {
+    val knoshConfig = knoshConfigDeferred.await()
+
+    return knoshConfig.mcp
+      .map { (name, cfg) ->
+        McpServerEntry(
+          name = name,
+          type = cfg.type,
+          command = cfg.effectiveCommand,
+          enabled = cfg.enabled,
+          environment = cfg.environment,
+          timeout = cfg.timeout,
+        )
+      }
+      .sortedBy { it.name }
   }
 
   override fun close() {

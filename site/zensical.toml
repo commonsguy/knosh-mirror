@@ -54,6 +54,7 @@ nav = [
     { "kdocs" = "commands/kdocs.md" },
     { "list-agents" = "commands/list-agents.md" },
     { "list-commands" = "commands/list-commands.md" },
+    { "list-mcp" = "commands/list-mcp.md" },
     { "list-tools" = "commands/list-tools.md" },
     { "prompt" = "commands/prompt.md" },
   ]},

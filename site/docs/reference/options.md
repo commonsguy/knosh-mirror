@@ -137,6 +137,43 @@ Because config files are merged at the level of top-level keys, a project-local 
 !!! note
     The allowlist is host-based, not domain-name based — subdomains are not implicitly included. The internal-address block is IP-range based (name-based blocklists are trivially bypassed by IP literals). See [`web-fetch`'s Security / SSRF section](../tools/web-fetch.md#security-ssrf) for the full list of blocked ranges and a known limitation around DNS rebinding.
 
+### `mcp`
+
+**Type:** object  
+**Default:** `{}` (no servers configured)
+
+Declares **local** MCP (Model Context Protocol) servers, modeled on [OpenCode's local server schema](https://opencode.ai/docs/mcp-servers/#local). Each key is an in-Knosh server identifier; each value is that server's configuration. Use [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
+
+!!! note
+    This is configuration and inspection only. Knosh does not yet launch these servers, connect to them, or expose their tools to any agent.
+
+| Field | Type | Default | Controls |
+|-------|------|---------|----------|
+| `type` | string | `"local"` | The server type. Only `"local"` is currently accepted; any other value is a configuration error |
+| `command` | array of strings | — | The server's argv, e.g. `["bun", "x", "my-mcp"]`. Set either `command` or `commandLine`, not both |
+| `commandLine` | string | — | A single-string alternative to `command`, split into argv using POSIX-style quote-aware tokenization (quoted substrings and backslash-escaped characters are honored, e.g. `"bun x my-mcp \"/a b/c\""`). Set either `command` or `commandLine`, not both |
+| `enabled` | boolean | `true` | Whether the server is active. Disabled servers still appear in `list-mcp`, annotated `(disabled)` |
+| `environment` | object of strings | `{}` | Environment variables to pass to the server process |
+| `timeout` | integer (seconds) | — | The server's timeout, in seconds. Not yet enforced anywhere |
+
+A server entry must set exactly one of `command`/`commandLine`, and the resulting argv must be non-empty; violating either is a configuration error at startup.
+
+Because config files are merged at the level of top-level keys, a project-local `mcp` object **replaces** the global one entirely rather than merging server-by-server.
+
+```json
+"mcp": {
+  "my-server": {
+    "command": ["bun", "x", "my-mcp"],
+    "environment": {"API_KEY": "..."},
+    "timeout": 30
+  },
+  "another-server": {
+    "commandLine": "node ./server.js",
+    "enabled": false
+  }
+}
+```
+
 ---
 
 ## Config file merging

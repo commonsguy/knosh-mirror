@@ -23,6 +23,7 @@ internal data class KnoshConfig(
   val anthropicApiKey: String? = null,
   val commandsDir: String = "~/.config/knosh/commands",
   val defaultAgentId: String? = null,
+  val mcp: Map<String, McpServerConfig> = emptyMap(),
   val mistralApiKey: String? = null,
   val ollamaURL: String = "http://localhost:11434",
   val openAiApiKey: String? = null,

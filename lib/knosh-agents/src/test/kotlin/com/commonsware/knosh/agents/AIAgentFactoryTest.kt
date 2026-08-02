@@ -793,4 +793,104 @@ val AIAgentFactoryTest by testSuite {
     agent.agentConfig.model.id shouldBe "claude-custom-9999"
     agent.agentConfig.model.capabilities.orEmpty() shouldContain LLMCapability.Completion
   }
+
+  // ── listMcpServers ────────────────────────────────────────────────────────
+
+  test("listMcpServers returns an empty list when mcp is not configured") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val localFactory = AIAgentFactory(scope, context = RuntimeContext(fileSystem = mcpFs))
+
+    val entries = localFactory.listMcpServers()
+
+    entries.shouldBeEmpty()
+
+    scope.cancel()
+  }
+
+  test("listMcpServers resolves configured servers with copied-through fields") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """
+        {
+          "mcp": {
+            "my-server": {
+              "command": ["bun", "x", "my-mcp"],
+              "enabled": false,
+              "environment": {"FOO": "bar"},
+              "timeout": 30
+            }
+          }
+        }
+        """
+          .trimIndent()
+      )
+    }
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val entries = localFactory.listMcpServers()
+
+    entries shouldHaveSize 1
+    val entry = entries.first()
+    entry.name shouldBe "my-server"
+    entry.type shouldBe "local"
+    entry.command shouldBe listOf("bun", "x", "my-mcp")
+    entry.enabled shouldBe false
+    entry.environment shouldBe mapOf("FOO" to "bar")
+    entry.timeout shouldBe 30
+
+    scope.cancel()
+  }
+
+  test("listMcpServers sorts entries by name") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """
+        {
+          "mcp": {
+            "zzz-server": {"command": ["bun"]},
+            "aaa-server": {"command": ["bun"]}
+          }
+        }
+        """
+          .trimIndent()
+      )
+    }
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val entries = localFactory.listMcpServers()
+
+    entries.map { it.name } shouldBe listOf("aaa-server", "zzz-server")
+
+    scope.cancel()
+  }
+
+  test("listMcpServers uses effectiveCommand for a commandLine-defined server") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) { writeUtf8("""{"mcp": {"my-server": {"commandLine": "bun x my-mcp"}}}""") }
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val entries = localFactory.listMcpServers()
+
+    entries.first().command shouldBe listOf("bun", "x", "my-mcp")
+
+    scope.cancel()
+  }
 }

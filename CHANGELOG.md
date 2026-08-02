@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- New `mcp` object in `knosh.json` declares **local** MCP (Model Context Protocol) servers, modeled on [OpenCode's local server schema](https://opencode.ai/docs/mcp-servers/#local): `type` (must be `"local"`), `command` (argv array) or `commandLine` (a single string, tokenized POSIX-style), `enabled` (default `true`), `environment`, and `timeout` (seconds). This is configuration and inspection only — servers are not yet launched or connected to any agent. See the [configuration reference](reference/options.md#mcp).
+- New `list-mcp` command lists all servers configured under `mcp`, annotating disabled ones and showing an environment-variable count (never names or values). See [`list-mcp`](commands/list-mcp.md).
+
 ## [0.3.0] - 2026-07-18
 
 ### Added

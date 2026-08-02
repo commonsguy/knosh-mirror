@@ -6,6 +6,7 @@ import com.commonsware.knosh.agents.AgentConfigException
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.CapturingPromptExecutor
+import com.commonsware.knosh.agents.defaultGlobalConfigFile
 import com.commonsware.knosh.common.RuntimeContext
 import com.commonsware.knosh.common.ToolPermission
 import de.infix.testBalloon.framework.core.testSuite
@@ -596,6 +597,95 @@ val KnoshApiTest by testSuite {
     val listing = testApi.listAgents()
 
     listing.errors.shouldBeEmpty()
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  // ── listMcpServers ────────────────────────────────────────────────────────
+
+  test("listMcpServers returns an empty listing when mcp is not configured") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val testFactory = AIAgentFactory(testScope, context = RuntimeContext(fileSystem = mcpFs))
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val listing = testApi.listMcpServers()
+
+    listing.servers.shouldBeEmpty()
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listMcpServers maps entries to summaries with environmentCount") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """
+        {
+          "mcp": {
+            "my-server": {
+              "command": ["bun", "x", "my-mcp"],
+              "enabled": false,
+              "environment": {"FOO": "bar", "BAZ": "qux"},
+              "timeout": 30
+            }
+          }
+        }
+        """
+          .trimIndent()
+      )
+    }
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val listing = testApi.listMcpServers()
+
+    listing.servers shouldHaveSize 1
+    val summary = listing.servers.first()
+    summary.name shouldBe "my-server"
+    summary.type shouldBe "local"
+    summary.command shouldBe listOf("bun", "x", "my-mcp")
+    summary.enabled shouldBe false
+    summary.environmentCount shouldBe 2
+    summary.timeout shouldBe 30
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listMcpServers preserves name order from the factory") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """
+        {
+          "mcp": {
+            "zzz-server": {"command": ["bun"]},
+            "aaa-server": {"command": ["bun"]}
+          }
+        }
+        """
+          .trimIndent()
+      )
+    }
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val listing = testApi.listMcpServers()
+
+    listing.servers.map { it.name } shouldBe listOf("aaa-server", "zzz-server")
 
     testScope.cancel()
     testApi.close()
