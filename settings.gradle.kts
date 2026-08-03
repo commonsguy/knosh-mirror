@@ -13,6 +13,16 @@ plugins {
   id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
+// ktfmt's Scripts source set walks the whole project directory looking for *.kts files via
+// project.fileTree(projectDir), which stats every entry regardless of extension. .ai-jail is a
+// sandbox artifact with permissions that make it unreadable even by this process, so it must be
+// excluded from that walk at the Ant DirectoryScanner level (the only hook ktfmt's Scripts task
+// exposes) rather than via ktfmt's own srcSetPathExclusionPattern, which does not apply to it.
+// This must live in the settings script, not a project build script: Ant's default excludes are
+// JVM-global state, and Gradle 9 forbids changing them during the build (it fails IntelliJ's
+// Tooling-API sync). The settings script runs before that guard's snapshot is taken.
+org.apache.tools.ant.DirectoryScanner.addDefaultExclude(".ai-jail")
+
 // Include subprojects in the build.
 // If there are changes in only one of the projects, Gradle will rebuild only the one that has changed.
 // Learn more about structuring projects with Gradle - https://docs.gradle.org/8.7/userguide/multi_project_builds.html

@@ -17,13 +17,6 @@ dependencies {
   kover(project(":lib:knosh-tools"))
 }
 
-// ktfmt's Scripts source set walks the whole project directory looking for *.kts files via
-// project.fileTree(projectDir), which stats every entry regardless of extension. .ai-jail is a
-// sandbox artifact with permissions that make it unreadable even by this process, so it must be
-// excluded from that walk at the Ant DirectoryScanner level (the only hook ktfmt's Scripts task
-// exposes) rather than via ktfmt's own srcSetPathExclusionPattern, which does not apply to it.
-org.apache.tools.ant.DirectoryScanner.addDefaultExclude(".ai-jail")
-
 ktfmt {
   googleStyle()
   maxWidth.set(120)
