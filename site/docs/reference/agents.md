@@ -141,6 +141,25 @@ permission:
 
 See the [Tools reference](../tools/index.md) for details on each tool.
 
+---
+
+### `mcp`
+
+**Type:** map of server handle (or glob) → boolean  
+**Default:** none (no overrides; every server uses its global `enabled` value)
+
+Overrides the global `enabled` state of [MCP servers](options.md#mcp) for this agent. Each key names an MCP server handle from `knosh.json`, or a glob (containing `*` or `?`) matching several handles; each value is a plain boolean turning that server on or off for this agent, independent of the global setting. Use [`list-mcp --agent`](../commands/list-mcp.md#--agent) to inspect the resolved effective state.
+
+```yaml
+mcp:
+  github: false
+  "test-*": true
+```
+
+**Precedence:** an exact handle key always wins over a glob. Among multiple matching globs, the **last** one in YAML source order wins. A key that is neither an exact handle nor matched by any server is an error only when it is an exact (non-glob) key naming no configured server — an unmatched glob is not an error.
+
+**Validation:** a non-boolean value, or an exact key naming no configured server, throws a configuration error when the agent loads.
+
 ## Shared instructions (`AGENTS.md`)
 
 In addition to an agent's own system prompt, Knosh looks for `AGENTS.md` files and appends their contents to the system prompt of **every** agent. This lets you define instructions that apply across all agents — global conventions, project-specific context, and the like — without repeating them in each agent file.

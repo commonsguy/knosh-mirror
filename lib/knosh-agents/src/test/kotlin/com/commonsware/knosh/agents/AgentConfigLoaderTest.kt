@@ -765,4 +765,85 @@ val AgentConfigLoaderTest by testSuite {
 
     config.disable shouldBe false
   }
+
+  test("mcp block parses into mcpOverrides preserving source order") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "mcp-overrides",
+      """
+      ---
+      model: ollama/test
+      mcp:
+        "git*": true
+        github: false
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("mcp-overrides", allToolNames, agentsDir, fs)
+
+    config.mcpOverrides.toList() shouldBe listOf("git*" to true, "github" to false)
+  }
+
+  test("mcp block with non-boolean value throws AgentConfigException") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "mcp-bad-value",
+      """
+      ---
+      model: ollama/test
+      mcp:
+        github: sometimes
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("mcp-bad-value", allToolNames, agentsDir, fs) }
+
+    ex.message shouldContain "mcp"
+    ex.message shouldContain "github"
+  }
+
+  test("mcp block with a non-scalar value throws AgentConfigException") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "mcp-list-value",
+      """
+      ---
+      model: ollama/test
+      mcp:
+        github: [true, false]
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("mcp-list-value", allToolNames, agentsDir, fs) }
+
+    ex.message shouldContain "mcp"
+    ex.message shouldContain "github"
+  }
+
+  test("no mcp block results in empty mcpOverrides map") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "no-mcp",
+      """
+      ---
+      model: ollama/test
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("no-mcp", allToolNames, agentsDir, fs)
+
+    config.mcpOverrides shouldBe emptyMap()
+  }
 }

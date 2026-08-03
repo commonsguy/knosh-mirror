@@ -64,7 +64,16 @@ private fun checkDirectoryRules(expandedPath: String, externalDirectories: Map<S
   return hasAllow
 }
 
-internal fun globToRegex(pattern: String): Regex {
+/**
+ * Converts a simple glob [pattern] into a [Regex] that matches an entire string.
+ *
+ * Supports `*` (zero or more characters, including path separators) and `?` (exactly one character). All other
+ * characters are matched literally, including regex metacharacters.
+ *
+ * @param pattern the glob pattern to convert
+ * @return a [Regex] that matches [pattern] against a whole string via [Regex.matches]
+ */
+public fun globToRegex(pattern: String): Regex {
   val sb = StringBuilder()
 
   for (ch in pattern) {

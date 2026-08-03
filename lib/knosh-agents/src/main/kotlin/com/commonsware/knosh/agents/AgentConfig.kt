@@ -16,6 +16,8 @@ import com.commonsware.knosh.common.ToolPermission
  *   `true` = allow, `false` = deny
  * @property systemPrompt the system prompt extracted from the Markdown body after the frontmatter
  * @property description an optional human-readable description of the agent, from the `description` frontmatter key
+ * @property mcpOverrides per-agent MCP server enabled overrides, keyed by exact server handle or glob pattern, in YAML
+ *   source order; `true` = force enabled, `false` = force disabled
  */
 internal data class AgentConfig(
   val modelProvider: String,
@@ -27,6 +29,7 @@ internal data class AgentConfig(
   val externalDirectories: Map<String, Boolean>,
   val systemPrompt: String,
   val description: String? = null,
+  val mcpOverrides: Map<String, Boolean> = emptyMap(),
 )
 
 /**

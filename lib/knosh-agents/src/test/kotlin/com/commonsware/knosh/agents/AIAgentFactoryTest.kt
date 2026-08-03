@@ -893,4 +893,132 @@ val AIAgentFactoryTest by testSuite {
 
     scope.cancel()
   }
+
+  // ── resolveMcpServers ─────────────────────────────────────────────────────
+
+  fun FakeFileSystem.writeMcpConfig(context: RuntimeContext, json: String) {
+    val configFile = defaultGlobalConfigFile(context)
+
+    createDirectories(configFile.parent!!)
+    write(configFile) { writeUtf8(json) }
+  }
+
+  fun FakeFileSystem.writeMcpAgent(context: RuntimeContext, id: String, frontmatter: String) {
+    val agentsDir = context.userHome / ".config" / "knosh" / "agents"
+
+    createDirectories(agentsDir)
+    write(agentsDir / "$id.md") { writeUtf8("---\n$frontmatter\n---\nSystem prompt.") }
+  }
+
+  test("resolveMcpServers with an explicit agent applies its override") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(
+      context,
+      """{"mcp": {"github": {"command": ["gh"], "enabled": true}, "jira": {"command": ["jira"], "enabled": true}}}""",
+    )
+    mcpFs.writeMcpAgent(context, "reviewer", "model: ollama/test\nmcp:\n  github: false")
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val (resolvedAgentId, resolutions) = localFactory.resolveMcpServers("reviewer")
+
+    resolvedAgentId shouldBe "reviewer"
+    resolutions.first { it.server.name == "github" }.effectiveEnabled shouldBe false
+    resolutions.first { it.server.name == "github" }.overridden shouldBe true
+    resolutions.first { it.server.name == "jira" }.effectiveEnabled shouldBe true
+    resolutions.first { it.server.name == "jira" }.overridden shouldBe false
+
+    scope.cancel()
+  }
+
+  test("resolveMcpServers falls back to the configured default agent when no agentId is given") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(
+      context,
+      """{"defaultAgentId": "reviewer", "mcp": {"github": {"command": ["gh"], "enabled": true}}}""",
+    )
+    mcpFs.writeMcpAgent(context, "reviewer", "model: ollama/test\nmcp:\n  github: false")
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val (resolvedAgentId, resolutions) = localFactory.resolveMcpServers()
+
+    resolvedAgentId shouldBe "reviewer"
+    resolutions.first { it.server.name == "github" }.effectiveEnabled shouldBe false
+
+    scope.cancel()
+  }
+
+  test("resolveMcpServers returns global-only resolutions when there is no agent context") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(context, """{"mcp": {"github": {"command": ["gh"], "enabled": true}}}""")
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val (resolvedAgentId, resolutions) = localFactory.resolveMcpServers()
+
+    resolvedAgentId shouldBe null
+    resolutions.first().effectiveEnabled shouldBe true
+    resolutions.first().overridden shouldBe false
+
+    scope.cancel()
+  }
+
+  test("resolveMcpServers throws AgentConfigException for an unknown exact override handle") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(context, """{"mcp": {"github": {"command": ["gh"], "enabled": true}}}""")
+    mcpFs.writeMcpAgent(context, "reviewer", "model: ollama/test\nmcp:\n  gtihub: false")
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val ex = shouldThrow<AgentConfigException> { localFactory.resolveMcpServers("reviewer") }
+
+    ex.message shouldContain "reviewer"
+    ex.message shouldContain "gtihub"
+
+    scope.cancel()
+  }
+
+  test("resolveMcpServers falls back to global-only with a warning when the default agent fails to load") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(
+      context,
+      """{"defaultAgentId": "missing-agent", "mcp": {"github": {"command": ["gh"], "enabled": true}}}""",
+    )
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val (resolvedAgentId, resolutions) = localFactory.resolveMcpServers()
+
+    resolvedAgentId shouldBe null
+    resolutions.first().effectiveEnabled shouldBe true
+    resolutions.first().overridden shouldBe false
+
+    scope.cancel()
+  }
+
+  test("resolveMcpServers propagates AgentConfigException when an explicit agent fails to load") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(context, """{"mcp": {"github": {"command": ["gh"], "enabled": true}}}""")
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val ex = shouldThrow<AgentConfigException> { localFactory.resolveMcpServers("missing-agent") }
+
+    ex.message shouldContain "missing-agent"
+
+    scope.cancel()
+  }
 }

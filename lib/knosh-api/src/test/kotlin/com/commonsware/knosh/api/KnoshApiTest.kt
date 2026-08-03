@@ -691,6 +691,57 @@ val KnoshApiTest by testSuite {
     testApi.close()
   }
 
+  test("listMcpServers(agentId) maps effectiveEnabled and overridden for an explicit agent") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """{"mcp": {"github": {"command": ["gh"], "enabled": true}, "jira": {"command": ["jira"], "enabled": true}}}"""
+      )
+    }
+    val mcpAgentsDir = context.userHome / ".config" / "knosh" / "agents"
+    mcpFs.createDirectories(mcpAgentsDir)
+    mcpFs.write(mcpAgentsDir / "reviewer.md") { writeUtf8("---\nmodel: ollama/test\nmcp:\n  github: false\n---\n") }
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val listing = testApi.listMcpServers("reviewer")
+
+    listing.agentId shouldBe "reviewer"
+    listing.servers.first { it.name == "github" }.effectiveEnabled shouldBe false
+    listing.servers.first { it.name == "github" }.overridden shouldBe true
+    listing.servers.first { it.name == "jira" }.effectiveEnabled shouldBe true
+    listing.servers.first { it.name == "jira" }.overridden shouldBe false
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("listMcpServers() with no agentId returns global-only resolutions when there is no default agent") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) { writeUtf8("""{"mcp": {"github": {"command": ["gh"], "enabled": true}}}""") }
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val listing = testApi.listMcpServers()
+
+    listing.agentId.shouldBeNull()
+    listing.servers.first().effectiveEnabled shouldBe true
+    listing.servers.first().overridden shouldBe false
+
+    testScope.cancel()
+    testApi.close()
+  }
+
   // ── listTools ─────────────────────────────────────────────────────────────
 
   test("listTools() returns a ToolListing with all registered tools") {

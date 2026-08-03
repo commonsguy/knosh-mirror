@@ -475,6 +475,55 @@ public class AIAgentFactory(
       .sortedBy { it.name }
   }
 
+  /**
+   * Resolves each configured MCP server's effective enabled state, per §3 of the per-agent MCP overrides design.
+   *
+   * When [agentId] is `null`, the configured `defaultAgentId` is used instead. If neither resolves to an agent, or if
+   * [agentId] was `null` and the default agent fails to load, the global-only view is returned (a `null` resolved agent
+   * id, and every server's `effectiveEnabled` equal to its global `enabled`). An explicit [agentId] that fails to load
+   * propagates [AgentConfigException].
+   *
+   * @param agentId the agent to resolve overrides for; `null` to use the configured default agent
+   * @return the resolved agent id (or `null`) paired with the [McpServerResolution] list, sorted by server name
+   * @throws AgentConfigException if an explicit [agentId] fails to load, or if the resolved agent's `mcp:` overrides
+   *   name an unknown server handle
+   */
+  public suspend fun resolveMcpServers(agentId: String? = null): Pair<String?, List<McpServerResolution>> {
+    val knoshConfig = knoshConfigDeferred.await()
+    val servers = listMcpServers()
+    val resolvedAgentId = agentId ?: knoshConfig.defaultAgentId
+
+    if (resolvedAgentId == null) return Pair(null, servers.map { globalOnlyResolution(it) })
+
+    val agentsDir = expandHome(knoshConfig.agentsDir, context.userHome.toString()).toPath()
+    val overrides =
+      try {
+        loadAgentConfig(resolvedAgentId, toolSet.knownToolNames, agentsDir, fileSystem, context.userHome.toString())
+          .mcpOverrides
+      } catch (e: AgentConfigException) {
+        if (agentId != null) throw e
+
+        System.err.println(
+          "Warning: default agent '$resolvedAgentId' could not be loaded (${e.message}). Using global MCP config only."
+        )
+
+        return Pair(null, servers.map { globalOnlyResolution(it) })
+      }
+
+    validateMcpOverrideHandles(resolvedAgentId, overrides, servers.map { it.name }.toSet())
+
+    val resolutions = servers.map { entry ->
+      val resolution = resolveEffectiveEnabled(entry.name, entry.enabled, overrides)
+
+      McpServerResolution(entry, resolution.effectiveEnabled, resolution.overridden)
+    }
+
+    return Pair(resolvedAgentId, resolutions)
+  }
+
+  private fun globalOnlyResolution(entry: McpServerEntry) =
+    McpServerResolution(entry, effectiveEnabled = entry.enabled, overridden = false)
+
   override fun close() {
     toolSet.close()
     ollamaBaseHttpClient.close()

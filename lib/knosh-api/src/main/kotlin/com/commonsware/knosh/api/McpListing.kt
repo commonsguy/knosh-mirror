@@ -8,10 +8,13 @@ import dev.drewhamilton.poko.Poko
  * @property name the in-Knosh server identifier (the key under `mcp` in `knosh.json`)
  * @property type the server type; currently always `"local"`
  * @property command the server's resolved argv
- * @property enabled whether this server is active
+ * @property enabled whether this server is active globally, per `knosh.json`
  * @property environmentCount the number of environment variables configured for this server (names and values are never
  *   exposed here)
  * @property timeout the server's timeout in seconds, or `null` for no configured timeout
+ * @property effectiveEnabled whether this server is active for the resolved agent, after applying any per-agent `mcp:`
+ *   override; equal to [enabled] when there is no agent context or no override matched
+ * @property overridden whether a per-agent `mcp:` override matched this server
  */
 @Poko
 public class McpServerSummary(
@@ -21,11 +24,15 @@ public class McpServerSummary(
   public val enabled: Boolean,
   public val environmentCount: Int,
   public val timeout: Int?,
+  public val effectiveEnabled: Boolean,
+  public val overridden: Boolean,
 )
 
 /**
  * The result of listing all MCP servers configured under `mcp` in `knosh.json`.
  *
  * @property servers the configured [McpServerSummary] values, sorted by name
+ * @property agentId the resolved agent id used to compute per-agent overrides, or `null` when there was no agent
+ *   context
  */
-@Poko public class McpListing(public val servers: List<McpServerSummary>)
+@Poko public class McpListing(public val servers: List<McpServerSummary>, public val agentId: String?)

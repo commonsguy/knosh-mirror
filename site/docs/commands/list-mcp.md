@@ -10,6 +10,7 @@ List all MCP servers configured under `mcp` in `knosh.json`.
 
 ```sh
 knosh list-mcp
+knosh list-mcp --agent <id>
 ```
 
 ## Description
@@ -18,9 +19,15 @@ knosh list-mcp
 
 This command only inspects configuration — it does not start, connect to, or otherwise contact any of the listed servers.
 
+### `--agent`
+
+Resolves each server's **effective** enabled state for a specific agent, applying that agent's [`mcp:` frontmatter overrides](../reference/agents.md#mcp) on top of the global `enabled` value.
+
+If `--agent` is omitted, `list-mcp` falls back to the config's `defaultAgentId`, when one is set. If the default agent fails to load, `list-mcp` warns on stderr and falls back to the global-only view. An explicit `--agent <id>` that fails to load is a hard error. When no agent context is available (no `--agent`, no `defaultAgentId`, or no agents configured), the output shows only the global configuration.
+
 ## Output
 
-The output includes an entry for each configured server, sorted by name:
+With no agent context, the output includes an entry for each configured server, sorted by name:
 
 ```
 ## my-server
@@ -38,6 +45,21 @@ The output includes an entry for each configured server, sorted by name:
 - A server annotated `(disabled)` has `enabled: false` in its config; it is listed, not hidden.
 - `environment` shows only the **count** of configured environment variables — never their names or values, since they commonly hold secrets.
 - The `timeout` line appears only when the server sets a `timeout`.
+
+With an agent context (explicit `--agent` or a resolved default agent), each entry also shows a `status` block distinguishing the global setting, the agent's effective setting, and whether an override applied:
+
+```
+## playwright
+
+- command: bun x playwright-mcp
+- type: local
+- environment: 0 variable(s)
+- status
+    - global: enabled
+    - agent 'reviewer': disabled (override)
+```
+
+A server whose agent-facing state matches the global value shows `(inherited)` instead of `(override)`.
 
 !!! tip
     If no servers are configured, `list-mcp` prints `No MCP servers configured.`

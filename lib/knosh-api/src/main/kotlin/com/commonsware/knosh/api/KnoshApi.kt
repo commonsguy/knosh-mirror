@@ -173,24 +173,32 @@ public class KnoshApi(
     }
 
   /**
-   * Lists all MCP servers configured under `mcp` in the loaded configuration.
+   * Lists all MCP servers configured under `mcp` in the loaded configuration, with effective per-agent enabled state.
    *
-   * @return an [McpListing] containing a [McpServerSummary] for each configured server, sorted by name
+   * @param agentId the agent to resolve `mcp:` overrides for; `null` to use the configured default agent
+   * @return an [McpListing] containing a [McpServerSummary] for each configured server, sorted by name, and the
+   *   resolved agent id
    */
-  public suspend fun listMcpServers(): McpListing =
-    McpListing(
+  public suspend fun listMcpServers(agentId: String? = null): McpListing {
+    val (resolvedAgentId, resolutions) = factory.resolveMcpServers(agentId)
+
+    return McpListing(
       servers =
-        factory.listMcpServers().map {
+        resolutions.map {
           McpServerSummary(
-            name = it.name,
-            type = it.type,
-            command = it.command,
-            enabled = it.enabled,
-            environmentCount = it.environment.size,
-            timeout = it.timeout,
+            name = it.server.name,
+            type = it.server.type,
+            command = it.server.command,
+            enabled = it.server.enabled,
+            environmentCount = it.server.environment.size,
+            timeout = it.server.timeout,
+            effectiveEnabled = it.effectiveEnabled,
+            overridden = it.overridden,
           )
-        }
+        },
+      agentId = resolvedAgentId,
     )
+  }
 
   /**
    * Lists all tools registered in the application, with per-agent access summaries.

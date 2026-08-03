@@ -85,6 +85,7 @@ private fun parseYaml(
     } catch (e: PermissionsParseException) {
       throw AgentConfigException(e.message ?: "permission parse error", e)
     }
+  val mcpOverrides = parseMcpOverrides(agentId, yamlMap)
 
   return AgentConfig(
     modelProvider = modelProvider,
@@ -96,7 +97,26 @@ private fun parseYaml(
     externalDirectories = permissionsResult.externalDirectories,
     systemPrompt = body,
     description = description,
+    mcpOverrides = mcpOverrides,
   )
+}
+
+private fun parseMcpOverrides(agentId: String, yamlMap: YamlMap): Map<String, Boolean> {
+  val mcpElement = yamlMap["mcp"] as? YamlMap ?: return emptyMap()
+  val overrides = linkedMapOf<String, Boolean>()
+
+  for ((keyElement, valueElement) in mcpElement.content) {
+    val key = (keyElement as? YamlLiteral)?.content ?: continue
+    val rawValue = (valueElement as? YamlLiteral)?.content
+
+    overrides[key] =
+      rawValue?.toBooleanStrictOrNull()
+        ?: throw AgentConfigException(
+          "Agent '$agentId' has invalid 'mcp' value '$rawValue' for '$key': expected true or false"
+        )
+  }
+
+  return overrides
 }
 
 private fun parseModel(agentId: String, yamlMap: YamlMap): Pair<String, String> {

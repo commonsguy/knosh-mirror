@@ -8,7 +8,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 
-internal fun testListMcp(listing: McpListing): ListMcp = ListMcp(executor = { listing })
+internal fun testListMcp(listing: McpListing): ListMcp = ListMcp(executor = { _ -> listing })
 
 val ListMcpCommandTest by testSuite {
   test("list-mcp --help exits with code 0") {
@@ -18,13 +18,13 @@ val ListMcpCommandTest by testSuite {
   }
 
   test("list-mcp exits with code 0") {
-    val result = testListMcp(McpListing(emptyList())).test("")
+    val result = testListMcp(McpListing(emptyList(), agentId = null)).test("")
 
     result.statusCode shouldBe 0
   }
 
   test("list-mcp shows no-servers message when empty") {
-    val result = testListMcp(McpListing(emptyList())).test("")
+    val result = testListMcp(McpListing(emptyList(), agentId = null)).test("")
 
     result.output shouldContain "No MCP servers"
   }
@@ -40,8 +40,11 @@ val ListMcpCommandTest by testSuite {
             enabled = true,
             environmentCount = 0,
             timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
           )
-        )
+        ),
+        agentId = null,
       )
     val result = testListMcp(listing).test("")
 
@@ -60,8 +63,11 @@ val ListMcpCommandTest by testSuite {
             enabled = false,
             environmentCount = 0,
             timeout = null,
+            effectiveEnabled = false,
+            overridden = false,
           )
-        )
+        ),
+        agentId = null,
       )
     val result = testListMcp(listing).test("")
 
@@ -79,8 +85,11 @@ val ListMcpCommandTest by testSuite {
             enabled = true,
             environmentCount = 2,
             timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
           )
-        )
+        ),
+        agentId = null,
       )
     val result = testListMcp(listing).test("")
 
@@ -99,8 +108,11 @@ val ListMcpCommandTest by testSuite {
             enabled = true,
             environmentCount = 0,
             timeout = 30,
+            effectiveEnabled = true,
+            overridden = false,
           )
-        )
+        ),
+        agentId = null,
       )
     val withoutTimeout =
       McpListing(
@@ -112,8 +124,11 @@ val ListMcpCommandTest by testSuite {
             enabled = true,
             environmentCount = 0,
             timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
           )
-        )
+        ),
+        agentId = null,
       )
 
     val withResult = testListMcp(withTimeout).test("")
@@ -134,6 +149,8 @@ val ListMcpCommandTest by testSuite {
             enabled = true,
             environmentCount = 0,
             timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
           ),
           McpServerSummary(
             name = "aaa-server",
@@ -142,8 +159,11 @@ val ListMcpCommandTest by testSuite {
             enabled = true,
             environmentCount = 0,
             timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
           ),
-        )
+        ),
+        agentId = null,
       )
     val result = testListMcp(listing).test("")
 
@@ -156,9 +176,9 @@ val ListMcpCommandTest by testSuite {
     var executorCalled = false
 
     ListMcp(
-        executor = {
+        executor = { _ ->
           executorCalled = true
-          McpListing(emptyList())
+          McpListing(emptyList(), agentId = null)
         }
       )
       .test("")
@@ -170,5 +190,91 @@ val ListMcpCommandTest by testSuite {
     val result = ListMcp().test("")
 
     result.statusCode shouldBe 0
+  }
+
+  // ── --agent and per-agent output ─────────────────────────────────────────
+
+  test("list-mcp threads --agent into the executor") {
+    var receivedAgentId: String? = null
+
+    ListMcp(
+        executor = { agentId ->
+          receivedAgentId = agentId
+          McpListing(emptyList(), agentId = agentId)
+        }
+      )
+      .test("--agent reviewer")
+
+    receivedAgentId shouldBe "reviewer"
+  }
+
+  test("list-mcp with agent context shows global, effective, and override status") {
+    val listing =
+      McpListing(
+        listOf(
+          McpServerSummary(
+            name = "github",
+            type = "local",
+            command = listOf("gh"),
+            enabled = true,
+            environmentCount = 0,
+            timeout = null,
+            effectiveEnabled = false,
+            overridden = true,
+          )
+        ),
+        agentId = "reviewer",
+      )
+    val result = testListMcp(listing).test("--agent reviewer")
+
+    result.output shouldContain "reviewer"
+    result.output shouldContain "enabled"
+    result.output shouldContain "disabled"
+  }
+
+  test("list-mcp with agent context shows inherited status for a non-overridden, globally-disabled server") {
+    val listing =
+      McpListing(
+        listOf(
+          McpServerSummary(
+            name = "jira",
+            type = "local",
+            command = listOf("jira"),
+            enabled = false,
+            environmentCount = 0,
+            timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
+          )
+        ),
+        agentId = "reviewer",
+      )
+    val result = testListMcp(listing).test("--agent reviewer")
+
+    result.output shouldContain "global: disabled"
+    result.output shouldContain "inherited"
+  }
+
+  test("list-mcp with no agent context shows global status only, no per-agent bullets") {
+    val listing =
+      McpListing(
+        listOf(
+          McpServerSummary(
+            name = "github",
+            type = "local",
+            command = listOf("gh"),
+            enabled = true,
+            environmentCount = 0,
+            timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
+          )
+        ),
+        agentId = null,
+      )
+    val result = testListMcp(listing).test("")
+
+    result.output shouldNotContain "effective"
+    result.output shouldNotContain "override"
   }
 }
