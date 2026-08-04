@@ -15,7 +15,11 @@ private const val LOCAL_TYPE = "local"
  *   exclusive with [command]
  * @property enabled whether this server is active; defaults to `true`
  * @property environment environment variables passed to the server process; defaults to empty
- * @property timeout the server's timeout in seconds, or `null` for no configured timeout; not yet applied to anything
+ * @property timeout the server's timeout in seconds, or `null` for no configured timeout; bounds server startup
+ *   (spawn + handshake)
+ * @property required whether a startup failure is fatal; defaults to `false`. When `false`, a server that fails to
+ *   spawn, fails the handshake, or times out is reported as a warning and skipped. When `true`, such a failure aborts
+ *   the command.
  */
 @Serializable
 internal data class McpServerConfig(
@@ -25,6 +29,7 @@ internal data class McpServerConfig(
   val enabled: Boolean = true,
   val environment: Map<String, String> = emptyMap(),
   val timeout: Int? = null,
+  val required: Boolean = false,
 ) {
   /** The resolved argv for this server, derived from [command] or a tokenized [commandLine]. */
   val effectiveCommand: List<String> = command ?: tokenizeCommandLine(commandLine.orEmpty())

@@ -824,7 +824,8 @@ val AIAgentFactoryTest by testSuite {
               "command": ["bun", "x", "my-mcp"],
               "enabled": false,
               "environment": {"FOO": "bar"},
-              "timeout": 30
+              "timeout": 30,
+              "required": true
             }
           }
         }
@@ -844,6 +845,7 @@ val AIAgentFactoryTest by testSuite {
     entry.enabled shouldBe false
     entry.environment shouldBe mapOf("FOO" to "bar")
     entry.timeout shouldBe 30
+    entry.required shouldBe true
 
     scope.cancel()
   }
@@ -1018,6 +1020,40 @@ val AIAgentFactoryTest by testSuite {
     val ex = shouldThrow<AgentConfigException> { localFactory.resolveMcpServers("missing-agent") }
 
     ex.message shouldContain "missing-agent"
+
+    scope.cancel()
+  }
+
+  // ── openMcpSessions(agentId) ─────────────────────────────────────────────
+
+  test(
+    "openMcpSessions(agentId) returns an empty session set without loading agent config when no servers are configured"
+  ) {
+    val scope = CoroutineScope(SupervisorJob())
+    val context = RuntimeContext(fileSystem = FakeFileSystem())
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val sessionSet = localFactory.openMcpSessions("missing-agent")
+
+    sessionSet.size shouldBe 0
+
+    scope.cancel()
+  }
+
+  test("openMcpSessions(agentId) resolves mcp overrides and opens the configured servers") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(
+      context,
+      """{"mcp": {"github": {"command": ["definitely-not-a-real-mcp-binary-xyz"], "enabled": true}}}""",
+    )
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val sessionSet = localFactory.openMcpSessions()
+
+    sessionSet.size shouldBe 0
 
     scope.cancel()
   }

@@ -7,6 +7,8 @@ import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.agents.KnoshException
+import com.commonsware.knosh.agents.McpServerStartupException
+import com.commonsware.knosh.agents.McpSessionSet
 import com.commonsware.knosh.commands.CommandListing
 import com.commonsware.knosh.commands.CommandListingEntry
 import com.commonsware.knosh.commands.CommandSpec
@@ -268,6 +270,16 @@ public class KnoshApi(
 
     return updatePrepackagedCommands(commandsDir, bundled, installNew, dryRun, factory.context.fileSystem)
   }
+
+  /**
+   * Opens a live MCP session for each MCP server resolved for [agentId] whose effective enabled state is `true`,
+   * spawning its process and completing its MCP handshake.
+   *
+   * @param agentId the agent to resolve `mcp:` overrides for
+   * @return the [McpSessionSet] of every session successfully opened
+   * @throws McpServerStartupException if a `required` server fails to start
+   */
+  public suspend fun openMcpSessions(agentId: String): McpSessionSet = factory.openMcpSessions(agentId)
 
   private fun logAndReturn(t: Throwable, fallback: String): String {
     val msg = t.message ?: fallback

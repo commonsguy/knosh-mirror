@@ -19,17 +19,20 @@ dependencies {
   }
   api(libs.okio)
 
+  implementation(libs.koog.agents.mcp) { exclude(group = "ai.koog", module = "prompt-executor-llms-all") }
   implementation(libs.koog.anthropic)
   implementation(libs.koog.http.client.ktor)
   implementation(libs.koog.mistral)
   implementation(libs.koog.ollama)
   implementation(libs.kotlinxSerializationJson)
+  implementation(libs.kotlinxIoCore)
   implementation(libs.ktor.client.cio)
   implementation(libs.ktor.client.core)
   implementation(libs.yamlkt)
 
   testImplementation(libs.kotlinxDatetime)
   testImplementation(libs.ktor.client.mock)
+  testImplementation(libs.mcp.kotlin.sdk.server)
   testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)
   testImplementation(libs.testBalloon.kotest)

@@ -1,6 +1,8 @@
 package com.commonsware.knosh.app
 
 import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.McpSessionSet
+import com.commonsware.knosh.api.KnoshApi
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
@@ -14,6 +16,7 @@ import dev.shivathapaa.logger.core.LoggerConfig
 import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.formatters.LogFormatters
 import dev.shivathapaa.logger.sink.LogSink
+import kotlinx.coroutines.CoroutineScope
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -189,6 +192,46 @@ internal open class PromptedCommand(
 
       echo("---", err = true)
       echo(aggregate.format(), err = true)
+    }
+  }
+
+  /**
+   * Opens the MCP sessions enabled for [agentId] via a fresh [KnoshApi]. Overridden in tests to avoid spawning real
+   * server processes.
+   *
+   * @param agentId the resolved agent ID whose MCP servers are opened
+   * @param scope the coroutine scope used to construct the [KnoshApi] that opens the sessions
+   * @return the opened [McpSessionSet]
+   */
+  protected open suspend fun openMcpSessions(agentId: String, scope: CoroutineScope): McpSessionSet =
+    KnoshApi(scope).use { it.openMcpSessions(agentId) }
+
+  /**
+   * Closes [sessions]. Overridden in tests to observe that a session set was closed.
+   *
+   * @param sessions the session set to close
+   */
+  protected open suspend fun closeMcpSessions(sessions: McpSessionSet) {
+    sessions.close()
+  }
+
+  /**
+   * Opens the MCP sessions enabled for [agentId] via [openMcpSessions], runs [block], then closes those sessions via
+   * [closeMcpSessions] whether [block] returns normally or throws.
+   *
+   * @param T the result type of [block]
+   * @param agentId the resolved agent ID whose MCP servers are opened for the duration of [block]
+   * @param scope the coroutine scope used to construct the [KnoshApi] that opens the sessions
+   * @param block the work to run while the MCP sessions are open
+   * @return the result of [block]
+   */
+  protected suspend fun <T> withMcpSessions(agentId: String, scope: CoroutineScope, block: suspend () -> T): T {
+    val sessions = openMcpSessions(agentId, scope)
+
+    try {
+      return block()
+    } finally {
+      closeMcpSessions(sessions)
     }
   }
 

@@ -173,8 +173,19 @@ internal class FilePromptedCommand(
     try {
       val metrics =
         withLogContext(logContext) {
-          parallelMap(combinations.withIndex().toList(), effectiveParallel) { (index, combo) ->
-            runIteration(index, combo, scalarBindings, template, resolvedAgent, scope, effectiveTemperature, statusLine)
+          withMcpSessions(resolvedAgent, scope) {
+            parallelMap(combinations.withIndex().toList(), effectiveParallel) { (index, combo) ->
+              runIteration(
+                index,
+                combo,
+                scalarBindings,
+                template,
+                resolvedAgent,
+                scope,
+                effectiveTemperature,
+                statusLine,
+              )
+            }
           }
         }
 

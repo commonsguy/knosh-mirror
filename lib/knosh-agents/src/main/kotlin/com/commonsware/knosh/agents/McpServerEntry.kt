@@ -11,6 +11,7 @@ import dev.drewhamilton.poko.Poko
  * @property enabled whether this server is active
  * @property environment environment variables to pass to the server process
  * @property timeout the server's timeout in seconds, or `null` for no configured timeout
+ * @property required whether a startup failure is fatal
  */
 @Poko
 public class McpServerEntry(
@@ -20,4 +21,5 @@ public class McpServerEntry(
   public val enabled: Boolean,
   public val environment: Map<String, String>,
   public val timeout: Int?,
+  public val required: Boolean,
 )

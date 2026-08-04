@@ -78,3 +78,11 @@ public class ConfigInitException(message: String, cause: Throwable? = null) : Kn
  * @param cause the underlying exception that caused this error
  */
 public class KnoshToolException(message: String, cause: Throwable) : KnoshException(message, cause)
+
+/**
+ * Thrown when a `required` MCP server fails to start (spawn, handshake, or startup timeout).
+ *
+ * @param message description of the startup failure, naming the server and the cause
+ * @param cause the underlying exception that caused the failure
+ */
+public class McpServerStartupException(message: String, cause: Throwable) : KnoshException(message, cause)

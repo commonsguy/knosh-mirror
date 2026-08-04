@@ -21,12 +21,29 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
+
+private suspend fun captureStderr(block: suspend () -> Unit): String {
+  val original = System.err
+  val buffer = ByteArrayOutputStream()
+
+  System.setErr(PrintStream(buffer))
+
+  try {
+    block()
+  } finally {
+    System.setErr(original)
+  }
+
+  return buffer.toString()
+}
 
 val KnoshApiTest by testSuite {
   val scope = CoroutineScope(SupervisorJob())
@@ -776,5 +793,44 @@ val KnoshApiTest by testSuite {
     }
 
     capturedMetrics.shouldNotBeNull()
+  }
+
+  // ── openMcpSessions ───────────────────────────────────────────────────────
+
+  test("openMcpSessions opens only effectiveEnabled servers") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """
+        {
+          "mcp": {
+            "enabled-server": {"command": ["definitely-not-a-real-mcp-binary-xyz"], "enabled": true},
+            "disabled-server": {"command": ["definitely-not-a-real-mcp-binary-xyz"], "enabled": false}
+          }
+        }
+        """
+          .trimIndent()
+      )
+    }
+
+    val mcpAgentsDir = context.userHome / ".config" / "knosh" / "agents"
+    mcpFs.createDirectories(mcpAgentsDir)
+    mcpFs.write(mcpAgentsDir / "test-agent.md") { writeUtf8("---\nmodel: ollama/test\n---\n") }
+
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val stderr = captureStderr { testApi.openMcpSessions("test-agent") }
+
+    stderr shouldContain "enabled-server"
+    stderr shouldNotContain "disabled-server"
+
+    testScope.cancel()
+    testApi.close()
   }
 }

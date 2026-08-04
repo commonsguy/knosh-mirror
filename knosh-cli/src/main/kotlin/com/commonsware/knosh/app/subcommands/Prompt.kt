@@ -99,22 +99,24 @@ internal class Prompt(
         var capturedMetrics: AgentRunMetrics? = null
         val statusLine = newStatusLine(effectiveParallel = 1)
         val response =
-          executor(
-            text,
-            agentId,
-            scope,
-            AgentRunConfig(
-              logFullToolCalls = logFullToolCalls,
-              maxIterations = maxIterations,
-              temperature = temperature,
-            ),
-            PromptRunConfig(
-              logFullPrompts = logFullPrompts,
-              retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
-            ),
-            { capturedMetrics = it },
-            statusLine?.let { line -> { line.update(it) } },
-          )
+          withMcpSessions(agentId, scope) {
+            executor(
+              text,
+              agentId,
+              scope,
+              AgentRunConfig(
+                logFullToolCalls = logFullToolCalls,
+                maxIterations = maxIterations,
+                temperature = temperature,
+              ),
+              PromptRunConfig(
+                logFullPrompts = logFullPrompts,
+                retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
+              ),
+              { capturedMetrics = it },
+              statusLine?.let { line -> { line.update(it) } },
+            )
+          }
 
         statusLine?.clear()
         echo(response)

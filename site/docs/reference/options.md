@@ -145,7 +145,7 @@ Because config files are merged at the level of top-level keys, a project-local 
 Declares **local** MCP (Model Context Protocol) servers, modeled on [OpenCode's local server schema](https://opencode.ai/docs/mcp-servers/#local). Each key is an in-Knosh server identifier; each value is that server's configuration. Use [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
 
 !!! note
-    This is configuration and inspection only. Knosh does not yet launch these servers, connect to them, or expose their tools to any agent.
+    Enabled servers are spawned and connected over stdio for the duration of a `prompt`, `kdocs`, or file-defined command run, then terminated. Knosh does not yet expose their tools to any agent — that is a follow-up.
 
 | Field | Type | Default | Controls |
 |-------|------|---------|----------|
@@ -154,7 +154,8 @@ Declares **local** MCP (Model Context Protocol) servers, modeled on [OpenCode's 
 | `commandLine` | string | — | A single-string alternative to `command`, split into argv using POSIX-style quote-aware tokenization (quoted substrings and backslash-escaped characters are honored, e.g. `"bun x my-mcp \"/a b/c\""`). Set either `command` or `commandLine`, not both |
 | `enabled` | boolean | `true` | Whether the server is active. Disabled servers still appear in `list-mcp`, annotated `(disabled)` |
 | `environment` | object of strings | `{}` | Environment variables to pass to the server process |
-| `timeout` | integer (seconds) | — | The server's timeout, in seconds. Not yet enforced anywhere |
+| `timeout` | integer (seconds) | — | Bounds the server's startup (spawn plus MCP handshake). Defaults to 5 seconds when unset. A server that exceeds it is destroyed and then follows the `required` policy |
+| `required` | boolean | `false` | When `false`, a server that fails to spawn, fails the handshake, or exceeds `timeout` is skipped with a stderr warning and the run continues. When `true`, that failure aborts the run |
 
 A server entry must set exactly one of `command`/`commandLine`, and the resulting argv must be non-empty; violating either is a configuration error at startup.
 
@@ -165,7 +166,8 @@ Because config files are merged at the level of top-level keys, a project-local 
   "my-server": {
     "command": ["bun", "x", "my-mcp"],
     "environment": {"API_KEY": "..."},
-    "timeout": 30
+    "timeout": 30,
+    "required": true
   },
   "another-server": {
     "commandLine": "node ./server.js",

@@ -470,6 +470,7 @@ public class AIAgentFactory(
           enabled = cfg.enabled,
           environment = cfg.environment,
           timeout = cfg.timeout,
+          required = cfg.required,
         )
       }
       .sortedBy { it.name }
@@ -523,6 +524,25 @@ public class AIAgentFactory(
 
   private fun globalOnlyResolution(entry: McpServerEntry) =
     McpServerResolution(entry, effectiveEnabled = entry.enabled, overridden = false)
+
+  /**
+   * Opens a live session for each MCP server resolved via [resolveMcpServers] whose effective enabled state is `true`,
+   * spawning its process and completing its MCP handshake.
+   *
+   * When no server is configured at all, returns an empty [McpSessionSet] without resolving [agentId]'s `mcp:`
+   * overrides — there is nothing to override, so a caller with no `mcp` config incurs no agent-config load.
+   *
+   * @param agentId the agent to resolve `mcp:` overrides for; `null` to use the configured default agent
+   * @return the [McpSessionSet] of every session successfully opened
+   * @throws McpServerStartupException if a `required` server fails to start
+   */
+  public suspend fun openMcpSessions(agentId: String? = null): McpSessionSet {
+    if (listMcpServers().isEmpty()) return openMcpSessions(emptyList())
+
+    val (_, resolutions) = resolveMcpServers(agentId)
+
+    return openMcpSessions(resolutions)
+  }
 
   override fun close() {
     toolSet.close()

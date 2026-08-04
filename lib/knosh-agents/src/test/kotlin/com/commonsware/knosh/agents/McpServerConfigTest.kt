@@ -171,4 +171,30 @@ val McpServerConfigTest by testSuite {
     server.timeout shouldBe 30
     server.enabled shouldBe false
   }
+
+  test("required defaults to false") {
+    val fs = FakeFileSystem()
+    val file = "/mcp-test/required-default.json".toPath()
+    val noLocal = "/mcp-test-no-local/.knosh.json".toPath()
+
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"mcp": {"my-server": {"command": ["bun"]}}}""") }
+
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocal, fileSystem = fs)
+
+    config.mcp.getValue("my-server").required shouldBe false
+  }
+
+  test("required can be explicitly set to true") {
+    val fs = FakeFileSystem()
+    val file = "/mcp-test/required-true.json".toPath()
+    val noLocal = "/mcp-test-no-local/.knosh.json".toPath()
+
+    fs.createDirectories(file.parent!!)
+    fs.write(file) { writeUtf8("""{"mcp": {"my-server": {"command": ["bun"], "required": true}}}""") }
+
+    val config = loadKnoshConfig(globalConfigFile = file, localConfigFile = noLocal, fileSystem = fs)
+
+    config.mcp.getValue("my-server").required shouldBe true
+  }
 }

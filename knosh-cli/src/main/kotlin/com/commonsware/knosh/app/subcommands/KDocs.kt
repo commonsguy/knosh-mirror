@@ -302,7 +302,9 @@ internal class KDocs(
             retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
           )
 
-        processAndReport(validFiles, couldNotProcess, agentConfig, promptConfig, scope)
+        withMcpSessions(agentId, scope) {
+          processAndReport(validFiles, couldNotProcess, agentConfig, promptConfig, scope)
+        }
       }
     } finally {
       scope.cancel()

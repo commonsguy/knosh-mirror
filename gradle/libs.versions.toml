@@ -7,9 +7,11 @@ kmpLogger = "1.4.0"
 knosh = "0.3.0"
 koog = "1.1.1"
 koogMistral = "1.1.1-beta"
+koogMcp = "1.1.1-beta"
 kotlin = "2.4.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxDatetime = "0.8.0"
+kotlinxIo = "0.9.0"
 kotlinxSerializationCore = "1.11.0"
 kover = "0.9.8"
 kovergate = "0.5.0"
@@ -17,6 +19,7 @@ ksoup = "0.2.6"
 ktfmt = "0.26.0"
 ktm = "1.0.3"
 ktor = "3.5.1"
+mcpKotlinSdk = "0.11.1"
 okio = "3.17.0"
 poko = "0.23.1"
 shadow = "9.4.3"
@@ -36,6 +39,7 @@ khtmltomarkdown = { module = "io.github.mltheuser:khtmltomarkdown", version.ref 
 kmpLogger = { module = "io.github.shivathapaa:logger", version.ref = "kmpLogger" }
 kmpLoggerCoroutines = { module = "io.github.shivathapaa:logger-coroutines", version.ref = "kmpLogger" }
 koog-agents-core = { module = "ai.koog:agents-core", version.ref = "koog" }
+koog-agents-mcp = { module = "ai.koog:agents-mcp", version.ref = "koogMcp" }
 koog-agents-test = { module = "ai.koog:agents-test", version.ref = "koog" }
 koog-anthropic = { module = "ai.koog:prompt-executor-anthropic-client", version.ref = "koog" }
 koog-http-client-ktor = { module = "ai.koog:http-client-ktor", version.ref = "koog" }
@@ -46,6 +50,7 @@ kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-cor
 kotlinxDatetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 kotlinxSerializationCore = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationCore" }
+kotlinxIoCore = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinxIo" }
 koverGradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 koverGateGradlePlugin = { module = "com.commonsware.kovergate:kovergate", version.ref = "kovergate" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
@@ -58,6 +63,7 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
+mcp-kotlin-sdk-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcpKotlinSdk" }
 # pokoAnnotations is referenced by a convention plugin
 pokoAnnotations = { module = "dev.drewhamilton.poko:poko-annotations", version.ref = "poko" }
 pokoGradlePlugin = { module = "dev.drewhamilton.poko:poko-gradle-plugin", version.ref = "poko" }
