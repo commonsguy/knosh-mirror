@@ -145,7 +145,9 @@ Because config files are merged at the level of top-level keys, a project-local 
 Declares **local** MCP (Model Context Protocol) servers, modeled on [OpenCode's local server schema](https://opencode.ai/docs/mcp-servers/#local). Each key is an in-Knosh server identifier; each value is that server's configuration. Use [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
 
 !!! note
-    Enabled servers are spawned and connected over stdio for the duration of a `prompt`, `kdocs`, or file-defined command run, then terminated. Knosh does not yet expose their tools to any agent — that is a follow-up.
+    Enabled servers are spawned and connected over stdio for the duration of a `prompt`, `kdocs`, or file-defined command run, then terminated. Each server's tools are discovered during that startup window and offered to the agent alongside Knosh's built-in tools.
+
+Each MCP tool is offered to the agent under a namespaced name, `<serverHandle>_<toolName>`, where `<serverHandle>` is the key under `mcp` in the table above. For example, a server configured as `"ksrc-mcp": {"command": ["ksrc", "mcp"]}` whose own tool list includes `search` is offered to the agent as `ksrc-mcp_search`. This prefix keeps MCP tools from ever colliding with a Knosh built-in — if a name collision does happen (e.g. two servers exposing the same unprefixed name), the later tool is dropped and a warning is printed to stderr; a Knosh built-in always wins over an MCP tool of the same name.
 
 | Field | Type | Default | Controls |
 |-------|------|---------|----------|

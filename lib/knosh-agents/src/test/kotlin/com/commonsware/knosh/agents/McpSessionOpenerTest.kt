@@ -1,28 +1,16 @@
 package com.commonsware.knosh.agents
 
+import ai.koog.agents.core.tools.ToolRegistry
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.PrintStream
 import kotlinx.coroutines.delay
 
-private suspend fun captureStderr(block: suspend () -> Unit): String {
-  val original = System.err
-  val buffer = ByteArrayOutputStream()
-
-  System.setErr(PrintStream(buffer))
-
-  try {
-    block()
-  } finally {
-    System.setErr(original)
-  }
-
-  return buffer.toString()
-}
+/** A [McpToolDiscoverer] that never calls [io.modelcontextprotocol.kotlin.sdk.client.Client.listTools]. */
+private val fakeDiscoverer: McpToolDiscoverer = { _, _ -> ToolRegistry.EMPTY }
 
 val McpSessionOpenerTest by testSuite {
   test("an enabled server opens a live session") {
@@ -30,7 +18,12 @@ val McpSessionOpenerTest by testSuite {
     val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
 
     val sessionSet =
-      openMcpSessions(listOf(resolution), launcher = { FakeProcess(alive = true) }, connector = { fakeMcpClient() })
+      openMcpSessions(
+        listOf(resolution),
+        launcher = { FakeProcess(alive = true) },
+        connector = { fakeMcpClient() },
+        discoverer = fakeDiscoverer,
+      )
 
     sessionSet.size shouldBe 1
     sessionSet.allAlive shouldBe true
@@ -64,13 +57,14 @@ val McpSessionOpenerTest by testSuite {
         McpServerResolution(healthy, effectiveEnabled = true, overridden = false),
       )
 
-    lateinit var sessionSet: McpSessionSet
+    lateinit var sessionSet: McpSessions
     val stderr = captureStderr {
       sessionSet =
         openMcpSessions(
           resolutions,
           launcher = { entry -> if (entry.name == "broken") throw IOException("no such command") else FakeProcess() },
           connector = { fakeMcpClient() },
+          discoverer = fakeDiscoverer,
         )
     }
 
@@ -95,6 +89,7 @@ val McpSessionOpenerTest by testSuite {
           resolutions,
           launcher = { entry -> if (entry.name == "broken") throw IOException("no such command") else healthyProcess },
           connector = { fakeMcpClient() },
+          discoverer = fakeDiscoverer,
         )
       }
 
@@ -107,7 +102,7 @@ val McpSessionOpenerTest by testSuite {
     val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
     val process = FakeProcess(alive = true)
 
-    lateinit var sessionSet: McpSessionSet
+    lateinit var sessionSet: McpSessions
     val stderr = captureStderr {
       sessionSet =
         openMcpSessions(
@@ -150,10 +145,71 @@ val McpSessionOpenerTest by testSuite {
     val entry = mcpServerEntry(name = "missing-binary", command = listOf("definitely-not-a-real-mcp-binary-xyz"))
     val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
 
-    lateinit var sessionSet: McpSessionSet
+    lateinit var sessionSet: McpSessions
     val stderr = captureStderr { sessionSet = openMcpSessions(listOf(resolution), connector = { fakeMcpClient() }) }
 
     sessionSet.size shouldBe 0
     stderr shouldContain "missing-binary"
+  }
+
+  test("discovery populates a session's registry with prefixed names") {
+    val entry = mcpServerEntry(name = "github")
+    val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
+
+    val sessionSet =
+      openMcpSessions(
+        listOf(resolution),
+        launcher = { FakeProcess(alive = true) },
+        connector = { fakeMcpClient() },
+        discoverer = { _, _ -> ToolRegistry { tools(listOf(StubMcpTool("search"))) } },
+      )
+
+    sessionSet.toolRegistry.getToolOrNull("github_search") shouldNotBe null
+  }
+
+  test("a discoverer that exceeds the timeout destroys the process and follows the required = false policy") {
+    val entry = mcpServerEntry(name = "slow", timeout = 1, required = false)
+    val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
+    val process = FakeProcess(alive = true)
+
+    lateinit var sessionSet: McpSessions
+    val stderr = captureStderr {
+      sessionSet =
+        openMcpSessions(
+          listOf(resolution),
+          launcher = { process },
+          connector = { fakeMcpClient() },
+          discoverer = { _, _ ->
+            delay(1500)
+            ToolRegistry.EMPTY
+          },
+        )
+    }
+
+    sessionSet.size shouldBe 0
+    process.destroyCount shouldBe 1
+    stderr shouldContain "slow"
+  }
+
+  test("a discoverer that exceeds the timeout with required = true aborts") {
+    val entry = mcpServerEntry(name = "slow", timeout = 1, required = true)
+    val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
+    val process = FakeProcess(alive = true)
+
+    val exception =
+      shouldThrow<McpServerStartupException> {
+        openMcpSessions(
+          listOf(resolution),
+          launcher = { process },
+          connector = { fakeMcpClient() },
+          discoverer = { _, _ ->
+            delay(1500)
+            ToolRegistry.EMPTY
+          },
+        )
+      }
+
+    exception.message shouldContain "slow"
+    process.destroyCount shouldBe 1
   }
 }

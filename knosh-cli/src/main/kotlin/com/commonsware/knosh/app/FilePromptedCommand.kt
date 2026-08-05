@@ -1,8 +1,8 @@
 package com.commonsware.knosh.app
 
+import ai.koog.agents.core.tools.ToolRegistry
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
-import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
@@ -66,18 +66,11 @@ internal class FilePromptedCommand(
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
   interactive: Boolean = consoleIsInteractive(),
-  private val executor:
-    suspend (
-      String,
-      String,
-      CoroutineScope,
-      AgentRunConfig,
-      PromptRunConfig,
-      ((AgentRunMetrics) -> Unit)?,
-      ((AgentStatus) -> Unit)?,
-    ) -> String? =
-    { prompt, agentId, scope, agentConfig, promptConfig, onMetrics, onStatus ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus) }
+  private val executor: AgentPromptExecutor =
+    { prompt, agentId, scope, agentConfig, promptConfig, mcpTools, onMetrics, onStatus ->
+      KnoshApi(scope).use { api ->
+        api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus, mcpTools)
+      }
     },
 ) :
   PromptedCommand(
@@ -173,7 +166,7 @@ internal class FilePromptedCommand(
     try {
       val metrics =
         withLogContext(logContext) {
-          withMcpSessions(resolvedAgent, scope) {
+          withMcpSessions(resolvedAgent, scope) { sessions ->
             parallelMap(combinations.withIndex().toList(), effectiveParallel) { (index, combo) ->
               runIteration(
                 index,
@@ -183,6 +176,7 @@ internal class FilePromptedCommand(
                 resolvedAgent,
                 scope,
                 effectiveTemperature,
+                sessions.toolRegistry,
                 statusLine,
               )
             }
@@ -203,6 +197,7 @@ internal class FilePromptedCommand(
     resolvedAgent: String,
     scope: CoroutineScope,
     effectiveTemperature: Double?,
+    mcpTools: ToolRegistry,
     statusLine: StatusLine?,
   ): AgentRunMetrics? {
     val templateContext =
@@ -230,6 +225,7 @@ internal class FilePromptedCommand(
           logFullPrompts = logFullPrompts,
           retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
         ),
+        mcpTools,
         { capturedMetrics = it },
         statusLine?.let { line -> { line.update(it) } },
       )

@@ -2,6 +2,7 @@ package com.commonsware.knosh.agents
 
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.ToolException
+import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
 import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
@@ -587,6 +588,47 @@ val AIAgentFactoryTest by testSuite {
     agent.run("hello")
 
     executor.capturedTools.first().map { it.name }.toSet() shouldBe setOf("text-read", "glob")
+  }
+
+  // ── mcpTools ───────────────────────────────────────────────────────────────
+
+  test("buildAgent() with mcpTools includes MCP tools in the tool registry") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+    val mcpTools = ToolRegistry { tools(listOf(StubMcpTool("github_search"))) }
+
+    val agent = factory.buildAgent("echo-agent", testPromptExecutor = executor, mcpTools = mcpTools)
+    agent.run("hello")
+
+    executor.capturedTools.first().map { it.name } shouldContain "github_search"
+  }
+
+  test("buildAgent() with allowedToolIds filters mcpTools by the same rule as built-ins") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+    val mcpTools = ToolRegistry { tools(listOf(StubMcpTool("github_search"))) }
+
+    val agent =
+      factory.buildAgent(
+        "echo-agent",
+        AgentRunConfig(allowedToolIds = listOf("text-read")),
+        testPromptExecutor = executor,
+        mcpTools = mcpTools,
+      )
+    agent.run("hello")
+
+    executor.capturedTools.first().map { it.name }.toSet() shouldBe setOf("text-read")
+  }
+
+  test("buildAgent() gives Knosh built-ins precedence over a colliding mcpTools name") {
+    writeTestAgent("echo-agent")
+    val executor = CapturingPromptExecutor()
+    val mcpTools = ToolRegistry { tools(listOf(StubMcpTool("glob"))) }
+
+    val agent = factory.buildAgent("echo-agent", testPromptExecutor = executor, mcpTools = mcpTools)
+    agent.run("hello")
+
+    executor.capturedTools.first() shouldHaveSize 12
   }
 
   // ── listAgentPermissions ──────────────────────────────────────────────────

@@ -32,6 +32,10 @@ These tools create, modify, or delete content on the filesystem.
 | [`text-edit`](text-edit.md) | Replace text in an existing file |
 | [`text-write`](text-write.md) | Write or overwrite a file |
 
+## MCP tools
+
+Tools from connected [MCP servers](../reference/options.md#mcp) are also offered to the agent, each namespaced as `<serverHandle>_<toolName>` so they never collide with a built-in. They are not listed here or by [`list-tools`](../commands/list-tools.md), which cover built-ins only — use [`list-mcp`](../commands/list-mcp.md) to see a server's configuration, and the `<serverHandle>_<toolName>` convention to work out the name an MCP tool is offered under.
+
 ## Tool permissions
 
-Each agent can restrict which tools it uses and which paths those tools may access. See the [`permission` section of the agent configuration reference](../reference/agents.md#permission) for details.
+Each agent can restrict which tools it uses and which paths those tools may access. See the [`permission` section of the agent configuration reference](../reference/agents.md#permission) for details. This permission model applies to built-in tools only — see [`agents.md`'s `mcp` section](../reference/agents.md#mcp) for how MCP tools are gated.

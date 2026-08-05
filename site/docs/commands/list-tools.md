@@ -46,3 +46,6 @@ Each rule shows the glob pattern and whether it allows (`allow`) or denies (`den
 
 !!! tip
     If no tools are defined (which is unusual), `list-tools` prints `*No tools defined.*` — this typically indicates a misconfiguration.
+
+!!! note
+    `list-tools` shows Knosh's built-in tools only. Tools from connected MCP servers are namespaced as `<serverHandle>_<toolName>` and are never listed here — use [`list-mcp`](list-mcp.md) to see the configured servers, and the naming convention to work out an MCP tool's name.

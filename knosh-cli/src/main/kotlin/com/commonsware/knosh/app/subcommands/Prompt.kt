@@ -2,10 +2,10 @@ package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
-import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
+import com.commonsware.knosh.app.AgentPromptExecutor
 import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
@@ -33,18 +33,11 @@ internal class Prompt(
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
   interactive: Boolean = consoleIsInteractive(),
-  private val executor:
-    suspend (
-      String,
-      String,
-      CoroutineScope,
-      AgentRunConfig,
-      PromptRunConfig,
-      ((AgentRunMetrics) -> Unit)?,
-      ((AgentStatus) -> Unit)?,
-    ) -> String? =
-    { prompt, agentId, scope, agentConfig, promptConfig, onMetrics, onStatus ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus) }
+  private val executor: AgentPromptExecutor =
+    { prompt, agentId, scope, agentConfig, promptConfig, mcpTools, onMetrics, onStatus ->
+      KnoshApi(scope).use { api ->
+        api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus, mcpTools)
+      }
     },
 ) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {
   /** Help text describing this command for agents and users. */
@@ -99,7 +92,7 @@ internal class Prompt(
         var capturedMetrics: AgentRunMetrics? = null
         val statusLine = newStatusLine(effectiveParallel = 1)
         val response =
-          withMcpSessions(agentId, scope) {
+          withMcpSessions(agentId, scope) { sessions ->
             executor(
               text,
               agentId,
@@ -113,6 +106,7 @@ internal class Prompt(
                 logFullPrompts = logFullPrompts,
                 retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
               ),
+              sessions.toolRegistry,
               { capturedMetrics = it },
               statusLine?.let { line -> { line.update(it) } },
             )

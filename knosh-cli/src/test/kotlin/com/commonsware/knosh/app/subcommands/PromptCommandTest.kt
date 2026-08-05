@@ -22,7 +22,7 @@ import okio.Path.Companion.toPath
 
 internal fun testPrompt(captured: (String, String) -> Unit): Prompt {
   return Prompt(
-    executor = { prompt, agentId, _: CoroutineScope, _, _, _, _ ->
+    executor = { prompt, agentId, _: CoroutineScope, _, _, _, _, _ ->
       captured(prompt, agentId)
       "ok"
     }
@@ -95,7 +95,7 @@ val PromptCommandTest by testSuite {
     val result =
       Prompt(
           defaultAgentId = "fallback-agent",
-          executor = { _, agentId, _: CoroutineScope, _, _, _, _ ->
+          executor = { _, agentId, _: CoroutineScope, _, _, _, _, _ ->
             receivedId = agentId
             "ok"
           },
@@ -111,7 +111,7 @@ val PromptCommandTest by testSuite {
     val result =
       Prompt(
           defaultAgentId = "fallback-agent",
-          executor = { _, agentId, _: CoroutineScope, _, _, _, _ ->
+          executor = { _, agentId, _: CoroutineScope, _, _, _, _, _ ->
             receivedId = agentId
             "ok"
           },
@@ -211,7 +211,7 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
         .test("prompt --log-level debug --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -224,7 +224,7 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
         .test("prompt --log-format compact --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -237,7 +237,7 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
         .test("prompt --log-format default --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -250,7 +250,7 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
         .test("prompt --log-format json --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -263,7 +263,7 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
         .test("prompt --log-format pretty --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -290,7 +290,7 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _ -> null }))
+        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> null }))
         .test("prompt --log-level INFO --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -302,7 +302,7 @@ val PromptCommandTest by testSuite {
     tmp.writeText("test")
 
     KnoshCommand()
-      .subcommands(Prompt(executor = { _, _, _, _, _, _, _ -> "ok" }))
+      .subcommands(Prompt(executor = { _, _, _, _, _, _, _, _ -> "ok" }))
       .test("prompt --log-dir ${tmpDir.toAbsolutePath()} --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     FileSystem.SYSTEM.list(tmpDir.toString().toPath()).isNotEmpty() shouldBe true
@@ -324,7 +324,7 @@ val PromptCommandTest by testSuite {
       .subcommands(
         Prompt(
           sinkFactory = { _, _ -> sink },
-          executor = { _, _, _, _, config, _, _ ->
+          executor = { _, _, _, _, config, _, _, _ ->
             receivedFlag = config.logFullPrompts
             "ok"
           },
@@ -345,7 +345,7 @@ val PromptCommandTest by testSuite {
       .subcommands(
         Prompt(
           sinkFactory = { _, _ -> sink },
-          executor = { _, _, _, _, config, _, _ ->
+          executor = { _, _, _, _, config, _, _, _ ->
             receivedFlag = config.logFullPrompts
             "ok"
           },
@@ -372,7 +372,7 @@ val PromptCommandTest by testSuite {
       .subcommands(
         Prompt(
           sinkFactory = { _, _ -> sink },
-          executor = { _, _, _, config, _, _, _ ->
+          executor = { _, _, _, config, _, _, _, _ ->
             receivedFlag = config.logFullToolCalls
             "ok"
           },
@@ -393,7 +393,7 @@ val PromptCommandTest by testSuite {
       .subcommands(
         Prompt(
           sinkFactory = { _, _ -> sink },
-          executor = { _, _, _, config, _, _, _ ->
+          executor = { _, _, _, config, _, _, _, _ ->
             receivedFlag = config.logFullToolCalls
             "ok"
           },
@@ -418,7 +418,7 @@ val PromptCommandTest by testSuite {
     testPrompt { _, _ -> }
       .also { agent ->
         Prompt(
-            executor = { _, _, _, config, _, _, _ ->
+            executor = { _, _, _, config, _, _, _, _ ->
               receivedIterations = config.maxIterations
               "ok"
             }
@@ -435,7 +435,7 @@ val PromptCommandTest by testSuite {
     tmp.writeText("hello")
 
     Prompt(
-        executor = { _, _, _, config, _, _, _ ->
+        executor = { _, _, _, config, _, _, _, _ ->
           receivedIterations = config.maxIterations
           "ok"
         }
@@ -469,7 +469,7 @@ val PromptCommandTest by testSuite {
     tmp.writeText("hello")
 
     Prompt(
-        executor = { _, _, _, _, config, _, _ ->
+        executor = { _, _, _, _, config, _, _, _ ->
           capturedConfig = config
           "ok"
         }
@@ -530,7 +530,7 @@ val PromptCommandTest by testSuite {
         .subcommands(
           Prompt(
             sinkFactory = { logDir, _ -> if (logDir != null) TestSink() else NoOpSink() },
-            executor = { _, _, _, _, _, _, _ -> "ok" },
+            executor = { _, _, _, _, _, _, _, _ -> "ok" },
           )
         )
         .test("prompt --agentId test-agent --promptFile ${tmp.toAbsolutePath()}")
@@ -550,7 +550,7 @@ val PromptCommandTest by testSuite {
     tmp.writeText("hello")
 
     Prompt(
-        executor = { _, _, _, config, _, _, _ ->
+        executor = { _, _, _, config, _, _, _, _ ->
           capturedTemperature = config.temperature
           "ok"
         }
@@ -566,7 +566,7 @@ val PromptCommandTest by testSuite {
     tmp.writeText("hello")
 
     Prompt(
-        executor = { _, _, _, config, _, _, _ ->
+        executor = { _, _, _, config, _, _, _, _ ->
           capturedTemperature = config.temperature
           "ok"
         }
@@ -599,7 +599,7 @@ val PromptCommandTest by testSuite {
 
     val result =
       Prompt(
-          executor = { _, _, _, _, _, onMetrics, _ ->
+          executor = { _, _, _, _, _, _, onMetrics, _ ->
             onMetrics?.invoke(metrics)
             "ok"
           }
@@ -614,7 +614,7 @@ val PromptCommandTest by testSuite {
     val result =
       Prompt(
           interactive = true,
-          executor = { _, _, _, _, _, onMetrics, _ ->
+          executor = { _, _, _, _, _, _, onMetrics, _ ->
             onMetrics?.invoke(metrics)
             "ok"
           },
@@ -630,7 +630,7 @@ val PromptCommandTest by testSuite {
     val result =
       Prompt(
           interactive = true,
-          executor = { _, _, _, _, _, onMetrics, _ ->
+          executor = { _, _, _, _, _, _, onMetrics, _ ->
             onMetrics?.invoke(metrics)
             "ok"
           },
@@ -645,7 +645,7 @@ val PromptCommandTest by testSuite {
     val result =
       Prompt(
           interactive = false,
-          executor = { _, _, _, _, _, onMetrics, _ ->
+          executor = { _, _, _, _, _, _, onMetrics, _ ->
             onMetrics?.invoke(metrics)
             "ok"
           },
@@ -660,7 +660,7 @@ val PromptCommandTest by testSuite {
     val result =
       Prompt(
           interactive = true,
-          executor = { _, _, _, _, _, _, onStatus ->
+          executor = { _, _, _, _, _, _, _, onStatus ->
             receivedOnStatus = onStatus
             onStatus?.invoke(AgentStatus.CallingModel)
             "ok"
@@ -677,7 +677,7 @@ val PromptCommandTest by testSuite {
 
     Prompt(
         interactive = false,
-        executor = { _, _, _, _, _, _, onStatus ->
+        executor = { _, _, _, _, _, _, _, onStatus ->
           receivedOnStatus = onStatus
           "ok"
         },

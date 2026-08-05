@@ -1,8 +1,12 @@
 package com.commonsware.knosh.app
 
+import ai.koog.agents.core.tools.ToolRegistry
+import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
-import com.commonsware.knosh.agents.McpSessionSet
+import com.commonsware.knosh.agents.AgentStatus
+import com.commonsware.knosh.agents.McpSessions
 import com.commonsware.knosh.api.KnoshApi
+import com.commonsware.knosh.api.PromptRunConfig
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.default
@@ -26,6 +30,28 @@ private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoj
 
 /** Reports whether the process is attached to an interactive console; used to gate stderr status output. */
 internal fun consoleIsInteractive(): Boolean = System.console() != null
+
+/**
+ * Runs a single prompt against an agent, returning its response or `null` if none was produced. Shared by
+ * [Prompt][com.commonsware.knosh.app.subcommands.Prompt], [KDocs][com.commonsware.knosh.app.subcommands.KDocs], and
+ * [FilePromptedCommand] so their executor parameter is one named type instead of eight bare positional parameters
+ * repeated across three files.
+ *
+ * Parameters, in order: the prompt text, the agent ID, the coroutine scope for the run, the [AgentRunConfig], the
+ * [PromptRunConfig], the [ToolRegistry] of tools discovered from connected MCP servers, an optional metrics callback,
+ * and an optional status callback.
+ */
+internal typealias AgentPromptExecutor =
+  suspend (
+    String,
+    String,
+    CoroutineScope,
+    AgentRunConfig,
+    PromptRunConfig,
+    ToolRegistry,
+    ((AgentRunMetrics) -> Unit)?,
+    ((AgentStatus) -> Unit)?,
+  ) -> String?
 
 /**
  * Base class for Knosh subcommands that support execution tuning and logging.
@@ -201,9 +227,9 @@ internal open class PromptedCommand(
    *
    * @param agentId the resolved agent ID whose MCP servers are opened
    * @param scope the coroutine scope used to construct the [KnoshApi] that opens the sessions
-   * @return the opened [McpSessionSet]
+   * @return the opened [McpSessions]
    */
-  protected open suspend fun openMcpSessions(agentId: String, scope: CoroutineScope): McpSessionSet =
+  protected open suspend fun openMcpSessions(agentId: String, scope: CoroutineScope): McpSessions =
     KnoshApi(scope).use { it.openMcpSessions(agentId) }
 
   /**
@@ -211,25 +237,29 @@ internal open class PromptedCommand(
    *
    * @param sessions the session set to close
    */
-  protected open suspend fun closeMcpSessions(sessions: McpSessionSet) {
+  protected open suspend fun closeMcpSessions(sessions: McpSessions) {
     sessions.close()
   }
 
   /**
-   * Opens the MCP sessions enabled for [agentId] via [openMcpSessions], runs [block], then closes those sessions via
+   * Opens the MCP sessions enabled for [agentId] via [openMcpSessions], runs [block] with them, then closes them via
    * [closeMcpSessions] whether [block] returns normally or throws.
    *
    * @param T the result type of [block]
    * @param agentId the resolved agent ID whose MCP servers are opened for the duration of [block]
    * @param scope the coroutine scope used to construct the [KnoshApi] that opens the sessions
-   * @param block the work to run while the MCP sessions are open
+   * @param block the work to run while the MCP sessions are open; receives the opened [McpSessions]
    * @return the result of [block]
    */
-  protected suspend fun <T> withMcpSessions(agentId: String, scope: CoroutineScope, block: suspend () -> T): T {
+  protected suspend fun <T> withMcpSessions(
+    agentId: String,
+    scope: CoroutineScope,
+    block: suspend (McpSessions) -> T,
+  ): T {
     val sessions = openMcpSessions(agentId, scope)
 
     try {
-      return block()
+      return block(sessions)
     } finally {
       closeMcpSessions(sessions)
     }

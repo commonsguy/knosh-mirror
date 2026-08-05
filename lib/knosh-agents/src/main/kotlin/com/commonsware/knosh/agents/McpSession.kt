@@ -1,5 +1,6 @@
 package com.commonsware.knosh.agents
 
+import ai.koog.agents.core.tools.ToolRegistry
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -17,6 +18,7 @@ private const val PROCESS_POLL_INTERVAL_MS = 50L
  * that completed the MCP handshake with it.
  *
  * @property name the in-Knosh server identifier this session was opened for
+ * @property toolRegistry this server's tools, namespaced as `"<name>_<toolName>"`
  * @param process the spawned server process
  * @param client the MCP client connected to [process]
  * @param closeClient closes [client]; test seam, defaults to [Client.close]
@@ -25,6 +27,7 @@ internal class McpSession(
   val name: String,
   private val process: Process,
   private val client: Client,
+  val toolRegistry: ToolRegistry,
   private val closeClient: suspend (Client) -> Unit = { it.close() },
 ) {
   /** Whether the underlying process is still running. */

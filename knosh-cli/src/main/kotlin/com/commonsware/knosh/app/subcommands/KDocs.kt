@@ -1,12 +1,13 @@
 package com.commonsware.knosh.app.subcommands
 
+import ai.koog.agents.core.tools.ToolRegistry
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
-import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.api.readOnlyToolIds
+import com.commonsware.knosh.app.AgentPromptExecutor
 import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
@@ -237,18 +238,11 @@ internal class KDocs(
    * The default implementation creates a [KnoshApi] per call. [KnoshApi] is designed to be cheap to instantiate, so
    * this is safe; see its class KDoc for the contract.
    */
-  private val executor:
-    suspend (
-      String,
-      String,
-      CoroutineScope,
-      AgentRunConfig,
-      PromptRunConfig,
-      ((AgentRunMetrics) -> Unit)?,
-      ((AgentStatus) -> Unit)?,
-    ) -> String? =
-    { prompt, agentId, scope, agentConfig, promptConfig, onMetrics, onStatus ->
-      KnoshApi(scope).use { api -> api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus) }
+  private val executor: AgentPromptExecutor =
+    { prompt, agentId, scope, agentConfig, promptConfig, mcpTools, onMetrics, onStatus ->
+      KnoshApi(scope).use { api ->
+        api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus, mcpTools)
+      }
     },
 ) :
   InternalPromptedCommand(
@@ -302,8 +296,8 @@ internal class KDocs(
             retryPolicy = RetryPolicy(maxRetries, retryDelayMs, exponentialBackoff),
           )
 
-        withMcpSessions(agentId, scope) {
-          processAndReport(validFiles, couldNotProcess, agentConfig, promptConfig, scope)
+        withMcpSessions(agentId, scope) { sessions ->
+          processAndReport(validFiles, couldNotProcess, agentConfig, promptConfig, scope, sessions.toolRegistry)
         }
       }
     } finally {
@@ -320,6 +314,8 @@ internal class KDocs(
    * @param agentConfig the [AgentRunConfig] to pass to the executor for each file
    * @param promptConfig the [PromptRunConfig] to pass to the executor for each file
    * @param scope the [CoroutineScope] to pass to the executor for each file
+   * @param mcpTools the [ToolRegistry] of tools discovered from connected MCP servers, passed to the executor for each
+   *   file
    */
   private suspend fun processAndReport(
     validFiles: List<File>,
@@ -327,6 +323,7 @@ internal class KDocs(
     agentConfig: AgentRunConfig,
     promptConfig: PromptRunConfig,
     scope: CoroutineScope,
+    mcpTools: ToolRegistry,
   ) {
     val modified = mutableListOf<File>()
     val unmodified = mutableListOf<File>()
@@ -335,7 +332,7 @@ internal class KDocs(
     val benchmarkStart = System.currentTimeMillis()
     val outcomes =
       parallelMap(validFiles, effectiveParallel) { file ->
-        processFile(file, agentConfig, promptConfig, scope, statusLine)
+        processFile(file, agentConfig, promptConfig, scope, mcpTools, statusLine)
       }
 
     statusLine?.clear()
@@ -368,6 +365,7 @@ internal class KDocs(
    * @param agentConfig the [AgentRunConfig] to pass to the executor
    * @param promptConfig the [PromptRunConfig] to pass to the executor
    * @param scope the [CoroutineScope] to pass to the executor
+   * @param mcpTools the [ToolRegistry] of tools discovered from connected MCP servers, passed to the executor
    * @param statusLine the live status line to advance during the run, or `null` when none is shown
    * @return the [FileProcessResult] describing the outcome, paired with the run's [AgentRunMetrics], or `null` metrics
    *   when the agent reported none
@@ -378,6 +376,7 @@ internal class KDocs(
     agentConfig: AgentRunConfig,
     promptConfig: PromptRunConfig,
     scope: CoroutineScope,
+    mcpTools: ToolRegistry,
     statusLine: StatusLine?,
   ): Pair<FileProcessResult, AgentRunMetrics?> {
     val expectedFirstLine = firstNonBlankLine(file.readText())
@@ -396,6 +395,7 @@ internal class KDocs(
               scope,
               agentConfig,
               promptConfig,
+              mcpTools,
               { capturedMetrics = it },
               statusLine?.let { line -> { line.update(it) } },
             )

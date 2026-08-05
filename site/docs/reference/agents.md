@@ -160,6 +160,8 @@ mcp:
 
 **Validation:** a non-boolean value, or an exact key naming no configured server, throws a configuration error when the agent loads.
 
+There is no separate per-tool gate for MCP tools: toggling a server off here (or globally) withholds *all* of that server's tools from this agent. `tools:`'s built-in-only allowlist (above) does not apply to MCP tools; server-level enable/disable is the only lever an agent config has over them.
+
 ## Shared instructions (`AGENTS.md`)
 
 In addition to an agent's own system prompt, Knosh looks for `AGENTS.md` files and appends their contents to the system prompt of **every** agent. This lets you define instructions that apply across all agents — global conventions, project-specific context, and the like — without repeating them in each agent file.

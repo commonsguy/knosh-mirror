@@ -1,6 +1,7 @@
 package com.commonsware.knosh.api
 
 import ai.koog.agents.core.agent.AIAgent
+import ai.koog.agents.core.tools.ToolRegistry
 import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentEntryResult
 import com.commonsware.knosh.agents.AgentRunConfig
@@ -8,7 +9,7 @@ import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.agents.KnoshException
 import com.commonsware.knosh.agents.McpServerStartupException
-import com.commonsware.knosh.agents.McpSessionSet
+import com.commonsware.knosh.agents.McpSessions
 import com.commonsware.knosh.commands.CommandListing
 import com.commonsware.knosh.commands.CommandListingEntry
 import com.commonsware.knosh.commands.CommandSpec
@@ -92,6 +93,8 @@ public class KnoshApi(
    *   metrics collection
    * @param onStatus optional callback invoked with each [AgentStatus] as the run progresses; `null` disables status
    *   reporting
+   * @param mcpTools tools discovered from connected MCP servers, namespaced by server handle; forwarded to the default
+   *   [buildAgent]; defaults to [ToolRegistry.EMPTY]
    * @param buildAgent a suspending function that receives the agent ID and returns a configured [AIAgent]; defaults to
    *   delegating to [factory]
    * @return the agent's response as a string, or an error message if the agent configuration is invalid or an
@@ -104,8 +107,9 @@ public class KnoshApi(
     promptConfig: PromptRunConfig = PromptRunConfig(),
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
+    mcpTools: ToolRegistry = ToolRegistry.EMPTY,
     buildAgent: suspend (String) -> AIAgent<String, String> = {
-      factory.buildAgent(it, agentConfig, onMetrics = onMetrics, onStatus = onStatus)
+      factory.buildAgent(it, agentConfig, mcpTools = mcpTools, onMetrics = onMetrics, onStatus = onStatus)
     },
   ): String {
     val start = System.currentTimeMillis()
@@ -276,10 +280,10 @@ public class KnoshApi(
    * spawning its process and completing its MCP handshake.
    *
    * @param agentId the agent to resolve `mcp:` overrides for
-   * @return the [McpSessionSet] of every session successfully opened
+   * @return the [McpSessions] of every session successfully opened
    * @throws McpServerStartupException if a `required` server fails to start
    */
-  public suspend fun openMcpSessions(agentId: String): McpSessionSet = factory.openMcpSessions(agentId)
+  public suspend fun openMcpSessions(agentId: String): McpSessions = factory.openMcpSessions(agentId)
 
   private fun logAndReturn(t: Throwable, fallback: String): String {
     val msg = t.message ?: fallback

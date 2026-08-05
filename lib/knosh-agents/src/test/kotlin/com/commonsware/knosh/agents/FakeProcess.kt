@@ -1,9 +1,15 @@
 package com.commonsware.knosh.agents
 
+import ai.koog.agents.core.tools.Tool
+import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.serialization.typeToken
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.PrintStream
+import kotlinx.serialization.Serializable
 
 /** A [Process] test double whose liveness and `destroy()` behavior are controlled by the test. */
 internal class FakeProcess(
@@ -38,6 +44,35 @@ internal class FakeProcess(
 
 /** An MCP [Client] test double that never connects a transport, so [Client.close] is a safe no-op. */
 internal fun fakeMcpClient(): Client = Client(clientInfo = Implementation(name = "fake", version = "1"))
+
+@Serializable internal data class StubMcpToolArgs(@property:LLMDescription("unused") val value: String = "")
+
+/** A minimal Koog [Tool], usable as a fake MCP-discovered tool wherever a test needs one. */
+internal class StubMcpTool(name: String) :
+  Tool<StubMcpToolArgs, String>(
+    argsType = typeToken<StubMcpToolArgs>(),
+    resultType = typeToken<String>(),
+    name = name,
+    description = "stub mcp tool",
+  ) {
+  override suspend fun execute(args: StubMcpToolArgs): String = "stub"
+}
+
+/** Runs [block] with [System.err] captured, restoring it afterward, and returns everything written to it. */
+internal suspend fun captureStderr(block: suspend () -> Unit): String {
+  val original = System.err
+  val buffer = ByteArrayOutputStream()
+
+  System.setErr(PrintStream(buffer))
+
+  try {
+    block()
+  } finally {
+    System.setErr(original)
+  }
+
+  return buffer.toString()
+}
 
 /** Builds an [McpServerEntry] with sensible test defaults. */
 internal fun mcpServerEntry(

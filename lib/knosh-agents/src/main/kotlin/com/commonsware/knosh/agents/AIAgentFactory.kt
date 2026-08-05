@@ -1,6 +1,7 @@
 package com.commonsware.knosh.agents
 
 import ai.koog.agents.core.agent.AIAgent
+import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.agents.core.tools.fail
 import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.executor.clients.LLMClient
@@ -247,6 +248,9 @@ public class AIAgentFactory(
    * @param config agent-execution tuning (tool-call logging, iteration limit, tool allowlist, temperature, command
    *   permissions, external directories); defaults to [AgentRunConfig] defaults
    * @param testPromptExecutor a [PromptExecutor] to override standard one for testing; defaults to `null`
+   * @param mcpTools tools discovered from connected MCP servers, namespaced by server handle; merged with the Knosh
+   *   built-in tools with built-ins taking precedence on a name collision, and filtered by
+   *   [AgentRunConfig.allowedToolIds] using the same rule applied to built-ins; defaults to [ToolRegistry.EMPTY]
    * @param onMetrics optional callback invoked with accumulated [AgentRunMetrics] when the run completes; `null` to
    *   disable metrics collection
    * @param onStatus optional callback invoked with each [AgentStatus] as the run progresses; `null` to disable status
@@ -260,6 +264,7 @@ public class AIAgentFactory(
     agentId: String,
     config: AgentRunConfig = AgentRunConfig(),
     testPromptExecutor: PromptExecutor? = null,
+    mcpTools: ToolRegistry = ToolRegistry.EMPTY,
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> =
@@ -268,6 +273,7 @@ public class AIAgentFactory(
       config = config,
       testPromptExecutor = testPromptExecutor,
       testKnoshConfig = null,
+      mcpTools = mcpTools,
       onMetrics = onMetrics,
       onStatus = onStatus,
     )
@@ -302,6 +308,7 @@ public class AIAgentFactory(
     config: AgentRunConfig = AgentRunConfig(),
     testPromptExecutor: PromptExecutor? = null,
     testKnoshConfig: KnoshConfig? = null,
+    mcpTools: ToolRegistry = ToolRegistry.EMPTY,
     onMetrics: ((AgentRunMetrics) -> Unit)? = null,
     onStatus: ((AgentStatus) -> Unit)? = null,
   ): AIAgent<String, String> {
@@ -312,6 +319,20 @@ public class AIAgentFactory(
     val descriptor =
       descriptors.find { it.configName == agentConfig.modelProvider } ?: fail("Unknown provider for agent '$agentId'")
     val promptExecutor = testPromptExecutor ?: buildMultiLLMPromptExecutor(knoshConfig, descriptor.provider)
+    val knoshTools =
+      toolSet.build(
+        agentConfig,
+        config.commandPermissions,
+        config.commandExternalDirectories,
+        config.logFullToolCalls,
+        config.allowedToolIds,
+        knoshConfig.toolLimits,
+        knoshConfig.webFetch,
+      )
+    val allowedToolIds = config.allowedToolIds
+    val effectiveMcpTools =
+      if (allowedToolIds == null) mcpTools
+      else ToolRegistry { tools(mcpTools.tools.filter { it.name in allowedToolIds }) }
 
     return AIAgent(
       promptExecutor = promptExecutor,
@@ -322,16 +343,7 @@ public class AIAgentFactory(
           agentConfig.contextLength,
           descriptor.modelDefinitions,
         ),
-      toolRegistry =
-        toolSet.build(
-          agentConfig,
-          config.commandPermissions,
-          config.commandExternalDirectories,
-          config.logFullToolCalls,
-          config.allowedToolIds,
-          knoshConfig.toolLimits,
-          knoshConfig.webFetch,
-        ),
+      toolRegistry = knoshTools + effectiveMcpTools,
       temperature = config.temperature ?: agentConfig.temperature,
       maxIterations = config.maxIterations,
       systemPrompt =
@@ -529,19 +541,19 @@ public class AIAgentFactory(
    * Opens a live session for each MCP server resolved via [resolveMcpServers] whose effective enabled state is `true`,
    * spawning its process and completing its MCP handshake.
    *
-   * When no server is configured at all, returns an empty [McpSessionSet] without resolving [agentId]'s `mcp:`
-   * overrides — there is nothing to override, so a caller with no `mcp` config incurs no agent-config load.
+   * When no server is configured at all, returns an empty [McpSessions] without resolving [agentId]'s `mcp:` overrides
+   * — there is nothing to override, so a caller with no `mcp` config incurs no agent-config load.
    *
    * @param agentId the agent to resolve `mcp:` overrides for; `null` to use the configured default agent
-   * @return the [McpSessionSet] of every session successfully opened
+   * @return the [McpSessions] of every session successfully opened
    * @throws McpServerStartupException if a `required` server fails to start
    */
-  public suspend fun openMcpSessions(agentId: String? = null): McpSessionSet {
-    if (listMcpServers().isEmpty()) return openMcpSessions(emptyList())
+  public suspend fun openMcpSessions(agentId: String? = null): McpSessions {
+    if (listMcpServers().isEmpty()) return openMcpSessions(emptyList(), knownToolNames = toolSet.knownToolNames)
 
     val (_, resolutions) = resolveMcpServers(agentId)
 
-    return openMcpSessions(resolutions)
+    return openMcpSessions(resolutions, knownToolNames = toolSet.knownToolNames)
   }
 
   override fun close() {
