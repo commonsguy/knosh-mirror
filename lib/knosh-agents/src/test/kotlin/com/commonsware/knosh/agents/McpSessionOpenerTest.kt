@@ -6,11 +6,23 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import java.io.IOException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 
 /** A [McpToolDiscoverer] that never calls [io.modelcontextprotocol.kotlin.sdk.client.Client.listTools]. */
 private val fakeDiscoverer: McpToolDiscoverer = { _, _ -> ToolRegistry.EMPTY }
+
+/**
+ * A [McpRemoteConnector] that ignores [headers] and returns a fresh mock [HttpClient] paired with a fake MCP client.
+ */
+private val fakeRemoteConnector: McpRemoteConnector = { _, _ ->
+  Pair(HttpClient(MockEngine { respond("", HttpStatusCode.OK) }), fakeMcpClient())
+}
 
 val McpSessionOpenerTest by testSuite {
   test("an enabled server opens a live session") {
@@ -211,5 +223,103 @@ val McpSessionOpenerTest by testSuite {
 
     exception.message shouldContain "slow"
     process.destroyCount shouldBe 1
+  }
+
+  test("a remote entry opens a session whose tools are namespaced") {
+    val entry = remoteMcpServerEntry(name = "remote-github")
+    val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
+
+    val sessionSet =
+      openMcpSessions(
+        listOf(resolution),
+        remoteConnector = fakeRemoteConnector,
+        discoverer = { _, _ -> ToolRegistry { tools(listOf(StubMcpTool("search"))) } },
+      )
+
+    sessionSet.size shouldBe 1
+    sessionSet.toolRegistry.getToolOrNull("remote-github_search") shouldNotBe null
+  }
+
+  test("an unset {env:VAR} header with required = false warns and is skipped") {
+    val entry = remoteMcpServerEntry(name = "remote-broken", headers = mapOf("Authorization" to "{env:MISSING}"))
+    val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
+
+    lateinit var sessionSet: McpSessions
+    val stderr = captureStderr {
+      sessionSet =
+        openMcpSessions(
+          listOf(resolution),
+          remoteConnector = fakeRemoteConnector,
+          discoverer = fakeDiscoverer,
+          envLookup = { null },
+        )
+    }
+
+    sessionSet.size shouldBe 0
+    stderr shouldContain "Warning"
+    stderr shouldContain "remote-broken"
+  }
+
+  test("the same unset {env:VAR} failure with required = true aborts") {
+    val entry =
+      remoteMcpServerEntry(name = "remote-broken", required = true, headers = mapOf("Authorization" to "{env:MISSING}"))
+    val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
+
+    val exception =
+      shouldThrow<McpServerStartupException> {
+        openMcpSessions(
+          listOf(resolution),
+          remoteConnector = fakeRemoteConnector,
+          discoverer = fakeDiscoverer,
+          envLookup = { null },
+        )
+      }
+
+    exception.message shouldContain "remote-broken"
+  }
+
+  test("a failure after the HttpClient is created closes that client") {
+    val entry = remoteMcpServerEntry(name = "remote-broken")
+    val resolution = McpServerResolution(entry, effectiveEnabled = true, overridden = false)
+    lateinit var createdClient: HttpClient
+
+    lateinit var sessionSet: McpSessions
+    val stderr = captureStderr {
+      sessionSet =
+        openMcpSessions(
+          listOf(resolution),
+          remoteConnector = { _, _ ->
+            createdClient = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
+            Pair(createdClient, fakeMcpClient())
+          },
+          discoverer = { _, _ -> throw IOException("discovery failed") },
+        )
+    }
+
+    sessionSet.size shouldBe 0
+    createdClient.coroutineContext.job.isActive shouldBe false
+    stderr shouldContain "remote-broken"
+  }
+
+  test("a mixed local and remote server list opens both") {
+    val localEntry = mcpServerEntry(name = "local-github")
+    val remoteEntry = remoteMcpServerEntry(name = "remote-github")
+    val resolutions =
+      listOf(
+        McpServerResolution(localEntry, effectiveEnabled = true, overridden = false),
+        McpServerResolution(remoteEntry, effectiveEnabled = true, overridden = false),
+      )
+
+    val sessionSet =
+      openMcpSessions(
+        resolutions,
+        launcher = { FakeProcess(alive = true) },
+        connector = { fakeMcpClient() },
+        remoteConnector = fakeRemoteConnector,
+        discoverer = fakeDiscoverer,
+      )
+
+    sessionSet.size shouldBe 2
+    sessionSet.allAlive shouldBe true
   }
 }

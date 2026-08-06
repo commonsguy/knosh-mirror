@@ -677,6 +677,50 @@ val KnoshApiTest by testSuite {
     testApi.close()
   }
 
+  test("listMcpServers maps a remote entry to a summary with url and headerCount") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """
+        {
+          "mcp": {
+            "remote-server": {
+              "type": "remote",
+              "url": "https://example.com/mcp",
+              "headers": {"Authorization": "{env:TOKEN}", "X-Extra": "value"},
+              "timeout": 15
+            }
+          }
+        }
+        """
+          .trimIndent()
+      )
+    }
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val listing = testApi.listMcpServers()
+
+    listing.servers shouldHaveSize 1
+    val summary = listing.servers.first()
+    summary.name shouldBe "remote-server"
+    summary.type shouldBe "remote"
+    summary.command.shouldBeEmpty()
+    summary.enabled shouldBe true
+    summary.environmentCount shouldBe 0
+    summary.url shouldBe "https://example.com/mcp"
+    summary.headerCount shouldBe 2
+    summary.timeout shouldBe 15
+
+    testScope.cancel()
+    testApi.close()
+  }
+
   test("listMcpServers preserves name order from the factory") {
     val testScope = CoroutineScope(SupervisorJob())
     val mcpFs = FakeFileSystem()

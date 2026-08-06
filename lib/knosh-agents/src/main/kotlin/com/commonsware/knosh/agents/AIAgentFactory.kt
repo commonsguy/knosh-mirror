@@ -475,15 +475,25 @@ public class AIAgentFactory(
 
     return knoshConfig.mcp
       .map { (name, cfg) ->
-        McpServerEntry(
-          name = name,
-          type = cfg.type,
-          command = cfg.effectiveCommand,
-          enabled = cfg.enabled,
-          environment = cfg.environment,
-          timeout = cfg.timeout,
-          required = cfg.required,
-        )
+        if (cfg.type == "remote") {
+          RemoteMcpServerEntry(
+            name = name,
+            url = requireNotNull(cfg.url) { "remote MCP server '$name' has no url" },
+            enabled = cfg.enabled,
+            headers = cfg.headers,
+            timeout = cfg.timeout,
+            required = cfg.required,
+          )
+        } else {
+          LocalMcpServerEntry(
+            name = name,
+            command = cfg.effectiveCommand,
+            enabled = cfg.enabled,
+            environment = cfg.environment,
+            timeout = cfg.timeout,
+            required = cfg.required,
+          )
+        }
       }
       .sortedBy { it.name }
   }
@@ -549,11 +559,13 @@ public class AIAgentFactory(
    * @throws McpServerStartupException if a `required` server fails to start
    */
   public suspend fun openMcpSessions(agentId: String? = null): McpSessions {
-    if (listMcpServers().isEmpty()) return openMcpSessions(emptyList(), knownToolNames = toolSet.knownToolNames)
+    if (listMcpServers().isEmpty()) {
+      return openMcpSessions(emptyList(), envLookup = context.envLookup, knownToolNames = toolSet.knownToolNames)
+    }
 
     val (_, resolutions) = resolveMcpServers(agentId)
 
-    return openMcpSessions(resolutions, knownToolNames = toolSet.knownToolNames)
+    return openMcpSessions(resolutions, envLookup = context.envLookup, knownToolNames = toolSet.knownToolNames)
   }
 
   override fun close() {

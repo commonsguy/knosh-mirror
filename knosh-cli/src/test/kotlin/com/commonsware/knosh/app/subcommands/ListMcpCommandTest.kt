@@ -39,6 +39,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("bun", "x", "my-mcp"),
             enabled = true,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = true,
             overridden = false,
@@ -52,6 +54,60 @@ val ListMcpCommandTest by testSuite {
     result.output shouldContain "bun x my-mcp"
   }
 
+  test("list-mcp prints url and headers for a remote server, not command or environment") {
+    val listing =
+      McpListing(
+        listOf(
+          McpServerSummary(
+            name = "remote-server",
+            type = "remote",
+            command = emptyList(),
+            enabled = true,
+            environmentCount = 0,
+            url = "https://example.com/mcp",
+            headerCount = 2,
+            timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
+          )
+        ),
+        agentId = null,
+      )
+    val result = testListMcp(listing).test("")
+
+    result.output shouldContain "remote-server"
+    result.output shouldContain "- url: https://example.com/mcp"
+    result.output shouldContain "- headers: 2 header(s)"
+    result.output shouldContain "- type: remote"
+    result.output shouldNotContain "- command:"
+    result.output shouldNotContain "- environment:"
+  }
+
+  test("list-mcp never prints header names or values for a remote server") {
+    val listing =
+      McpListing(
+        listOf(
+          McpServerSummary(
+            name = "remote-server",
+            type = "remote",
+            command = emptyList(),
+            enabled = true,
+            environmentCount = 0,
+            url = "https://example.com/mcp",
+            headerCount = 1,
+            timeout = null,
+            effectiveEnabled = true,
+            overridden = false,
+          )
+        ),
+        agentId = null,
+      )
+    val result = testListMcp(listing).test("")
+
+    result.output shouldNotContain "Authorization"
+    result.output shouldNotContain "Bearer"
+  }
+
   test("list-mcp annotates a disabled server") {
     val listing =
       McpListing(
@@ -62,6 +118,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("bun"),
             enabled = false,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = false,
             overridden = false,
@@ -84,6 +142,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("bun"),
             enabled = true,
             environmentCount = 2,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = true,
             overridden = false,
@@ -107,6 +167,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("bun"),
             enabled = true,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = 30,
             effectiveEnabled = true,
             overridden = false,
@@ -123,6 +185,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("bun"),
             enabled = true,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = true,
             overridden = false,
@@ -148,6 +212,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("bun"),
             enabled = true,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = true,
             overridden = false,
@@ -158,6 +224,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("bun"),
             enabled = true,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = true,
             overridden = false,
@@ -218,6 +286,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("gh"),
             enabled = true,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = false,
             overridden = true,
@@ -242,6 +312,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("jira"),
             enabled = false,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = true,
             overridden = false,
@@ -265,6 +337,8 @@ val ListMcpCommandTest by testSuite {
             command = listOf("gh"),
             enabled = true,
             environmentCount = 0,
+            url = null,
+            headerCount = 0,
             timeout = null,
             effectiveEnabled = true,
             overridden = false,

@@ -15,7 +15,7 @@ knosh list-mcp --agent <id>
 
 ## Description
 
-`list-mcp` prints every MCP server configured under the [`mcp`](../reference/options.md#mcp) key in `knosh.json`, including disabled ones. It is useful for verifying that a server's `command` or `commandLine` resolved the way you expect.
+`list-mcp` prints every MCP server configured under the [`mcp`](../reference/options.md#mcp) key in `knosh.json`, including disabled ones. It is useful for verifying that a local server's `command` or `commandLine` resolved the way you expect, or that a remote server's `url` and header count are what you intended.
 
 This command only inspects configuration — it does not start, connect to, or otherwise contact any of the listed servers.
 
@@ -27,7 +27,7 @@ If `--agent` is omitted, `list-mcp` falls back to the config's `defaultAgentId`,
 
 ## Output
 
-With no agent context, the output includes an entry for each configured server, sorted by name:
+With no agent context, the output includes an entry for each configured server, sorted by name. A local server prints its `command` and `environment` count; a remote server prints its `url` and `headers` count instead:
 
 ```
 ## my-server
@@ -40,10 +40,16 @@ With no agent context, the output includes an entry for each configured server, 
 - command: node ./server.js
 - type: local
 - environment: 0 variable(s)
+
+## remote-server
+- url: https://mcp.example.com/mcp
+- type: remote
+- headers: 1 header(s)
+- timeout: 10s
 ```
 
 - A server annotated `(disabled)` has `enabled: false` in its config; it is listed, not hidden.
-- `environment` shows only the **count** of configured environment variables — never their names or values, since they commonly hold secrets.
+- `environment` (local) and `headers` (remote) show only the **count** of configured environment variables or HTTP headers — never their names or values, since they commonly hold secrets.
 - The `timeout` line appears only when the server sets a `timeout`.
 
 With an agent context (explicit `--agent` or a resolved default agent), each entry also shows a `status` block distinguishing the global setting, the agent's effective setting, and whether an override applied:

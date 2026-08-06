@@ -142,24 +142,46 @@ Because config files are merged at the level of top-level keys, a project-local 
 **Type:** object  
 **Default:** `{}` (no servers configured)
 
-Declares **local** MCP (Model Context Protocol) servers, modeled on [OpenCode's local server schema](https://opencode.ai/docs/mcp-servers/#local). Each key is an in-Knosh server identifier; each value is that server's configuration. Use [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
+Declares MCP (Model Context Protocol) servers, modeled on OpenCode's [local](https://opencode.ai/docs/mcp-servers/#local) and [remote](https://opencode.ai/docs/mcp-servers/#remote) server schemas. Each key is an in-Knosh server identifier; each value is that server's configuration, distinguished by `type`. Use [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
 
 !!! note
-    Enabled servers are spawned and connected over stdio for the duration of a `prompt`, `kdocs`, or file-defined command run, then terminated. Each server's tools are discovered during that startup window and offered to the agent alongside Knosh's built-in tools.
+    Enabled servers are connected for the duration of a `prompt`, `kdocs`, or file-defined command run, then torn down. A `"local"` server is spawned as a child process and connected over stdio; a `"remote"` server is connected over MCP Streamable HTTP — the only remote transport Knosh supports (the deprecated HTTP+SSE transport is not implemented, and there is no `transport:` field to select it). Each server's tools are discovered during that startup window and offered to the agent alongside Knosh's built-in tools.
 
 Each MCP tool is offered to the agent under a namespaced name, `<serverHandle>_<toolName>`, where `<serverHandle>` is the key under `mcp` in the table above. For example, a server configured as `"ksrc-mcp": {"command": ["ksrc", "mcp"]}` whose own tool list includes `search` is offered to the agent as `ksrc-mcp_search`. This prefix keeps MCP tools from ever colliding with a Knosh built-in — if a name collision does happen (e.g. two servers exposing the same unprefixed name), the later tool is dropped and a warning is printed to stderr; a Knosh built-in always wins over an MCP tool of the same name.
 
+Fields shared by both types:
+
 | Field | Type | Default | Controls |
 |-------|------|---------|----------|
-| `type` | string | `"local"` | The server type. Only `"local"` is currently accepted; any other value is a configuration error |
+| `type` | string | `"local"` | The server type: `"local"` or `"remote"`. Any other value is a configuration error |
+| `enabled` | boolean | `true` | Whether the server is active. Disabled servers still appear in `list-mcp`, annotated `(disabled)` |
+| `timeout` | integer (seconds) | — | Bounds the server's startup — spawn/connect plus MCP handshake plus tool discovery, for both types. Defaults to 5 seconds when unset. A server that exceeds it is torn down and then follows the `required` policy |
+| `required` | boolean | `false` | When `false`, a server that fails to spawn/connect, fails the handshake, or exceeds `timeout` is skipped with a stderr warning and the run continues. When `true`, that failure aborts the run |
+
+Fields for `type: "local"`:
+
+| Field | Type | Default | Controls |
+|-------|------|---------|----------|
 | `command` | array of strings | — | The server's argv, e.g. `["bun", "x", "my-mcp"]`. Set either `command` or `commandLine`, not both |
 | `commandLine` | string | — | A single-string alternative to `command`, split into argv using POSIX-style quote-aware tokenization (quoted substrings and backslash-escaped characters are honored, e.g. `"bun x my-mcp \"/a b/c\""`). Set either `command` or `commandLine`, not both |
-| `enabled` | boolean | `true` | Whether the server is active. Disabled servers still appear in `list-mcp`, annotated `(disabled)` |
 | `environment` | object of strings | `{}` | Environment variables to pass to the server process |
-| `timeout` | integer (seconds) | — | Bounds the server's startup (spawn plus MCP handshake). Defaults to 5 seconds when unset. A server that exceeds it is destroyed and then follows the `required` policy |
-| `required` | boolean | `false` | When `false`, a server that fails to spawn, fails the handshake, or exceeds `timeout` is skipped with a stderr warning and the run continues. When `true`, that failure aborts the run |
 
-A server entry must set exactly one of `command`/`commandLine`, and the resulting argv must be non-empty; violating either is a configuration error at startup.
+A local server entry must set exactly one of `command`/`commandLine`, and the resulting argv must be non-empty; violating either is a configuration error at startup. A local entry must not set `url` or `headers`.
+
+Fields for `type: "remote"`:
+
+| Field | Type | Default | Controls |
+|-------|------|---------|----------|
+| `url` | string | — | The remote server's MCP Streamable HTTP endpoint. Required and must be non-blank |
+| `headers` | object of strings | `{}` | HTTP headers sent with every request to the server, e.g. for bearer-token authentication |
+
+A remote server entry must set `url` and must not set `command`, `commandLine`, or `environment`.
+
+A header value **exactly equal to** `{env:NAME}` (the whole value, no surrounding text) is resolved from the `NAME` environment variable at connect time rather than sent literally — the way to put a secret like a bearer token into a header without writing it into `knosh.json`. Any other value, including one that merely contains `{env:...}` as a substring, is sent verbatim. `NAME` must be non-empty (`{env:}` is not a match). If `NAME` is set but empty, that resolves to an empty string; if `NAME` is unset entirely, resolution fails and the server is handled by the `required` policy above, same as any other startup failure. This interpolation applies to `headers` values only — not to `url`, and not to a local server's `command`, `commandLine`, or `environment`.
+
+There is no OAuth support: a remote server that requires an OAuth flow simply fails to connect and is handled by the `required` policy.
+
+Header names and values are never printed by `list-mcp` — only a count, the same treatment `environment` already gets for local servers.
 
 Because config files are merged at the level of top-level keys, a project-local `mcp` object **replaces** the global one entirely rather than merging server-by-server.
 
@@ -174,6 +196,12 @@ Because config files are merged at the level of top-level keys, a project-local 
   "another-server": {
     "commandLine": "node ./server.js",
     "enabled": false
+  },
+  "remote-server": {
+    "type": "remote",
+    "url": "https://mcp.example.com/mcp",
+    "headers": {"Authorization": "{env:REMOTE_MCP_TOKEN}"},
+    "timeout": 10
   }
 }
 ```

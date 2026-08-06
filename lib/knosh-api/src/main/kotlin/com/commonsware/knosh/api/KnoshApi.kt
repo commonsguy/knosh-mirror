@@ -8,8 +8,11 @@ import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
 import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.agents.KnoshException
+import com.commonsware.knosh.agents.LocalMcpServerEntry
+import com.commonsware.knosh.agents.McpServerResolution
 import com.commonsware.knosh.agents.McpServerStartupException
 import com.commonsware.knosh.agents.McpSessions
+import com.commonsware.knosh.agents.RemoteMcpServerEntry
 import com.commonsware.knosh.commands.CommandListing
 import com.commonsware.knosh.commands.CommandListingEntry
 import com.commonsware.knosh.commands.CommandSpec
@@ -188,23 +191,38 @@ public class KnoshApi(
   public suspend fun listMcpServers(agentId: String? = null): McpListing {
     val (resolvedAgentId, resolutions) = factory.resolveMcpServers(agentId)
 
-    return McpListing(
-      servers =
-        resolutions.map {
-          McpServerSummary(
-            name = it.server.name,
-            type = it.server.type,
-            command = it.server.command,
-            enabled = it.server.enabled,
-            environmentCount = it.server.environment.size,
-            timeout = it.server.timeout,
-            effectiveEnabled = it.effectiveEnabled,
-            overridden = it.overridden,
-          )
-        },
-      agentId = resolvedAgentId,
-    )
+    return McpListing(servers = resolutions.map { it.toMcpServerSummary() }, agentId = resolvedAgentId)
   }
+
+  private fun McpServerResolution.toMcpServerSummary(): McpServerSummary =
+    when (val entry = server) {
+      is LocalMcpServerEntry ->
+        McpServerSummary(
+          name = entry.name,
+          type = entry.type,
+          command = entry.command,
+          enabled = entry.enabled,
+          environmentCount = entry.environment.size,
+          url = null,
+          headerCount = 0,
+          timeout = entry.timeout,
+          effectiveEnabled = effectiveEnabled,
+          overridden = overridden,
+        )
+      is RemoteMcpServerEntry ->
+        McpServerSummary(
+          name = entry.name,
+          type = entry.type,
+          command = emptyList(),
+          enabled = entry.enabled,
+          environmentCount = 0,
+          url = entry.url,
+          headerCount = entry.headers.size,
+          timeout = entry.timeout,
+          effectiveEnabled = effectiveEnabled,
+          overridden = overridden,
+        )
+    }
 
   /**
    * Lists all tools registered in the application, with per-agent access summaries.

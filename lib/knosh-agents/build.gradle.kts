@@ -32,6 +32,7 @@ dependencies {
 
   testImplementation(libs.kotlinxDatetime)
   testImplementation(libs.ktor.client.mock)
+  testImplementation(libs.ktor.server.cio)
   testImplementation(libs.mcp.kotlin.sdk.server)
   testImplementation(libs.okio.fakefilesystem)
   testImplementation(libs.testBalloon.core)

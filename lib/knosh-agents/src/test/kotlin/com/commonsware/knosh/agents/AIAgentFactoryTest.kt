@@ -880,7 +880,7 @@ val AIAgentFactoryTest by testSuite {
     val entries = localFactory.listMcpServers()
 
     entries shouldHaveSize 1
-    val entry = entries.first()
+    val entry = entries.first() as LocalMcpServerEntry
     entry.name shouldBe "my-server"
     entry.type shouldBe "local"
     entry.command shouldBe listOf("bun", "x", "my-mcp")
@@ -933,7 +933,7 @@ val AIAgentFactoryTest by testSuite {
 
     val entries = localFactory.listMcpServers()
 
-    entries.first().command shouldBe listOf("bun", "x", "my-mcp")
+    (entries.first() as LocalMcpServerEntry).command shouldBe listOf("bun", "x", "my-mcp")
 
     scope.cancel()
   }

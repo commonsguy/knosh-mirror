@@ -17,7 +17,11 @@ internal constructor(internal val sessions: List<McpSession>, knownToolNames: Se
   public val size: Int
     get() = sessions.size
 
-  /** Whether every session in this set is still alive. */
+  /**
+   * Whether every session in this set is still alive. For a local session this reflects the underlying process; for a
+   * remote session there is no process or liveness probe to poll, so "alive" means "not yet closed" — a remote session
+   * counts as alive until [close] runs.
+   */
   public val allAlive: Boolean
     get() = sessions.all { it.isAlive }
 

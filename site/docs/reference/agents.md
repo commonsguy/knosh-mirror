@@ -148,7 +148,7 @@ See the [Tools reference](../tools/index.md) for details on each tool.
 **Type:** map of server handle (or glob) → boolean  
 **Default:** none (no overrides; every server uses its global `enabled` value)
 
-Overrides the global `enabled` state of [MCP servers](options.md#mcp) for this agent. Each key names an MCP server handle from `knosh.json`, or a glob (containing `*` or `?`) matching several handles; each value is a plain boolean turning that server on or off for this agent, independent of the global setting. Use [`list-mcp --agent`](../commands/list-mcp.md#--agent) to inspect the resolved effective state.
+Overrides the global `enabled` state of [MCP servers](options.md#mcp) for this agent. Each key names an MCP server handle from `knosh.json`, or a glob (containing `*` or `?`) matching several handles; each value is a plain boolean turning that server on or off for this agent, independent of the global setting. This applies identically to local and remote servers — an override key or glob matches on the server handle alone, regardless of `type`. Use [`list-mcp --agent`](../commands/list-mcp.md#--agent) to inspect the resolved effective state.
 
 ```yaml
 mcp:

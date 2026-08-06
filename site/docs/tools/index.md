@@ -34,7 +34,7 @@ These tools create, modify, or delete content on the filesystem.
 
 ## MCP tools
 
-Tools from connected [MCP servers](../reference/options.md#mcp) are also offered to the agent, each namespaced as `<serverHandle>_<toolName>` so they never collide with a built-in. They are not listed here or by [`list-tools`](../commands/list-tools.md), which cover built-ins only — use [`list-mcp`](../commands/list-mcp.md) to see a server's configuration, and the `<serverHandle>_<toolName>` convention to work out the name an MCP tool is offered under.
+Tools from connected [MCP servers](../reference/options.md#mcp) are also offered to the agent, each namespaced as `<serverHandle>_<toolName>` so they never collide with a built-in. This namespacing is the same whether the server is local (spawned over stdio) or remote (connected over Streamable HTTP) — a tool's offered name never reveals which transport its server used. They are not listed here or by [`list-tools`](../commands/list-tools.md), which cover built-ins only — use [`list-mcp`](../commands/list-mcp.md) to see a server's configuration, and the `<serverHandle>_<toolName>` convention to work out the name an MCP tool is offered under.
 
 ## Tool permissions
 

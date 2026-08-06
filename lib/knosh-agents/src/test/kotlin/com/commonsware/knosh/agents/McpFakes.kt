@@ -74,7 +74,7 @@ internal suspend fun captureStderr(block: suspend () -> Unit): String {
   return buffer.toString()
 }
 
-/** Builds an [McpServerEntry] with sensible test defaults. */
+/** Builds a [LocalMcpServerEntry] with sensible test defaults. */
 internal fun mcpServerEntry(
   name: String = "test-server",
   command: List<String> = listOf("test-command"),
@@ -83,12 +83,29 @@ internal fun mcpServerEntry(
   timeout: Int? = null,
   required: Boolean = false,
 ): McpServerEntry =
-  McpServerEntry(
+  LocalMcpServerEntry(
     name = name,
-    type = "local",
     command = command,
     enabled = enabled,
     environment = environment,
+    timeout = timeout,
+    required = required,
+  )
+
+/** Builds a [RemoteMcpServerEntry] with sensible test defaults. */
+internal fun remoteMcpServerEntry(
+  name: String = "test-remote-server",
+  url: String = "https://example.com/mcp",
+  enabled: Boolean = true,
+  headers: Map<String, String> = emptyMap(),
+  timeout: Int? = null,
+  required: Boolean = false,
+): McpServerEntry =
+  RemoteMcpServerEntry(
+    name = name,
+    url = url,
+    enabled = enabled,
+    headers = headers,
     timeout = timeout,
     required = required,
   )

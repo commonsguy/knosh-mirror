@@ -14,8 +14,8 @@ val McpSessionsTest by testSuite {
     val set =
       McpSessions(
         listOf(
-          McpSession("throwing", throwing, fakeMcpClient(), ToolRegistry.EMPTY),
-          McpSession("healthy", healthy, fakeMcpClient(), ToolRegistry.EMPTY),
+          LocalMcpSession("throwing", throwing, fakeMcpClient(), ToolRegistry.EMPTY),
+          LocalMcpSession("healthy", healthy, fakeMcpClient(), ToolRegistry.EMPTY),
         )
       )
 
@@ -25,7 +25,7 @@ val McpSessionsTest by testSuite {
   }
 
   test("size reflects the number of sessions") {
-    val set = McpSessions(listOf(McpSession("a", FakeProcess(), fakeMcpClient(), ToolRegistry.EMPTY)))
+    val set = McpSessions(listOf(LocalMcpSession("a", FakeProcess(), fakeMcpClient(), ToolRegistry.EMPTY)))
 
     set.size shouldBe 1
   }
@@ -34,8 +34,8 @@ val McpSessionsTest by testSuite {
     val set =
       McpSessions(
         listOf(
-          McpSession("alive", FakeProcess(alive = true), fakeMcpClient(), ToolRegistry.EMPTY),
-          McpSession("dead", FakeProcess(alive = false), fakeMcpClient(), ToolRegistry.EMPTY),
+          LocalMcpSession("alive", FakeProcess(alive = true), fakeMcpClient(), ToolRegistry.EMPTY),
+          LocalMcpSession("dead", FakeProcess(alive = false), fakeMcpClient(), ToolRegistry.EMPTY),
         )
       )
 
@@ -43,7 +43,8 @@ val McpSessionsTest by testSuite {
   }
 
   test("allAlive is true when every session is alive") {
-    val set = McpSessions(listOf(McpSession("alive", FakeProcess(alive = true), fakeMcpClient(), ToolRegistry.EMPTY)))
+    val set =
+      McpSessions(listOf(LocalMcpSession("alive", FakeProcess(alive = true), fakeMcpClient(), ToolRegistry.EMPTY)))
 
     set.allAlive shouldBe true
   }
@@ -60,8 +61,8 @@ val McpSessionsTest by testSuite {
     val set =
       McpSessions(
         listOf(
-          McpSession("a", FakeProcess(), fakeMcpClient(), registryOf("one")),
-          McpSession("b", FakeProcess(), fakeMcpClient(), registryOf("two")),
+          LocalMcpSession("a", FakeProcess(), fakeMcpClient(), registryOf("one")),
+          LocalMcpSession("b", FakeProcess(), fakeMcpClient(), registryOf("two")),
         )
       )
 
@@ -75,7 +76,7 @@ val McpSessionsTest by testSuite {
     val stderr = captureStderr {
       set =
         McpSessions(
-          listOf(McpSession("mine", FakeProcess(), fakeMcpClient(), registryOf("built-in"))),
+          listOf(LocalMcpSession("mine", FakeProcess(), fakeMcpClient(), registryOf("built-in"))),
           knownToolNames = setOf("built-in"),
         )
     }
@@ -90,8 +91,8 @@ val McpSessionsTest by testSuite {
     val set =
       McpSessions(
         listOf(
-          McpSession("first", FakeProcess(), fakeMcpClient(), registryOf("shared")),
-          McpSession("second", FakeProcess(), fakeMcpClient(), registryOf("shared")),
+          LocalMcpSession("first", FakeProcess(), fakeMcpClient(), registryOf("shared")),
+          LocalMcpSession("second", FakeProcess(), fakeMcpClient(), registryOf("shared")),
         )
       )
 

@@ -13,10 +13,11 @@ import kotlinx.coroutines.cancel
 /**
  * The command for listing all configured MCP servers.
  *
- * Prints each server's name, command, type, environment-variable count, and (if set) timeout, formatted as light
- * Markdown. Disabled servers are listed and annotated, not hidden. When an agent context is resolved (explicit
- * **--agent**, or the configured default agent), also shows that agent's effective enabled state and whether a
- * per-agent `mcp:` override applied.
+ * Prints each server's name, type, and (if set) timeout, formatted as light Markdown, plus type-specific details: a
+ * local server's command and environment-variable count, or a remote server's URL and header count. Header and
+ * environment-variable names and values are never printed. Disabled servers are listed and annotated, not hidden. When
+ * an agent context is resolved (explicit **--agent**, or the configured default agent), also shows that agent's
+ * effective enabled state and whether a per-agent `mcp:` override applied.
  *
  * @param executor a suspending function that receives the requested agent id (nullable) and returns the [McpListing];
  *   override in tests to inject a pre-built listing without hitting the filesystem
@@ -34,7 +35,8 @@ internal class ListMcp(
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "List all MCP servers configured under **mcp** in knosh.json. " +
-      "Output includes each server's command, type, environment-variable count, and timeout (if set). " +
+      "Output includes each server's type and timeout (if set), plus a local server's command and " +
+      "environment-variable count or a remote server's URL and header count. " +
       "Use **--agent** to also show effective per-agent status; defaults to the configured default agent."
 
   /** The agent id to resolve per-agent `mcp:` overrides for; `null` uses the configured default agent. */
@@ -59,13 +61,23 @@ private fun formatListing(listing: McpListing): String = buildString {
     .forEach { server ->
       appendLine("## ${server.name}${if (!server.enabled) " (disabled)" else ""}")
       appendLine()
-      appendLine("- command: ${server.command.joinToString(" ")}")
+      appendServerDetails(server)
       appendLine("- type: ${server.type}")
-      appendLine("- environment: ${server.environmentCount} variable(s)")
       server.timeout?.let { appendLine("- timeout: ${it}s") }
       appendStatus(server, listing.agentId)
       appendLine()
     }
+}
+
+private fun StringBuilder.appendServerDetails(server: McpServerSummary) {
+  if (server.url != null) {
+    appendLine("- url: ${server.url}")
+    appendLine("- headers: ${server.headerCount} header(s)")
+    return
+  }
+
+  appendLine("- command: ${server.command.joinToString(" ")}")
+  appendLine("- environment: ${server.environmentCount} variable(s)")
 }
 
 private fun StringBuilder.appendStatus(server: McpServerSummary, agentId: String?) {
