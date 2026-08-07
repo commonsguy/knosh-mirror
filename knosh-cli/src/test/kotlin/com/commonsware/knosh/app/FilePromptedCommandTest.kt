@@ -974,6 +974,52 @@ val FilePromptedCommandTest by testSuite {
     prompts shouldBe listOf("n=1", "n=2", "n=3")
   }
 
+  test("multiple float option values are stringified per iteration") {
+    val prompts = mutableListOf<String>()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "r={{ r }}",
+        options = listOf(CommandOptionSpec("r", null, OptionType.FloatType, required = false, multiple = true)),
+      )
+
+    FilePromptedCommand(
+        command = cmd,
+        executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ ->
+          prompts += prompt
+          "ok"
+        },
+      )
+      .test("--r 1.5 --r 2.5")
+
+    prompts shouldBe listOf("r=1.5", "r=2.5")
+  }
+
+  test("file option fails when the parent directory does not exist") {
+    val fs = FakeFileSystem()
+    val cmd =
+      CommandSpec(
+        "cmd",
+        null,
+        "code-reviewer",
+        "body",
+        options = listOf(CommandOptionSpec("output", null, OptionType.FileType, required = false, multiple = false)),
+      )
+
+    val result =
+      FilePromptedCommand(
+          command = cmd,
+          fileSystem = fs,
+          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+        )
+        .test("--output /missing-dir/out.txt")
+
+    result.statusCode shouldNotBe 0
+    result.output shouldContain "parent directory does not exist"
+  }
+
   test("each response is printed separated by a blank line") {
     var i = 0
     val cmd =

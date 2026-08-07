@@ -1,16 +1,12 @@
 package com.commonsware.knosh.app.subcommands
 
-import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.UpdateResult
+import com.commonsware.knosh.app.updateExecutor
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
 
 /**
  * The command for refreshing the user's commands directory with bundled commands.
@@ -25,15 +21,7 @@ import kotlinx.coroutines.runBlocking
  */
 internal class Update(
   private val executor: (installNew: Boolean, dryRun: Boolean, bundled: Map<String, String>) -> UpdateResult =
-    { installNew, dryRun, bundled ->
-      val scope = CoroutineScope(SupervisorJob())
-
-      try {
-        runBlocking { KnoshApi(scope).use { api -> api.updatePrepackagedCommands(bundled, installNew, dryRun) } }
-      } finally {
-        scope.cancel()
-      }
-    }
+    updateExecutor()
 ) : SuspendingCliktCommand() {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =

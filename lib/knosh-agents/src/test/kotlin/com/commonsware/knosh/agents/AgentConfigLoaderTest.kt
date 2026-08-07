@@ -846,4 +846,89 @@ val AgentConfigLoaderTest by testSuite {
 
     config.mcpOverrides shouldBe emptyMap()
   }
+
+  test("agent with disable as a YAML mapping treats agent as not disabled") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "map-disable",
+      """
+      ---
+      model: ollama/test
+      disable:
+        reason: testing
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("map-disable", allToolNames, agentsDir, fs)
+
+    config.disable shouldBe false
+  }
+
+  test("agent with temperature as a YAML mapping parses it as null") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "map-temperature",
+      """
+      ---
+      model: ollama/test
+      temperature:
+        value: 0.5
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("map-temperature", allToolNames, agentsDir, fs)
+
+    config.temperature.shouldBeNull()
+  }
+
+  test("agent with contextLength as a YAML mapping falls back to the default") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "map-context-length",
+      """
+      ---
+      model: ollama/test
+      contextLength:
+        value: 65536
+      ---
+      System prompt.
+      """
+        .trimIndent(),
+    )
+
+    val config = loadAgentConfig("map-context-length", allToolNames, agentsDir, fs)
+
+    config.contextLength shouldBe 131_072L
+  }
+
+  test("mcp block with a mapping value throws AgentConfigException") {
+    val fs = FakeFileSystem()
+
+    fs.writeAgent(
+      "mcp-map-value",
+      """
+      ---
+      model: ollama/test
+      mcp:
+        github:
+          enabled: true
+      ---
+      """
+        .trimIndent(),
+    )
+
+    val ex = shouldThrow<AgentConfigException> { loadAgentConfig("mcp-map-value", allToolNames, agentsDir, fs) }
+
+    ex.message shouldContain "mcp"
+    ex.message shouldContain "github"
+  }
 }

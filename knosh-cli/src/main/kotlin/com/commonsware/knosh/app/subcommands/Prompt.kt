@@ -2,13 +2,13 @@ package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
-import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.app.AgentPromptExecutor
 import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
+import com.commonsware.knosh.app.agentPromptExecutor
 import com.commonsware.knosh.app.consoleIsInteractive
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
@@ -33,12 +33,7 @@ internal class Prompt(
     if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
   },
   interactive: Boolean = consoleIsInteractive(),
-  private val executor: AgentPromptExecutor =
-    { prompt, agentId, scope, agentConfig, promptConfig, mcpTools, onMetrics, onStatus ->
-      KnoshApi(scope).use { api ->
-        api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus, mcpTools)
-      }
-    },
+  private val executor: AgentPromptExecutor = agentPromptExecutor(),
 ) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =

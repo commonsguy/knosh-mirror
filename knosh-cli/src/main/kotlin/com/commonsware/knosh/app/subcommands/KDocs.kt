@@ -3,7 +3,6 @@ package com.commonsware.knosh.app.subcommands
 import ai.koog.agents.core.tools.ToolRegistry
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
-import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.api.readOnlyToolIds
@@ -12,6 +11,7 @@ import com.commonsware.knosh.app.FileSink
 import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
 import com.commonsware.knosh.app.StatusLine
+import com.commonsware.knosh.app.agentPromptExecutor
 import com.commonsware.knosh.app.consoleIsInteractive
 import com.commonsware.knosh.app.parallelMap
 import com.github.ajalt.clikt.core.Context
@@ -235,15 +235,11 @@ internal class KDocs(
    * optional metrics callback, and an optional status callback; returns the agent response or `null` if no response was
    * produced.
    *
-   * The default implementation creates a [KnoshApi] per call. [KnoshApi] is designed to be cheap to instantiate, so
+   * The default implementation creates a [KnoshApi][com.commonsware.knosh.api.KnoshApi] per call, via
+   * [agentPromptExecutor]. [KnoshApi][com.commonsware.knosh.api.KnoshApi] is designed to be cheap to instantiate, so
    * this is safe; see its class KDoc for the contract.
    */
-  private val executor: AgentPromptExecutor =
-    { prompt, agentId, scope, agentConfig, promptConfig, mcpTools, onMetrics, onStatus ->
-      KnoshApi(scope).use { api ->
-        api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus, mcpTools)
-      }
-    },
+  private val executor: AgentPromptExecutor = agentPromptExecutor(),
 ) :
   InternalPromptedCommand(
     name = "kdocs",

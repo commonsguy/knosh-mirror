@@ -43,10 +43,10 @@ public sealed interface AgentEntryResult {
  * silently skipped. Files with unparseable YAML are returned as [AgentEntryResult.ParseError].
  *
  * @param agentsDir the directory to scan; if it does not exist an empty list is returned
- * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param fileSystem the [FileSystem] to use
  * @return a list of [AgentEntryResult] values sorted by filename
  */
-internal fun listAgentEntries(agentsDir: Path, fileSystem: FileSystem = FileSystem.SYSTEM): List<AgentEntryResult> {
+internal fun listAgentEntries(agentsDir: Path, fileSystem: FileSystem): List<AgentEntryResult> {
   if (!fileSystem.exists(agentsDir)) return emptyList()
 
   return fileSystem
@@ -120,7 +120,7 @@ public class AgentPermissionsEntry(
  * @param agentsDir the directory to scan; if it does not exist an empty list is returned
  * @param knownToolNames the set of tool names registered in the application; permission entries for unknown tool names
  *   are silently ignored (delegated to [loadAgentConfig])
- * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param fileSystem the [FileSystem] to use
  * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to the
  *   current `user.home` system property
  * @return a list of [AgentPermissionsEntry] values sorted by agent name
@@ -128,7 +128,7 @@ public class AgentPermissionsEntry(
 internal fun listAgentPermissionsEntries(
   agentsDir: Path,
   knownToolNames: Set<String>,
-  fileSystem: FileSystem = FileSystem.SYSTEM,
+  fileSystem: FileSystem,
   userHome: String = System.getProperty("user.home"),
 ): List<AgentPermissionsEntry> =
   listAgentEntries(agentsDir, fileSystem).filterIsInstance<AgentEntryResult.Valid>().mapNotNull { result ->

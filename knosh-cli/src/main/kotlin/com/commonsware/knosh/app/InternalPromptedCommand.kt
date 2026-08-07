@@ -22,9 +22,7 @@ import okio.Path
 internal open class InternalPromptedCommand(
   name: String? = null,
   defaultAgentId: String? = null,
-  sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
-    if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
-  },
+  sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = ::defaultSinkFactory,
   interactive: Boolean = consoleIsInteractive(),
 ) :
   PromptedCommand(name = name, defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {

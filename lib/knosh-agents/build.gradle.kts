@@ -46,8 +46,8 @@ kover { currentProject { sources { excludedSourceSets.add("testFixtures") } } }
 koverGate {
   minBranchCoverage.set(90)
   minClassCoverage.set(100)
-  minInstructionCoverage.set(97)
-  minLineCoverage.set(97)
+  minInstructionCoverage.set(98)
+  minLineCoverage.set(98)
   minMethodCoverage.set(100)
 }
 

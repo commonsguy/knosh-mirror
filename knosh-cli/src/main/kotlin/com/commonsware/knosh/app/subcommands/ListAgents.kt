@@ -1,12 +1,9 @@
 package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.api.AgentListing
-import com.commonsware.knosh.api.KnoshApi
+import com.commonsware.knosh.app.listAgentsExecutor
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 /**
  * The command for listing all defined agents.
@@ -17,16 +14,8 @@ import kotlinx.coroutines.cancel
  * @param executor a suspending function that returns the [AgentListing]; override in tests to inject a pre-built
  *   listing without hitting the filesystem
  */
-internal class ListAgents(
-  private val executor: suspend () -> AgentListing = {
-    val scope = CoroutineScope(SupervisorJob())
-    try {
-      KnoshApi(scope).use { it.listAgents() }
-    } finally {
-      scope.cancel()
-    }
-  }
-) : SuspendingCliktCommand(name = "list-agents") {
+internal class ListAgents(private val executor: suspend () -> AgentListing = listAgentsExecutor()) :
+  SuspendingCliktCommand(name = "list-agents") {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "List all agents defined in the agents directory. " +

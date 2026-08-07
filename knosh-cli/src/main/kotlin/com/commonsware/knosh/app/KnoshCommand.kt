@@ -49,14 +49,17 @@ class KnoshCommand : SuspendingCliktCommand(name = "knosh") {
  * @param context the [RuntimeContext] supplying the [FileSystem] used for all I/O; inject a test context in tests
  * @param fileCommandFactory produces a [FilePromptedCommand] for each loaded [CommandSpec]; override in tests to inject
  *   a test executor
+ * @param consoleAvailable reports whether the process is attached to an interactive console; override in tests to
+ *   exercise both arms without a real console
  */
 internal suspend fun buildRootCommand(
   context: RuntimeContext = RuntimeContext(),
   fileCommandFactory: ((CommandSpec) -> FilePromptedCommand)? = null,
+  consoleAvailable: () -> Boolean = { System.console() != null },
 ): KnoshCommand {
   val command = KnoshCommand()
 
-  if (System.console() != null) {
+  if (consoleAvailable()) {
     command.installMordantMarkdown()
   }
 
@@ -139,19 +142,36 @@ internal fun applyDefaultCommand(args: Array<String>, knownCommandNames: Set<Str
 }
 
 /**
+ * Runs the Knosh application: builds the root command, dispatches [args], and reports command-load and config errors to
+ * stderr.
+ *
+ * @param args command-line arguments passed to the CLI
+ * @param context the [RuntimeContext] supplying the [FileSystem] used for all I/O; inject a test context in tests
+ * @param exit invoked with `1` when a [CommandLoadException] or [KnoshConfigException] is caught; defaults to
+ *   [kotlin.system.exitProcess]; override in tests to observe the exit code without terminating the process
+ */
+internal suspend fun runKnosh(
+  args: Array<String>,
+  context: RuntimeContext = RuntimeContext(),
+  exit: (Int) -> Unit = { kotlin.system.exitProcess(it) },
+) {
+  try {
+    buildRootCommand(context = context).let {
+      it.main(applyDefaultCommand(args, it.registeredSubcommandNames().toSet()))
+    }
+  } catch (e: CommandLoadException) {
+    e.errors.forEach { System.err.println("Error: ${it.message}") }
+    exit(1)
+  } catch (e: KnoshConfigException) {
+    System.err.println("Error: ${e.message}")
+    exit(1)
+  }
+}
+
+/**
  * Entry point for the Knosh application.
  *
  * @param args command-line arguments passed to the CLI
  */
 @Suppress("RedundantSuspendModifier") // needed until we move to Detekt 2.0.0 or higher
-suspend fun main(args: Array<String>) {
-  try {
-    buildRootCommand().let { it.main(applyDefaultCommand(args, it.registeredSubcommandNames().toSet())) }
-  } catch (e: CommandLoadException) {
-    e.errors.forEach { System.err.println("Error: ${it.message}") }
-    kotlin.system.exitProcess(1)
-  } catch (e: KnoshConfigException) {
-    System.err.println("Error: ${e.message}")
-    kotlin.system.exitProcess(1)
-  }
-}
+suspend fun main(args: Array<String>) = runKnosh(args)

@@ -22,7 +22,7 @@ private const val DEFAULT_CONTEXT_LENGTH = 131_072L
  * @param knownToolNames the set of tool names registered in the application; permission entries for unknown tool names
  *   are silently ignored
  * @param agentsDir the directory containing agent Markdown files
- * @param fileSystem the [FileSystem] to use; defaults to [FileSystem.SYSTEM]
+ * @param fileSystem the [FileSystem] to use
  * @param userHome the user home directory string used for `~` expansion in external-directory patterns; defaults to the
  *   current `user.home` system property
  * @return the parsed [AgentConfig]
@@ -33,7 +33,7 @@ internal fun loadAgentConfig(
   agentId: String,
   knownToolNames: Set<String>,
   agentsDir: Path,
-  fileSystem: FileSystem = FileSystem.SYSTEM,
+  fileSystem: FileSystem,
   userHome: String = System.getProperty("user.home"),
 ): AgentConfig {
   val file = agentsDir / "$agentId.md"

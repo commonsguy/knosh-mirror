@@ -379,4 +379,16 @@ val AgentListerTest by testSuite {
 
     entries.shouldBeEmpty()
   }
+
+  test("entry that throws while being read is silently skipped") {
+    val fs = FakeFileSystem()
+    val dir = "/test/unreadable".toPath()
+
+    fs.writeAgent("good", "---\nmodel: ollama/llama3.2\n---\nGood agent.", dir)
+    fs.createDirectories(dir / "not-a-file.md")
+
+    val names = listAgentEntries(dir, fs).filterIsInstance<AgentEntryResult.Valid>().map { it.entry.name }
+
+    names shouldBe listOf("good")
+  }
 }

@@ -1,8 +1,7 @@
 package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.api.InitResult
-import com.commonsware.knosh.api.initKnoshConfig
-import com.commonsware.knosh.common.RuntimeContext
+import com.commonsware.knosh.app.initExecutor
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
@@ -21,11 +20,8 @@ import com.github.ajalt.clikt.parameters.options.option
  * @param executor a function that performs the write and returns an [InitResult]; override in tests to inject a result
  *   without hitting the filesystem
  */
-internal class Init(
-  private val executor: (Boolean, Map<String, String>) -> InitResult = { global, commands ->
-    initKnoshConfig(global, RuntimeContext(), commands)
-  }
-) : SuspendingCliktCommand() {
+internal class Init(private val executor: (Boolean, Map<String, String>) -> InitResult = initExecutor()) :
+  SuspendingCliktCommand() {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Write a default Knosh configuration file. " +

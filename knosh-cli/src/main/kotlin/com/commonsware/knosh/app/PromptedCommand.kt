@@ -32,6 +32,18 @@ private val compactLogFormat: LogEventFormatter = LogFormatters.compact(showEmoj
 internal fun consoleIsInteractive(): Boolean = System.console() != null
 
 /**
+ * Builds the [LogSink] for a run: a [FileSink] writing to [logDir] using [formatter] when [logDir] is non-null, or a
+ * [NoOpSink] otherwise. The default `sinkFactory` for [PromptedCommand], [InternalPromptedCommand], and
+ * [FilePromptedCommand].
+ *
+ * @param logDir the directory to write log files to, or `null` to disable file logging
+ * @param formatter the formatter applied to each log event before it is written
+ * @return a [FileSink] when [logDir] is non-null, otherwise a [NoOpSink]
+ */
+internal fun defaultSinkFactory(logDir: Path?, formatter: LogEventFormatter): LogSink =
+  if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
+
+/**
  * Runs a single prompt against an agent, returning its response or `null` if none was produced. Shared by
  * [Prompt][com.commonsware.knosh.app.subcommands.Prompt], [KDocs][com.commonsware.knosh.app.subcommands.KDocs], and
  * [FilePromptedCommand] so their executor parameter is one named type instead of eight bare positional parameters
@@ -65,9 +77,7 @@ internal open class PromptedCommand(
   name: String? = null,
   /** The agent ID from `defaultAgentId` in `knosh.json`; propagated to subclasses; `null` when not configured. */
   protected val defaultAgentId: String? = null,
-  private val sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
-    if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
-  },
+  private val sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = ::defaultSinkFactory,
   private val interactive: Boolean = consoleIsInteractive(),
 ) : SuspendingCliktCommand(name) {
   /**

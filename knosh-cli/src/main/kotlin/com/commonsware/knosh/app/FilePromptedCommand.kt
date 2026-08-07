@@ -3,7 +3,6 @@ package com.commonsware.knosh.app
 import ai.koog.agents.core.tools.ToolRegistry
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
-import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.commands.CommandOptionSpec
@@ -62,16 +61,9 @@ internal class FilePromptedCommand(
   private val command: CommandSpec,
   private val fileSystem: FileSystem = FileSystem.SYSTEM,
   defaultAgentId: String? = null,
-  sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = { logDir, formatter ->
-    if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
-  },
+  sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = ::defaultSinkFactory,
   interactive: Boolean = consoleIsInteractive(),
-  private val executor: AgentPromptExecutor =
-    { prompt, agentId, scope, agentConfig, promptConfig, mcpTools, onMetrics, onStatus ->
-      KnoshApi(scope).use { api ->
-        api.runPrompt(prompt, agentId, agentConfig, promptConfig, onMetrics, onStatus, mcpTools)
-      }
-    },
+  private val executor: AgentPromptExecutor = agentPromptExecutor(),
 ) :
   PromptedCommand(
     name = command.name,

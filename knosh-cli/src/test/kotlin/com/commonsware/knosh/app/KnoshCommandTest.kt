@@ -18,7 +18,10 @@ import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 
@@ -288,5 +291,84 @@ val KnoshCommandTest by testSuite {
     val result = applyDefaultCommand(args, knownCommandNames)
 
     result.toList() shouldBe listOf("prompt", "--agentId", "helper", "hello")
+  }
+
+  // ── consoleAvailable seam ─────────────────────────────────────────────────
+
+  test("buildRootCommand calls consoleAvailable and installs markdown formatting when true") {
+    var called = false
+
+    val command =
+      buildRootCommand(
+        context = RuntimeContext(fileSystem = FakeFileSystem()),
+        consoleAvailable = {
+          called = true
+          true
+        },
+      )
+
+    called shouldBe true
+    command.commandName shouldBe "knosh"
+  }
+
+  test("buildRootCommand calls consoleAvailable and skips markdown formatting when false") {
+    var called = false
+
+    val command =
+      buildRootCommand(
+        context = RuntimeContext(fileSystem = FakeFileSystem()),
+        consoleAvailable = {
+          called = true
+          false
+        },
+      )
+
+    called shouldBe true
+    command.commandName shouldBe "knosh"
+  }
+
+  // ── runKnosh error arms ────────────────────────────────────────────────────
+
+  fun captureStderr(block: () -> Unit): String {
+    val original = System.err
+    val buffer = ByteArrayOutputStream()
+
+    System.setErr(PrintStream(buffer))
+
+    try {
+      block()
+    } finally {
+      System.setErr(original)
+    }
+
+    return buffer.toString()
+  }
+
+  test("runKnosh prints CommandLoadException errors to stderr and calls exit with 1") {
+    val fakeFs = makeFs("bad.md" to "---\nagent: ghost\n---\nbody")
+    var exitCode: Int? = null
+
+    val stderr = captureStderr {
+      runBlocking {
+        runKnosh(arrayOf("--help"), context = RuntimeContext(fileSystem = fakeFs), exit = { exitCode = it })
+      }
+    }
+
+    exitCode shouldBe 1
+    stderr shouldContain "Error:"
+  }
+
+  test("runKnosh prints KnoshConfigException message to stderr and calls exit with 1") {
+    val fakeFs = makeFs(defaultAgentId = "ghost-agent")
+    var exitCode: Int? = null
+
+    val stderr = captureStderr {
+      runBlocking {
+        runKnosh(arrayOf("--help"), context = RuntimeContext(fileSystem = fakeFs), exit = { exitCode = it })
+      }
+    }
+
+    exitCode shouldBe 1
+    stderr shouldContain "Error:"
   }
 }

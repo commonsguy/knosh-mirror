@@ -23,8 +23,8 @@ private const val PROCESS_POLL_INTERVAL_MS = 50L
  * @property name the in-Knosh server identifier this session was opened for
  * @property toolRegistry this server's tools, namespaced as `"<name>_<toolName>"`
  * @param client the MCP client connected to the server
- * @param closeClient closes [client]; test seam. Every concrete subtype supplies its own default of
- *   [Client.close] since this base class is never instantiated directly.
+ * @param closeClient closes [client]; test seam. Every concrete subtype supplies its own default of [Client.close]
+ *   since this base class is never instantiated directly.
  */
 internal abstract class McpSession(
   val name: String,
@@ -111,9 +111,9 @@ internal suspend fun terminateProcess(process: Process) {
 
   process.destroy()
 
-  withTimeoutOrNull(PROCESS_DESTROY_GRACE_PERIOD_MS.milliseconds) { while (process.isAlive) delay(
-    PROCESS_POLL_INTERVAL_MS.milliseconds
-  ) }
+  withTimeoutOrNull(PROCESS_DESTROY_GRACE_PERIOD_MS.milliseconds) {
+    while (process.isAlive) delay(PROCESS_POLL_INTERVAL_MS.milliseconds)
+  }
 
   if (process.isAlive) process.destroyForcibly()
 }

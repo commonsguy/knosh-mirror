@@ -55,11 +55,11 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
 }
 
 koverGate {
-  minBranchCoverage.set(91)
-  minClassCoverage.set(87)
-  minInstructionCoverage.set(88)
-  minLineCoverage.set(96)
-  minMethodCoverage.set(89)
+  minBranchCoverage.set(93)
+  minClassCoverage.set(100)
+  minInstructionCoverage.set(96)
+  minLineCoverage.set(98)
+  minMethodCoverage.set(97)
 }
 
 val processBundledCommands by
