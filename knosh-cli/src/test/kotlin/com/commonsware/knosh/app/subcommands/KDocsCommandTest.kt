@@ -6,6 +6,8 @@ import com.commonsware.knosh.agents.AgentStatus
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.readOnlyToolIds
 import com.commonsware.knosh.app.NoOpSink
+import com.commonsware.knosh.app.testMcpSessionsCloser
+import com.commonsware.knosh.app.testMcpSessionsOpener
 import com.github.ajalt.clikt.command.test
 import de.infix.testBalloon.framework.core.testSuite
 import dev.shivathapaa.logger.api.LogLevel
@@ -60,6 +62,8 @@ private fun fakeKDocs(
       callIndex++
       result
     },
+    mcpSessionsOpener = testMcpSessionsOpener,
+    mcpSessionsCloser = testMcpSessionsCloser,
   )
 }
 
@@ -95,43 +99,50 @@ val KDocsCommandTest by testSuite {
   // ── help ──────────────────────────────────────────────────────────────────
 
   test("kdocs --help exits with code 0") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.statusCode shouldBe 0
   }
 
   test("kdocs --help describes the command") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "KDoc"
   }
 
   test("kdocs --help lists --agentId option") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--agentId"
   }
 
   test("kdocs --help shows FILES argument") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "FILES"
   }
 
   test("kdocs --help lists --max-iterations option") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--max-iterations"
   }
 
   test("kdocs --help lists --log-level option") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--log-level"
   }
 
   test("kdocs --help lists --parallel option") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--parallel"
   }
@@ -139,7 +150,9 @@ val KDocsCommandTest by testSuite {
   // ── argument validation ────────────────────────────────────────────────────
 
   test("kdocs with no files exits with non-zero status") {
-    val result = KDocs().test("--agentId test-agent")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser)
+        .test("--agentId test-agent")
 
     result.statusCode shouldBe 1
   }
@@ -253,7 +266,11 @@ val KDocsCommandTest by testSuite {
     tmp.writeText("// test")
 
     val result =
-      KDocs(executor = { _, _, _, _, _, _, _, _ -> "NO_CHANGES" })
+      KDocs(
+          executor = { _, _, _, _, _, _, _, _ -> "NO_CHANGES" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
+        )
         .test("--agentId test-agent --log-dir ${tmpDir.toAbsolutePath()} ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -438,7 +455,12 @@ val KDocsCommandTest by testSuite {
     val tmp = createTempFile("knosh-kdocs-test", ".kt")
     tmp.writeText("// test")
 
-    KDocs(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "NO_CHANGES" })
+    KDocs(
+        sinkFactory = { _, _ -> sink },
+        executor = { _, _, _, _, _, _, _, _ -> "NO_CHANGES" },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
+      )
       .test("--agentId test-agent --log-level INFO ${tmp.toAbsolutePath()}")
 
     sink.hasLevel(LogLevel.INFO) shouldBe true
@@ -487,6 +509,8 @@ val KDocsCommandTest by testSuite {
       KDocs(
           sinkFactory = { _, _ -> NoOpSink() },
           executor = { _, _, _, _, _, _, _, _ -> throw NetworkException("network error") },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -736,7 +760,8 @@ val KDocsCommandTest by testSuite {
   // ── log-full-prompts flag ──────────────────────────────────────────────────
 
   test("kdocs --help lists the log-full-prompts option") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--log-full-prompts"
   }
@@ -769,7 +794,8 @@ val KDocsCommandTest by testSuite {
   // ── temperature option ───────────────────────────────────────────────────────
 
   test("kdocs --help lists the --temperature option") {
-    val result = KDocs().test("--help")
+    val result =
+      KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--temperature"
   }
@@ -806,6 +832,8 @@ val KDocsCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "NO_CHANGES"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent --benchmark ${tmp.toAbsolutePath()}")
 
@@ -825,6 +853,8 @@ val KDocsCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "NO_CHANGES"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -843,6 +873,8 @@ val KDocsCommandTest by testSuite {
           onStatus?.invoke(AgentStatus.CallingModel)
           "NO_CHANGES"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId test-agent ${tmp.toAbsolutePath()}")
 
@@ -862,6 +894,8 @@ val KDocsCommandTest by testSuite {
           if (onStatus != null) seenNonNull.set(true)
           "NO_CHANGES"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId test-agent --parallel 2 ${tmpA.toAbsolutePath()} ${tmpB.toAbsolutePath()}")
 

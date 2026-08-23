@@ -1,9 +1,12 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.McpServerSpec
+import com.commonsware.knosh.api.AddMcpResult
 import com.commonsware.knosh.api.AgentListing
 import com.commonsware.knosh.api.InitResult
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.UpdateResult
+import com.commonsware.knosh.api.addMcpServer
 import com.commonsware.knosh.api.initKnoshConfig
 import com.commonsware.knosh.common.RuntimeContext
 import kotlinx.coroutines.CoroutineScope
@@ -60,3 +63,15 @@ internal fun initExecutor(context: RuntimeContext = RuntimeContext()): (Boolean,
   { global, commands ->
     initKnoshConfig(global, context, commands)
   }
+
+/**
+ * Builds a function that adds an MCP server entry to a Knosh config file via [context].
+ *
+ * @param context the [RuntimeContext] used to write the config file; defaults to the production [RuntimeContext]
+ * @return a function taking the server name, its [McpServerSpec], `global`, and `force`, returning the [AddMcpResult]
+ */
+internal fun addMcpExecutor(
+  context: RuntimeContext = RuntimeContext()
+): (String, McpServerSpec, Boolean, Boolean) -> AddMcpResult = { name, spec, global, force ->
+  addMcpServer(name, spec, global, context, force)
+}

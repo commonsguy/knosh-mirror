@@ -1,8 +1,10 @@
 package com.commonsware.knosh.app
 
+import com.commonsware.knosh.agents.McpSessions
 import com.github.ajalt.clikt.parameters.options.option
 import dev.shivathapaa.logger.formatters.LogEventFormatter
 import dev.shivathapaa.logger.sink.LogSink
+import kotlinx.coroutines.CoroutineScope
 import okio.Path
 
 /**
@@ -18,14 +20,25 @@ import okio.Path
  * @param sinkFactory creates the [LogSink] for this run; see [PromptedCommand]
  * @param interactive when `true`, stderr is treated as an interactive terminal; set to `false` in tests to suppress
  *   status output
+ * @param mcpSessionsOpener opens the MCP sessions for a run; see [PromptedCommand]; substituted in tests
+ * @param mcpSessionsCloser closes a run's MCP sessions; see [PromptedCommand]; substituted in tests
  */
 internal open class InternalPromptedCommand(
   name: String? = null,
   defaultAgentId: String? = null,
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = ::defaultSinkFactory,
   interactive: Boolean = consoleIsInteractive(),
+  mcpSessionsOpener: suspend (agentId: String, scope: CoroutineScope) -> McpSessions = ::defaultOpenMcpSessions,
+  mcpSessionsCloser: suspend (McpSessions) -> Unit = ::defaultCloseMcpSessions,
 ) :
-  PromptedCommand(name = name, defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {
+  PromptedCommand(
+    name = name,
+    defaultAgentId = defaultAgentId,
+    sinkFactory = sinkFactory,
+    interactive = interactive,
+    mcpSessionsOpener = mcpSessionsOpener,
+    mcpSessionsCloser = mcpSessionsCloser,
+  ) {
   /** Optional explicit agent ID supplied on the command line. `null` when `--agentId` is absent. */
   private val agentIdOption: String? by
     option("--agentId", help = "The name of the agent to use, matching an agent ID in the agents directory.")

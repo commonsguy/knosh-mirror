@@ -67,4 +67,19 @@ val PromptedCommandTest by testSuite {
 
     scope.cancel()
   }
+
+  test("defaultCloseMcpSessions closes the given session set") {
+    val scope = CoroutineScope(SupervisorJob())
+    val sessions = emptyMcpSessions(scope)
+
+    defaultCloseMcpSessions(sessions)
+
+    scope.cancel()
+  }
+
+  test("InternalPromptedCommand can be constructed with all defaults") {
+    val command = InternalPromptedCommand()
+
+    command.commandName.isNotBlank() shouldBe true
+  }
 }

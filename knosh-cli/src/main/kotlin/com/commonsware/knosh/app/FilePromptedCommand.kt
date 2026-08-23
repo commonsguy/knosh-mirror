@@ -3,6 +3,7 @@ package com.commonsware.knosh.app
 import ai.koog.agents.core.tools.ToolRegistry
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.McpSessions
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.commands.CommandOptionSpec
@@ -56,6 +57,8 @@ private const val PARALLEL_MAX = 32
  * @param interactive when `true`, stderr is treated as an interactive terminal; set to `false` in tests to suppress
  *   status output
  * @param executor runs the prompt against the agent; injected for testing
+ * @param mcpSessionsOpener opens the MCP sessions for a run; see [PromptedCommand]; substituted in tests
+ * @param mcpSessionsCloser closes a run's MCP sessions; see [PromptedCommand]; substituted in tests
  */
 internal class FilePromptedCommand(
   private val command: CommandSpec,
@@ -64,12 +67,16 @@ internal class FilePromptedCommand(
   sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = ::defaultSinkFactory,
   interactive: Boolean = consoleIsInteractive(),
   private val executor: AgentPromptExecutor = agentPromptExecutor(),
+  mcpSessionsOpener: suspend (agentId: String, scope: CoroutineScope) -> McpSessions = ::defaultOpenMcpSessions,
+  mcpSessionsCloser: suspend (McpSessions) -> Unit = ::defaultCloseMcpSessions,
 ) :
   PromptedCommand(
     name = command.name,
     defaultAgentId = defaultAgentId,
     sinkFactory = sinkFactory,
     interactive = interactive,
+    mcpSessionsOpener = mcpSessionsOpener,
+    mcpSessionsCloser = mcpSessionsCloser,
   ) {
   override fun help(context: Context): String = command.description ?: "Run the '${command.name}' file-defined command."
 

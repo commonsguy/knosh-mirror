@@ -4,6 +4,7 @@ import com.commonsware.knosh.agents.AIAgentFactory
 import com.commonsware.knosh.agents.AgentConfigException
 import com.commonsware.knosh.agents.KnoshConfigException
 import com.commonsware.knosh.api.KnoshApi
+import com.commonsware.knosh.app.subcommands.AddMcp
 import com.commonsware.knosh.app.subcommands.Init
 import com.commonsware.knosh.app.subcommands.KDocs
 import com.commonsware.knosh.app.subcommands.ListAgents
@@ -64,7 +65,7 @@ internal suspend fun buildRootCommand(
   }
 
   val reservedNames: Set<String> =
-    listOf(Init(), KDocs(), ListAgents(), ListCommands(), ListMcp(), ListTools(), Prompt(), Update())
+    listOf(AddMcp(), Init(), KDocs(), ListAgents(), ListCommands(), ListMcp(), ListTools(), Prompt(), Update())
       .map { it.commandName }
       .toSet()
 
@@ -91,6 +92,7 @@ internal suspend fun buildRootCommand(
 
   val builtIns: List<SuspendingCliktCommand> =
     listOf(
+      AddMcp(),
       Init(),
       KDocs(defaultAgentId = defaultAgentId),
       ListAgents(),

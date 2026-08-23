@@ -21,6 +21,7 @@ These commands either configure Knosh or provide information to you about your K
 
 | Command | Description |
 |---------|-------------|
+| [`add-mcp`](add-mcp.md) | Add an MCP server entry to `knosh.json` |
 | [`init`](init.md) | Write a default configuration file |
 | [`list-agents`](list-agents.md) | List all defined agents |
 | [`list-commands`](list-commands.md) | List all file-defined commands |

@@ -21,8 +21,8 @@ private const val PROCESS_POLL_INTERVAL_MS = 50L
  * process, [RemoteMcpSession]'s [HttpClient]) and implements [releaseResources] to give it back.
  *
  * @property name the in-Knosh server identifier this session was opened for
- * @property toolRegistry this server's tools, namespaced as `"<name>_<toolName>"`
  * @param client the MCP client connected to the server
+ * @property toolRegistry this server's tools, namespaced as `"<name>_<toolName>"`
  * @param closeClient closes [client]; test seam. Every concrete subtype supplies its own default of [Client.close]
  *   since this base class is never instantiated directly.
  */
@@ -53,7 +53,11 @@ internal abstract class McpSession(
 /**
  * One connected local MCP server: its spawned process, plus the [McpSession] base.
  *
+ * @param name the in-Knosh server identifier this session was opened for
  * @param process the spawned server process
+ * @param client the MCP client connected to the server
+ * @param toolRegistry this server's tools, namespaced as `"<name>_<toolName>"`
+ * @param closeClient closes [client]; test seam
  */
 internal class LocalMcpSession(
   name: String,
@@ -75,7 +79,11 @@ internal class LocalMcpSession(
  * per remote server, created at open and closed at close — no shared client, so one server's teardown can never affect
  * another's.
  *
+ * @param name the in-Knosh server identifier this session was opened for
  * @param httpClient the HTTP client used for this server's Streamable HTTP connection; closed by [releaseResources]
+ * @param client the MCP client connected to the server
+ * @param toolRegistry this server's tools, namespaced as `"<name>_<toolName>"`
+ * @param closeClient closes [client]; test seam
  */
 internal class RemoteMcpSession(
   name: String,

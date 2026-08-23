@@ -64,7 +64,7 @@ internal suspend fun loadKnoshConfig(
 
     warnOnInsecureConfigPermissions(listOf(globalConfigFile, localConfigFile), permissions, warn)
 
-    decodeKnoshConfig(JsonObject(globalEntries + localEntries))
+    decodeKnoshConfig(JsonObject(mergeConfigEntries(globalEntries, localEntries)))
   }
 
 // SerializationException is a subtype of IllegalArgumentException, so a single catch covers both

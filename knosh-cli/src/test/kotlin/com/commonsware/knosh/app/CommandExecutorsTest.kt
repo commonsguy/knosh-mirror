@@ -1,6 +1,8 @@
 package com.commonsware.knosh.app
 
 import com.commonsware.knosh.agents.AIAgentFactory
+import com.commonsware.knosh.agents.McpServerSpec
+import com.commonsware.knosh.api.AddMcpResult
 import com.commonsware.knosh.api.InitResult
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.UpdateResult
@@ -47,5 +49,14 @@ val CommandExecutorsTest by testSuite {
     val result = executor(false, emptyMap())
 
     result.shouldBeInstanceOf<InitResult.Success>()
+  }
+
+  test("addMcpExecutor() invokes addMcpServer via the injected RuntimeContext") {
+    val fakeFs = FakeFileSystem()
+    val executor = addMcpExecutor(RuntimeContext(fileSystem = fakeFs))
+
+    val result = executor("docs", McpServerSpec(url = "https://mcp.example.com/v1"), false, false)
+
+    result.shouldBeInstanceOf<AddMcpResult.Success>()
   }
 }

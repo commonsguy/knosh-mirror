@@ -44,6 +44,28 @@ internal fun defaultSinkFactory(logDir: Path?, formatter: LogEventFormatter): Lo
   if (logDir != null) FileSink(logDir, formatter) else NoOpSink()
 
 /**
+ * Default [PromptedCommand] MCP-session opener: opens sessions via a real [KnoshApi] against the ambient environment.
+ * The default `mcpSessionsOpener` for [PromptedCommand], [InternalPromptedCommand], [FilePromptedCommand],
+ * [Prompt][com.commonsware.knosh.app.subcommands.Prompt], and [KDocs][com.commonsware.knosh.app.subcommands.KDocs];
+ * substituted in tests to avoid touching the real filesystem or spawning real server processes.
+ *
+ * @param agentId the resolved agent ID whose MCP servers are opened
+ * @param scope the coroutine scope used to construct the [KnoshApi] that opens the sessions
+ * @return the opened [McpSessions]
+ */
+internal suspend fun defaultOpenMcpSessions(agentId: String, scope: CoroutineScope): McpSessions =
+  KnoshApi(scope).use { it.openMcpSessions(agentId) }
+
+/**
+ * Default [PromptedCommand] MCP-session closer: delegates to [McpSessions.close].
+ *
+ * @param sessions the session set to close
+ */
+internal suspend fun defaultCloseMcpSessions(sessions: McpSessions) {
+  sessions.close()
+}
+
+/**
  * Runs a single prompt against an agent, returning its response or `null` if none was produced. Shared by
  * [Prompt][com.commonsware.knosh.app.subcommands.Prompt], [KDocs][com.commonsware.knosh.app.subcommands.KDocs], and
  * [FilePromptedCommand] so their executor parameter is one named type instead of eight bare positional parameters
@@ -79,6 +101,9 @@ internal open class PromptedCommand(
   protected val defaultAgentId: String? = null,
   private val sinkFactory: (logDir: Path?, formatter: LogEventFormatter) -> LogSink = ::defaultSinkFactory,
   private val interactive: Boolean = consoleIsInteractive(),
+  private val mcpSessionsOpener: suspend (agentId: String, scope: CoroutineScope) -> McpSessions =
+    ::defaultOpenMcpSessions,
+  private val mcpSessionsCloser: suspend (McpSessions) -> Unit = ::defaultCloseMcpSessions,
 ) : SuspendingCliktCommand(name) {
   /**
    * The maximum number of LLM iterations the agent is allowed to perform. Defaults to 50, matching the Koog framework
@@ -232,23 +257,24 @@ internal open class PromptedCommand(
   }
 
   /**
-   * Opens the MCP sessions enabled for [agentId] via a fresh [KnoshApi]. Overridden in tests to avoid spawning real
-   * server processes.
+   * Opens the MCP sessions enabled for [agentId] via [mcpSessionsOpener]. Overridden, or [mcpSessionsOpener] is
+   * substituted, in tests to avoid touching the real environment or spawning real server processes.
    *
    * @param agentId the resolved agent ID whose MCP servers are opened
    * @param scope the coroutine scope used to construct the [KnoshApi] that opens the sessions
    * @return the opened [McpSessions]
    */
   protected open suspend fun openMcpSessions(agentId: String, scope: CoroutineScope): McpSessions =
-    KnoshApi(scope).use { it.openMcpSessions(agentId) }
+    mcpSessionsOpener(agentId, scope)
 
   /**
-   * Closes [sessions]. Overridden in tests to observe that a session set was closed.
+   * Closes [sessions] via [mcpSessionsCloser]. Overridden, or [mcpSessionsCloser] is substituted, in tests to observe
+   * that a session set was closed.
    *
    * @param sessions the session set to close
    */
   protected open suspend fun closeMcpSessions(sessions: McpSessions) {
-    sessions.close()
+    mcpSessionsCloser(sessions)
   }
 
   /**

@@ -23,6 +23,16 @@ plugins {
 // Tooling-API sync). The settings script runs before that guard's snapshot is taken.
 org.apache.tools.ant.DirectoryScanner.addDefaultExclude(".ai-jail")
 
+// The same fileTree(projectDir) walk also descends into every module's build/ output directory,
+// which is in constant flux (test classes, the Kover agent jar copied in by koverFindJar, etc.).
+// A file the scanner touches mid-write there (or a stale configuration-cache snapshot pointing at
+// one since deleted by a clean) fails the whole ktfmtFormatScripts/ktfmtCheckScripts task with
+// "Could not read path ...", even though none of it is Kotlin source. Exclude build/ at any depth
+// the same way, and for the same reason, as .ai-jail above.
+org.apache.tools.ant.DirectoryScanner.addDefaultExclude("**/build")
+
+org.apache.tools.ant.DirectoryScanner.addDefaultExclude("**/build/**")
+
 // Include subprojects in the build.
 // If there are changes in only one of the projects, Gradle will rebuild only the one that has changed.
 // Learn more about structuring projects with Gradle - https://docs.gradle.org/8.7/userguide/multi_project_builds.html

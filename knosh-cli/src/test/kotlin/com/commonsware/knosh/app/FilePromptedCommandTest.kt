@@ -36,6 +36,8 @@ val FilePromptedCommandTest by testSuite {
           capturedAgent = agentId
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -53,6 +55,8 @@ val FilePromptedCommandTest by testSuite {
           capturedAgent = agentId
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId cli-override")
 
@@ -69,6 +73,8 @@ val FilePromptedCommandTest by testSuite {
           capturedAgent = agentId
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -87,6 +93,8 @@ val FilePromptedCommandTest by testSuite {
           capturedAgent = agentId
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
 
     cmd.test("")
@@ -102,6 +110,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = spec,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("")
 
@@ -121,6 +131,8 @@ val FilePromptedCommandTest by testSuite {
           capturedAgent = agentId
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId chosen-agent")
 
@@ -134,6 +146,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = spec,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--help")
 
@@ -151,6 +165,8 @@ val FilePromptedCommandTest by testSuite {
           capturedAgent = agentId
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId other-agent")
 
@@ -162,6 +178,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = sampleCommand,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("extra1 extra2")
 
@@ -173,6 +191,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = sampleCommand,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--help")
 
@@ -185,6 +205,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = noDesc,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--help")
 
@@ -196,6 +218,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = sampleCommand,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "the response" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("")
 
@@ -207,6 +231,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
         command = sampleCommand,
         executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
 
     val result = cmd.test("")
@@ -223,15 +249,18 @@ val FilePromptedCommandTest by testSuite {
         "body",
         options = listOf(CommandOptionSpec("output", null, OptionType.FileType, required = false, multiple = false)),
       )
-
-    val result =
+    val filePromptedCommand =
       FilePromptedCommand(
-          command = cmd,
-          executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
-        )
-        .test("--output out.txt")
+        command = cmd,
+        executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
+      )
+
+    val result = filePromptedCommand.test("--output out.txt")
 
     result.statusCode shouldBe 0
+    filePromptedCommand.optionDelegates.keys shouldBe setOf("output")
   }
 
   test("command with string option accepts the value") {
@@ -251,6 +280,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--format json")
 
@@ -271,6 +302,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("")
 
@@ -291,6 +324,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--count 5")
 
@@ -311,6 +346,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--count abc")
 
@@ -331,6 +368,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--ratio 0.5")
 
@@ -352,6 +391,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--verbose")
 
@@ -373,6 +414,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("")
 
@@ -402,6 +445,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--color red")
 
@@ -431,6 +476,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--color purple")
 
@@ -451,6 +498,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--tag foo --tag bar")
 
@@ -470,6 +519,8 @@ val FilePromptedCommandTest by testSuite {
                 listOf(CommandOptionSpec("output", null, OptionType.FileType, required = false, multiple = false)),
             ),
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--output /tmp/out.txt")
 
@@ -489,6 +540,8 @@ val FilePromptedCommandTest by testSuite {
                 listOf(CommandOptionSpec("output", null, OptionType.FileType, required = false, multiple = false)),
             ),
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--output /nonexistent-knosh-test-dir/out.txt")
 
@@ -514,6 +567,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--name Alice")
 
@@ -537,6 +592,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -560,6 +617,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--count 42")
 
@@ -583,6 +642,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -606,6 +667,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--ratio 0.5")
 
@@ -629,6 +692,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -653,6 +718,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--verbose")
 
@@ -677,6 +744,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -709,6 +778,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--color red")
 
@@ -732,6 +803,8 @@ val FilePromptedCommandTest by testSuite {
           capturedPrompt = prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--output out.txt")
 
@@ -750,6 +823,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -766,6 +841,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("alpha beta")
 
@@ -789,6 +866,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--tag foo --tag bar --tag baz")
 
@@ -812,6 +891,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--tag foo")
 
@@ -835,6 +916,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -862,6 +945,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--tag foo --tag bar --output /tmp/a.txt --output /tmp/b.txt")
 
@@ -891,6 +976,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--tag foo --tag bar alpha beta")
 
@@ -918,6 +1005,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--tag foo --tag bar")
 
@@ -945,6 +1034,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--format json --tag foo --tag bar")
 
@@ -968,6 +1059,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--n 1 --n 2 --n 3")
 
@@ -991,6 +1084,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--r 1.5 --r 2.5")
 
@@ -1013,6 +1108,8 @@ val FilePromptedCommandTest by testSuite {
           command = cmd,
           fileSystem = fs,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--output /missing-dir/out.txt")
 
@@ -1035,6 +1132,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "resp${++i}" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--tag a --tag b --tag c")
 
@@ -1051,6 +1150,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("alpha beta")
 
@@ -1067,6 +1168,8 @@ val FilePromptedCommandTest by testSuite {
           prompts += prompt
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("x y")
 
@@ -1094,6 +1197,8 @@ val FilePromptedCommandTest by testSuite {
           executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ ->
             "result for $prompt"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--src /out/a.txt --src /out/b.txt")
 
@@ -1120,7 +1225,11 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           fileSystem = fs,
-          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "done: $prompt" },
+          executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ ->
+            "done: $prompt"
+          },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--name foo --name bar")
 
@@ -1144,6 +1253,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "r${++i}" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--tag a --tag b")
 
@@ -1169,6 +1280,8 @@ val FilePromptedCommandTest by testSuite {
         command = cmd,
         fileSystem = fs,
         executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "new content" },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--src /out/a.txt")
 
@@ -1194,6 +1307,8 @@ val FilePromptedCommandTest by testSuite {
           command = cmd,
           fileSystem = fs,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "updated content" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--dry-run --src /out/a.kt")
 
@@ -1221,6 +1336,8 @@ val FilePromptedCommandTest by testSuite {
           command = cmd,
           fileSystem = fs,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "resp${++i}" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--dry-run --src /out/a.kt --src /out/b.kt")
 
@@ -1245,6 +1362,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "r${++i}" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--dry-run --tag a --tag b")
 
@@ -1269,6 +1388,8 @@ val FilePromptedCommandTest by testSuite {
           capturedConfig = config
           "result"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -1288,6 +1409,8 @@ val FilePromptedCommandTest by testSuite {
           captured += config.temperature
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--temperature 0.9")
 
@@ -1304,6 +1427,8 @@ val FilePromptedCommandTest by testSuite {
           captured += config.temperature
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -1320,6 +1445,8 @@ val FilePromptedCommandTest by testSuite {
           captured += config.temperature
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -1335,6 +1462,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = spec,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--parallel 0")
 
@@ -1349,6 +1478,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = spec,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--parallel 33")
 
@@ -1370,6 +1501,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = spec,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--parallel 4 --each a --each b")
 
@@ -1403,6 +1536,8 @@ val FilePromptedCommandTest by testSuite {
           inFlight.decrementAndGet()
           "result"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--each /out/a.txt --each /out/b.txt --each /out/c.txt --each /out/d.txt")
 
@@ -1435,6 +1570,8 @@ val FilePromptedCommandTest by testSuite {
           inFlight.decrementAndGet()
           "result"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test(
         "--parallel 4 --each /out/a.txt --each /out/b.txt --each /out/c.txt --each /out/d.txt --each /out/e.txt --each /out/f.txt"
@@ -1464,6 +1601,8 @@ val FilePromptedCommandTest by testSuite {
           inFlight.decrementAndGet()
           "result"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--tag a --tag b --tag c --tag d")
 
@@ -1488,6 +1627,8 @@ val FilePromptedCommandTest by testSuite {
         command = spec,
         fileSystem = fs,
         executor = { prompt, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "done: $prompt" },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--each /out/a.txt --each /out/b.txt --each /out/c.txt")
 
@@ -1515,6 +1656,8 @@ val FilePromptedCommandTest by testSuite {
           command = cmd,
           fileSystem = fs,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> null },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--dry-run --src /out/a.kt")
 
@@ -1540,6 +1683,8 @@ val FilePromptedCommandTest by testSuite {
         command = cmd,
         fileSystem = fs,
         executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> null },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--src /out/a.kt")
 
@@ -1556,6 +1701,8 @@ val FilePromptedCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("")
 
@@ -1572,6 +1719,8 @@ val FilePromptedCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--benchmark a b")
 
@@ -1589,6 +1738,8 @@ val FilePromptedCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("")
 
@@ -1605,6 +1756,8 @@ val FilePromptedCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--benchmark")
 
@@ -1622,6 +1775,8 @@ val FilePromptedCommandTest by testSuite {
           onStatus?.invoke(AgentStatus.CallingModel)
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("")
 
@@ -1650,6 +1805,8 @@ val FilePromptedCommandTest by testSuite {
           if (onStatus != null) seenNonNull.set(true)
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--parallel 2 --name foo --name bar")
 
@@ -1675,6 +1832,8 @@ val FilePromptedCommandTest by testSuite {
       FilePromptedCommand(
           command = cmd,
           executor = { _, _, _: CoroutineScope, _: AgentRunConfig, _: PromptRunConfig, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--format json --verbose --dry-run")
 

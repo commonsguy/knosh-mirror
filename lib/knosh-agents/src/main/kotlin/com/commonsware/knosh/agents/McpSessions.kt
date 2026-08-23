@@ -7,7 +7,7 @@ import ai.koog.agents.core.tools.ToolRegistry
  * The MCP sessions opened for a single CLI invocation, returned by [openMcpSessions]. The caller that opened these
  * sessions owns them and must [close] them when the invocation finishes.
  *
- * @param sessions the opened sessions, in server-name order
+ * @property sessions the opened sessions, in server-name order
  * @param knownToolNames tool names already taken (typically Knosh's built-in tool names); any MCP tool colliding with
  *   one of these, or with a tool from an earlier session, is dropped from [toolRegistry] with a stderr warning
  */

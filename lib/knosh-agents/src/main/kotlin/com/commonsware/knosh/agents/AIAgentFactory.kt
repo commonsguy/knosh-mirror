@@ -516,8 +516,19 @@ public class AIAgentFactory(
     val servers = listMcpServers()
     val resolvedAgentId = agentId ?: knoshConfig.defaultAgentId
 
-    if (resolvedAgentId == null) return Pair(null, servers.map { globalOnlyResolution(it) })
+    return if (resolvedAgentId == null) {
+      Pair(null, servers.map { globalOnlyResolution(it) })
+    } else {
+      resolveMcpServersForAgent(agentId, resolvedAgentId, knoshConfig, servers)
+    }
+  }
 
+  private fun resolveMcpServersForAgent(
+    agentId: String?,
+    resolvedAgentId: String,
+    knoshConfig: KnoshConfig,
+    servers: List<McpServerEntry>,
+  ): Pair<String?, List<McpServerResolution>> {
     val agentsDir = expandHome(knoshConfig.agentsDir, context.userHome.toString()).toPath()
     val overrides =
       try {
@@ -530,8 +541,10 @@ public class AIAgentFactory(
           "Warning: default agent '$resolvedAgentId' could not be loaded (${e.message}). Using global MCP config only."
         )
 
-        return Pair(null, servers.map { globalOnlyResolution(it) })
+        null
       }
+
+    if (overrides == null) return Pair(null, servers.map { globalOnlyResolution(it) })
 
     validateMcpOverrideHandles(resolvedAgentId, overrides, servers.map { it.name }.toSet())
 

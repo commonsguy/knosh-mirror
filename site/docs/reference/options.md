@@ -98,7 +98,7 @@ Upper bounds on the size of tool responses. Each sub-field is an integer that mu
 | `textReadMaxBytes` | bytes | `51200` | Maximum output bytes the [`text-read`](../tools/text-read.md) tool emits (50 KB) |
 | `webFetchMaxBytes` | bytes | `131072` | Maximum bytes of content the [`web-fetch`](../tools/web-fetch.md) tool returns (128 KB, ≈32K tokens) |
 
-Because config files are merged at the level of top-level keys, a project-local `toolLimits` object **replaces** the global one entirely rather than merging field by field. Within a single `toolLimits` object, any omitted field falls back to its default.
+A project-local `toolLimits` object merges with the global one field by field: a field the local file names overrides the global value, and a field it omits keeps the global value. Within a single `toolLimits` object, a field omitted from both files falls back to its default.
 
 ```json
 "toolLimits": {
@@ -125,7 +125,7 @@ SSRF egress policy for the [`web-fetch`](../tools/web-fetch.md) tool: an optiona
 
 Every requested URL is checked against this policy, and so is every redirect hop the tool follows (up to an internal cap of 5), so a clean allowlisted URL cannot 302 into an internal address.
 
-Because config files are merged at the level of top-level keys, a project-local `webFetch` object **replaces** the global one entirely rather than merging field by field. Within a single `webFetch` object, any omitted field falls back to its default.
+A project-local `webFetch` object merges with the global one field by field: a field the local file names overrides the global value, and a field it omits keeps the global value. Within a single `webFetch` object, a field omitted from both files falls back to its default. `allowedHosts` is a list, so a local file that names it replaces the list whole rather than concatenating it with the global list — a security allowlist should never silently accumulate across files.
 
 ```json
 "webFetch": {
@@ -142,7 +142,7 @@ Because config files are merged at the level of top-level keys, a project-local 
 **Type:** object  
 **Default:** `{}` (no servers configured)
 
-Declares MCP (Model Context Protocol) servers, modeled on OpenCode's [local](https://opencode.ai/docs/mcp-servers/#local) and [remote](https://opencode.ai/docs/mcp-servers/#remote) server schemas. Each key is an in-Knosh server identifier; each value is that server's configuration, distinguished by `type`. Use [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
+Declares MCP (Model Context Protocol) servers, modeled on OpenCode's [local](https://opencode.ai/docs/mcp-servers/#local) and [remote](https://opencode.ai/docs/mcp-servers/#remote) server schemas. Each key is an in-Knosh server identifier; each value is that server's configuration, distinguished by `type`. Use [`add-mcp`](../commands/add-mcp.md) to add a server without hand-editing this file, and [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
 
 !!! note
     Enabled servers are connected for the duration of a `prompt`, `kdocs`, or file-defined command run, then torn down. A `"local"` server is spawned as a child process and connected over stdio; a `"remote"` server is connected over MCP Streamable HTTP — the only remote transport Knosh supports (the deprecated HTTP+SSE transport is not implemented, and there is no `transport:` field to select it). Each server's tools are discovered during that startup window and offered to the agent alongside Knosh's built-in tools.
@@ -183,7 +183,7 @@ There is no OAuth support: a remote server that requires an OAuth flow simply fa
 
 Header names and values are never printed by `list-mcp` — only a count, the same treatment `environment` already gets for local servers.
 
-Because config files are merged at the level of top-level keys, a project-local `mcp` object **replaces** the global one entirely rather than merging server-by-server.
+A project-local `mcp` object merges with the global one per server handle: a handle declared in only one file survives, and a handle declared in both is resolved per-server, not field-by-field. If the local entry for that handle is a full server definition, it wholly supersedes the global entry — merging a local-type definition with a remote-type one field-by-field could produce an invalid server that sets both `command` and `url`. If the local entry names only `enabled` (e.g. `{"enabled": false}`), it instead overlays the global entry, flipping just that flag and keeping the rest of the global definition — the supported way to disable or re-enable a globally-declared server from a project file without restating its command or url. An `enabled`-only entry that has no counterpart to overlay in the other file (most often a typo'd handle) is a configuration error at startup.
 
 ```json
 "mcp": {
@@ -210,7 +210,9 @@ Because config files are merged at the level of top-level keys, a project-local 
 
 ## Config file merging
 
-When both a global and a local config exist, their JSON keys are merged before parsing. The local file's values win on any key that appears in both. This lets you set API keys globally and override individual settings (such as `agentsDir`) per project.
+When both a global and a local config exist, their JSON keys are merged before parsing. Most keys merge at the top level: the local file's value wins outright on any key that appears in both. This lets you set API keys globally and override individual settings (such as `agentsDir`) per project.
+
+[`mcp`](#mcp), [`toolLimits`](#toollimits), and [`webFetch`](#webfetch) merge one level deeper instead of being replaced wholesale — see each key's own section above for its merge rule. A non-object value for one of these three keys (e.g. `"mcp": 5`) falls back to the top-level rule: the local value simply wins outright, and decoding fails exactly as it would today.
 
 ## File permission advisory
 

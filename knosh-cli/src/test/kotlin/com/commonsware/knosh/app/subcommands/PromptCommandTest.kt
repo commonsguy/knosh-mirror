@@ -6,6 +6,8 @@ import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.app.KnoshCommand
 import com.commonsware.knosh.app.NoOpSink
+import com.commonsware.knosh.app.testMcpSessionsCloser
+import com.commonsware.knosh.app.testMcpSessionsOpener
 import com.github.ajalt.clikt.command.test
 import com.github.ajalt.clikt.core.subcommands
 import de.infix.testBalloon.framework.core.testSuite
@@ -25,67 +27,78 @@ internal fun testPrompt(captured: (String, String) -> Unit): Prompt {
     executor = { prompt, agentId, _: CoroutineScope, _, _, _, _, _ ->
       captured(prompt, agentId)
       "ok"
-    }
+    },
+    mcpSessionsOpener = testMcpSessionsOpener,
+    mcpSessionsCloser = testMcpSessionsCloser,
   )
 }
 
 val PromptCommandTest by testSuite {
   test("prompt --help exits with code 0") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.statusCode shouldBe 0
   }
 
   test("prompt --help describes the command") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "Execute a prompt"
   }
 
   test("prompt --help describes the id option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "agent ID"
   }
 
   test("prompt --help describes the prompt option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "Path to a file"
   }
 
   test("prompt --help describes the max-iterations option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "LLM API"
   }
 
   test("prompt --help describes the log-level option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "TRACE, DEBUG"
   }
 
   test("prompt --help exits with code 0") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.statusCode shouldBe 0
   }
 
   test("prompt --help lists the promptFile option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--promptFile"
   }
 
   test("prompt --help lists the agentId option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--agentId"
   }
 
   test("missing --agentId exits with non-zero status") {
-    val result = Prompt().test("")
+    val result = Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("")
 
     result.statusCode shouldBe 1
   }
@@ -99,6 +112,8 @@ val PromptCommandTest by testSuite {
             receivedId = agentId
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("the prompt")
 
@@ -115,6 +130,8 @@ val PromptCommandTest by testSuite {
             receivedId = agentId
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId explicit-agent the prompt")
 
@@ -187,19 +204,22 @@ val PromptCommandTest by testSuite {
   }
 
   test("prompt --help lists the log-dir option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--log-dir"
   }
 
   test("prompt --help lists the log-level option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--log-level"
   }
 
   test("prompt --help lists the log-format option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--log-format"
   }
@@ -211,7 +231,14 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(
+          Prompt(
+            sinkFactory = { _, _ -> sink },
+            executor = { _, _, _, _, _, _, _, _ -> "ok" },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
+          )
+        )
         .test("prompt --log-level debug --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -224,7 +251,14 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(
+          Prompt(
+            sinkFactory = { _, _ -> sink },
+            executor = { _, _, _, _, _, _, _, _ -> "ok" },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
+          )
+        )
         .test("prompt --log-format compact --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -237,7 +271,14 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(
+          Prompt(
+            sinkFactory = { _, _ -> sink },
+            executor = { _, _, _, _, _, _, _, _ -> "ok" },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
+          )
+        )
         .test("prompt --log-format default --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -250,7 +291,14 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(
+          Prompt(
+            sinkFactory = { _, _ -> sink },
+            executor = { _, _, _, _, _, _, _, _ -> "ok" },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
+          )
+        )
         .test("prompt --log-format json --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -263,21 +311,32 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> "ok" }))
+        .subcommands(
+          Prompt(
+            sinkFactory = { _, _ -> sink },
+            executor = { _, _, _, _, _, _, _, _ -> "ok" },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
+          )
+        )
         .test("prompt --log-format pretty --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
   }
 
   test("--log-level with invalid value exits with non-zero status") {
-    val result = Prompt().test("--agentId test-agent --log-level INVALID")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser)
+        .test("--agentId test-agent --log-level INVALID")
 
     result.statusCode shouldBe 1
     result.output shouldContain "Invalid log level"
   }
 
   test("--log-format with invalid value exits with non-zero status") {
-    val result = Prompt().test("--agentId test-agent --log-format bad-format")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser)
+        .test("--agentId test-agent --log-format bad-format")
 
     result.statusCode shouldBe 1
     result.output shouldContain "Invalid log format"
@@ -290,7 +349,14 @@ val PromptCommandTest by testSuite {
 
     val result =
       KnoshCommand()
-        .subcommands(Prompt(sinkFactory = { _, _ -> sink }, executor = { _, _, _, _, _, _, _, _ -> null }))
+        .subcommands(
+          Prompt(
+            sinkFactory = { _, _ -> sink },
+            executor = { _, _, _, _, _, _, _, _ -> null },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
+          )
+        )
         .test("prompt --log-level INFO --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     result.statusCode shouldBe 0
@@ -302,14 +368,21 @@ val PromptCommandTest by testSuite {
     tmp.writeText("test")
 
     KnoshCommand()
-      .subcommands(Prompt(executor = { _, _, _, _, _, _, _, _ -> "ok" }))
+      .subcommands(
+        Prompt(
+          executor = { _, _, _, _, _, _, _, _ -> "ok" },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
+        )
+      )
       .test("prompt --log-dir ${tmpDir.toAbsolutePath()} --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
     FileSystem.SYSTEM.list(tmpDir.toString().toPath()).isNotEmpty() shouldBe true
   }
 
   test("prompt --help lists the log-full-prompts option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--log-full-prompts"
   }
@@ -328,6 +401,8 @@ val PromptCommandTest by testSuite {
             receivedFlag = config.logFullPrompts
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
       )
       .test("prompt --log-full-prompts --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
@@ -349,6 +424,8 @@ val PromptCommandTest by testSuite {
             receivedFlag = config.logFullPrompts
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
       )
       .test("prompt --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
@@ -357,7 +434,8 @@ val PromptCommandTest by testSuite {
   }
 
   test("prompt --help lists the log-full-tool-calls option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--log-full-tool-calls"
   }
@@ -376,6 +454,8 @@ val PromptCommandTest by testSuite {
             receivedFlag = config.logFullToolCalls
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
       )
       .test("prompt --log-level INFO --log-full-tool-calls --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
@@ -397,6 +477,8 @@ val PromptCommandTest by testSuite {
             receivedFlag = config.logFullToolCalls
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
       )
       .test("prompt --agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
@@ -405,7 +487,8 @@ val PromptCommandTest by testSuite {
   }
 
   test("prompt --help lists the max-iterations option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--max-iterations"
   }
@@ -421,7 +504,9 @@ val PromptCommandTest by testSuite {
             executor = { _, _, _, config, _, _, _, _ ->
               receivedIterations = config.maxIterations
               "ok"
-            }
+            },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
           )
           .test("--agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
       }
@@ -438,7 +523,9 @@ val PromptCommandTest by testSuite {
         executor = { _, _, _, config, _, _, _, _ ->
           receivedIterations = config.maxIterations
           "ok"
-        }
+        },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId test-prompt --max-iterations 3 --promptFile ${tmp.toAbsolutePath()}")
 
@@ -446,19 +533,22 @@ val PromptCommandTest by testSuite {
   }
 
   test("prompt --help lists the max-retries option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--max-retries"
   }
 
   test("prompt --help lists the retry-delay-ms option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--retry-delay-ms"
   }
 
   test("prompt --help lists the exponential-backoff option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--exponential-backoff"
   }
@@ -472,7 +562,9 @@ val PromptCommandTest by testSuite {
         executor = { _, _, _, _, config, _, _, _ ->
           capturedConfig = config
           "ok"
-        }
+        },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test(
         "--agentId test-prompt --max-retries 3 --retry-delay-ms 500 --exponential-backoff --promptFile ${tmp.toAbsolutePath()}"
@@ -531,6 +623,8 @@ val PromptCommandTest by testSuite {
           Prompt(
             sinkFactory = { logDir, _ -> if (logDir != null) TestSink() else NoOpSink() },
             executor = { _, _, _, _, _, _, _, _ -> "ok" },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
           )
         )
         .test("prompt --agentId test-agent --promptFile ${tmp.toAbsolutePath()}")
@@ -539,7 +633,8 @@ val PromptCommandTest by testSuite {
   }
 
   test("prompt --help lists the --temperature option") {
-    val result = Prompt().test("--help")
+    val result =
+      Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser).test("--help")
 
     result.output shouldContain "--temperature"
   }
@@ -553,7 +648,9 @@ val PromptCommandTest by testSuite {
         executor = { _, _, _, config, _, _, _, _ ->
           capturedTemperature = config.temperature
           "ok"
-        }
+        },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId test-prompt --temperature 0.3 --promptFile ${tmp.toAbsolutePath()}")
 
@@ -569,7 +666,9 @@ val PromptCommandTest by testSuite {
         executor = { _, _, _, config, _, _, _, _ ->
           capturedTemperature = config.temperature
           "ok"
-        }
+        },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId test-prompt --promptFile ${tmp.toAbsolutePath()}")
 
@@ -577,19 +676,23 @@ val PromptCommandTest by testSuite {
   }
 
   test("stdinSubmitHint returns Ctrl+D hint for mac") {
-    Prompt().stdinSubmitHint("mac os x") shouldBe "Enter then Ctrl+D"
+    Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser)
+      .stdinSubmitHint("mac os x") shouldBe "Enter then Ctrl+D"
   }
 
   test("stdinSubmitHint returns Ctrl+D hint for linux") {
-    Prompt().stdinSubmitHint("linux-gnu") shouldBe "Enter then Ctrl+D"
+    Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser)
+      .stdinSubmitHint("linux-gnu") shouldBe "Enter then Ctrl+D"
   }
 
   test("stdinSubmitHint returns Ctrl+Z hint for windows") {
-    Prompt().stdinSubmitHint("windows 11") shouldBe "Ctrl+Z then Enter"
+    Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser)
+      .stdinSubmitHint("windows 11") shouldBe "Ctrl+Z then Enter"
   }
 
   test("stdinSubmitHint returns combined hint for unknown OS") {
-    Prompt().stdinSubmitHint("freebsd") shouldBe "Enter then Ctrl+D (macOS/Linux) or Ctrl+Z then Enter (Windows)"
+    Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser)
+      .stdinSubmitHint("freebsd") shouldBe "Enter then Ctrl+D (macOS/Linux) or Ctrl+Z then Enter (Windows)"
   }
 
   test("executor metrics callback is invoked when provided") {
@@ -602,7 +705,9 @@ val PromptCommandTest by testSuite {
           executor = { _, _, _, _, _, _, onMetrics, _ ->
             onMetrics?.invoke(metrics)
             "ok"
-          }
+          },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent --promptFile ${tmp.toAbsolutePath()}")
 
@@ -618,6 +723,8 @@ val PromptCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent --benchmark the prompt")
 
@@ -634,6 +741,8 @@ val PromptCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent the prompt")
 
@@ -649,6 +758,8 @@ val PromptCommandTest by testSuite {
             onMetrics?.invoke(metrics)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent --benchmark the prompt")
 
@@ -665,6 +776,8 @@ val PromptCommandTest by testSuite {
             onStatus?.invoke(AgentStatus.CallingModel)
             "ok"
           },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
         .test("--agentId test-agent the prompt")
 
@@ -681,6 +794,8 @@ val PromptCommandTest by testSuite {
           receivedOnStatus = onStatus
           "ok"
         },
+        mcpSessionsOpener = testMcpSessionsOpener,
+        mcpSessionsCloser = testMcpSessionsCloser,
       )
       .test("--agentId test-agent the prompt")
 

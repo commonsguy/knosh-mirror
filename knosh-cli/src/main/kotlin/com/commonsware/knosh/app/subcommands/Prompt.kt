@@ -2,6 +2,7 @@ package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.agents.AgentRunConfig
 import com.commonsware.knosh.agents.AgentRunMetrics
+import com.commonsware.knosh.agents.McpSessions
 import com.commonsware.knosh.api.PromptRunConfig
 import com.commonsware.knosh.api.RetryPolicy
 import com.commonsware.knosh.app.AgentPromptExecutor
@@ -10,6 +11,8 @@ import com.commonsware.knosh.app.InternalPromptedCommand
 import com.commonsware.knosh.app.NoOpSink
 import com.commonsware.knosh.app.agentPromptExecutor
 import com.commonsware.knosh.app.consoleIsInteractive
+import com.commonsware.knosh.app.defaultCloseMcpSessions
+import com.commonsware.knosh.app.defaultOpenMcpSessions
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.arguments.argument
@@ -34,7 +37,16 @@ internal class Prompt(
   },
   interactive: Boolean = consoleIsInteractive(),
   private val executor: AgentPromptExecutor = agentPromptExecutor(),
-) : InternalPromptedCommand(defaultAgentId = defaultAgentId, sinkFactory = sinkFactory, interactive = interactive) {
+  mcpSessionsOpener: suspend (agentId: String, scope: CoroutineScope) -> McpSessions = ::defaultOpenMcpSessions,
+  mcpSessionsCloser: suspend (McpSessions) -> Unit = ::defaultCloseMcpSessions,
+) :
+  InternalPromptedCommand(
+    defaultAgentId = defaultAgentId,
+    sinkFactory = sinkFactory,
+    interactive = interactive,
+    mcpSessionsOpener = mcpSessionsOpener,
+    mcpSessionsCloser = mcpSessionsCloser,
+  ) {
   /** Help text describing this command for agents and users. */
   override fun help(context: Context): String =
     "Execute a prompt using a named agent and print the response to stdout. " +

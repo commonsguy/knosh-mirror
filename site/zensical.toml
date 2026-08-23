@@ -50,6 +50,7 @@ nav = [
   { "Commands" = [
     { "Commands" = "commands/index.md" },
     { "File-Defined Commands" = "commands/file-defined-commands.md" },
+    { "add-mcp" = "commands/add-mcp.md" },
     { "init" = "commands/init.md" },
     { "kdocs" = "commands/kdocs.md" },
     { "list-agents" = "commands/list-agents.md" },

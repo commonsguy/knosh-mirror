@@ -5,19 +5,22 @@ import dev.drewhamilton.poko.Poko
 /**
  * A resolved MCP server, built from a [KnoshConfig.mcp] entry. Either a [LocalMcpServerEntry] (spawned as a child
  * process) or a [RemoteMcpServerEntry] (reached over MCP Streamable HTTP).
- *
- * @property name the in-Knosh server identifier (the key under `mcp` in `knosh.json`)
- * @property type the server type: `"local"` or `"remote"`
- * @property enabled whether this server is active
- * @property timeout the server's timeout in seconds, or `null` for no configured timeout
- * @property required whether a startup failure is fatal
  */
-public sealed class McpServerEntry {
-  public abstract val name: String
-  public abstract val type: String
-  public abstract val enabled: Boolean
-  public abstract val timeout: Int?
-  public abstract val required: Boolean
+public sealed interface McpServerEntry {
+  /** The in-Knosh server identifier (the key under `mcp` in `knosh.json`). */
+  public val name: String
+
+  /** The server type: `"local"` or `"remote"`. */
+  public val type: String
+
+  /** Whether this server is active. */
+  public val enabled: Boolean
+
+  /** The server's timeout in seconds, or `null` for no configured timeout. */
+  public val timeout: Int?
+
+  /** Whether a startup failure is fatal. */
+  public val required: Boolean
 }
 
 /**
@@ -38,7 +41,7 @@ public class LocalMcpServerEntry(
   public val environment: Map<String, String>,
   public override val timeout: Int?,
   public override val required: Boolean,
-) : McpServerEntry() {
+) : McpServerEntry {
   public override val type: String = "local"
 }
 
@@ -60,6 +63,6 @@ public class RemoteMcpServerEntry(
   public val headers: Map<String, String>,
   public override val timeout: Int?,
   public override val required: Boolean,
-) : McpServerEntry() {
+) : McpServerEntry {
   public override val type: String = "remote"
 }

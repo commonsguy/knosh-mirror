@@ -96,7 +96,7 @@ internal fun namespaceTools(discovered: ToolRegistry, serverHandle: String): Too
   tools(discovered.tools.map { McpToolNamespaceDecorator(it as Tool<Any?, Any?>, serverHandle) })
 }
 
-private suspend fun handleStartupFailure(entry: McpServerEntry, cause: Exception) {
+private fun handleStartupFailure(entry: McpServerEntry, cause: Exception) {
   val message = "MCP server '${entry.name}' failed to start (${cause.message})."
 
   if (!entry.required) {

@@ -10,8 +10,8 @@ import ai.koog.serialization.JSONSerializer
  *
  * @param A the tool's argument type
  * @param B the tool's result type
- * @property wrapped the tool being namespaced
- * @property serverHandle the MCP server handle prefixing [wrapped]'s advertised name
+ * @param wrapped the tool being namespaced
+ * @param serverHandle the MCP server handle prefixing [wrapped]'s advertised name
  */
 internal class McpToolNamespaceDecorator<A, B>(private val wrapped: Tool<A, B>, private val serverHandle: String) :
   Tool<A, B>(

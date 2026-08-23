@@ -2,7 +2,9 @@ package com.commonsware.knosh.agents
 
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.maps.shouldHaveSize as shouldHaveMapSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.nio.file.attribute.PosixFilePermission
@@ -374,5 +376,81 @@ val KnoshConfigTest by testSuite {
 
     warnings shouldHaveSize 1
     warnings[0] shouldContain file.toString()
+  }
+
+  test("disjoint mcp servers from global and local files are both present") {
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global-mcp.json".toPath()
+    val localFile = "/knosh-config-test/local-mcp.json".toPath()
+
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"mcp": {"bar": {"commandLine": "bar-cmd"}}}""") }
+    fs.write(localFile) { writeUtf8("""{"mcp": {"foo": {"commandLine": "foo-cmd"}}}""") }
+
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
+
+    config.mcp shouldHaveMapSize 2
+    config.mcp.keys shouldContain "bar"
+    config.mcp.keys shouldContain "foo"
+  }
+
+  test("enabled-only local override keeps the global server's command and disables it") {
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global-mcp2.json".toPath()
+    val localFile = "/knosh-config-test/local-mcp2.json".toPath()
+
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"mcp": {"bar": {"commandLine": "bar-cmd"}}}""") }
+    fs.write(localFile) { writeUtf8("""{"mcp": {"bar": {"enabled": false}}}""") }
+
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
+
+    config.mcp.getValue("bar").effectiveCommand shouldBe listOf("bar-cmd")
+    config.mcp.getValue("bar").enabled shouldBe false
+  }
+
+  test("local toolLimits overrides only the field it names") {
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global-limits.json".toPath()
+    val localFile = "/knosh-config-test/local-limits.json".toPath()
+
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"toolLimits": {"grepMaxMatches": 50}}""") }
+    fs.write(localFile) { writeUtf8("""{"toolLimits": {"globMaxFiles": 10}}""") }
+
+    val config = loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
+
+    config.toolLimits.grepMaxMatches shouldBe 50
+    config.toolLimits.globMaxFiles shouldBe 10
+  }
+
+  test("local entry naming enabled plus another field over a global entry throws KnoshConfigException") {
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global-mcp3.json".toPath()
+    val localFile = "/knosh-config-test/local-mcp3.json".toPath()
+
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"mcp": {"bar": {"commandLine": "bar-cmd"}}}""") }
+    fs.write(localFile) { writeUtf8("""{"mcp": {"bar": {"enabled": false, "timeout": 5}}}""") }
+
+    shouldThrow<KnoshConfigException> {
+      loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
+    }
+  }
+
+  test("typo'd enabled-only local handle throws KnoshConfigException naming the handle") {
+    val fs = FakeFileSystem()
+    val globalFile = "/knosh-config-test/global-mcp4.json".toPath()
+    val localFile = "/knosh-config-test/local-mcp4.json".toPath()
+
+    fs.createDirectories(globalFile.parent!!)
+    fs.write(globalFile) { writeUtf8("""{"mcp": {"bar": {"commandLine": "bar-cmd"}}}""") }
+    fs.write(localFile) { writeUtf8("""{"mcp": {"barr": {"enabled": false}}}""") }
+
+    shouldThrow<KnoshConfigException> {
+        loadKnoshConfig(globalConfigFile = globalFile, localConfigFile = localFile, fileSystem = fs)
+      }
+      .message
+      .orEmpty() shouldContain "barr"
   }
 }

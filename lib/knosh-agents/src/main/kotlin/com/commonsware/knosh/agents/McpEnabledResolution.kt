@@ -29,14 +29,13 @@ internal fun resolveEffectiveEnabled(
   overrides: Map<String, Boolean>,
 ): McpEnabledResolution {
   val exact = overrides[handle]
+  val globMatch = overrides.entries.lastOrNull { isGlob(it.key) && globToRegex(it.key).matches(handle) }
 
-  if (exact != null) return McpEnabledResolution(effectiveEnabled = exact, overridden = true)
-
-  val globMatch = overrides.entries.filter { isGlob(it.key) && globToRegex(it.key).matches(handle) }.lastOrNull()
-
-  if (globMatch != null) return McpEnabledResolution(effectiveEnabled = globMatch.value, overridden = true)
-
-  return McpEnabledResolution(effectiveEnabled = globalEnabled, overridden = false)
+  return when {
+    exact != null -> McpEnabledResolution(effectiveEnabled = exact, overridden = true)
+    globMatch != null -> McpEnabledResolution(effectiveEnabled = globMatch.value, overridden = true)
+    else -> McpEnabledResolution(effectiveEnabled = globalEnabled, overridden = false)
+  }
 }
 
 /**

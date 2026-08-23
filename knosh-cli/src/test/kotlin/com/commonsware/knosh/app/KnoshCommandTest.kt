@@ -27,25 +27,37 @@ import okio.fakefilesystem.FakeFileSystem
 
 val KnoshCommandTest by testSuite {
   test("root --help exits with code 0") {
-    val result = KnoshCommand().subcommands(Prompt()).test("--help")
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser))
+        .test("--help")
 
     result.statusCode shouldBe 0
   }
 
   test("root --help output contains command name knosh") {
-    val result = KnoshCommand().subcommands(Prompt()).test("--help")
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser))
+        .test("--help")
 
     result.output shouldContain "knosh"
   }
 
   test("root --help output lists prompt subcommand") {
-    val result = KnoshCommand().subcommands(Prompt()).test("--help")
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser))
+        .test("--help")
 
     result.output shouldContain "prompt"
   }
 
   test("root --help describes the tool") {
-    val result = KnoshCommand().subcommands(Prompt()).test("--help")
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser))
+        .test("--help")
 
     result.output shouldContain "agents directory"
   }
@@ -63,25 +75,44 @@ val KnoshCommandTest by testSuite {
   }
 
   test("root --help output lists list-agents subcommand") {
-    val result = KnoshCommand().subcommands(Prompt(), ListAgents()).test("--help")
+    val result =
+      KnoshCommand()
+        .subcommands(
+          Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser),
+          ListAgents(),
+        )
+        .test("--help")
 
     result.output shouldContain "list-agents"
   }
 
   test("root --help output lists init subcommand") {
-    val result = KnoshCommand().subcommands(Prompt(), ListAgents(), Init()).test("--help")
+    val result =
+      KnoshCommand()
+        .subcommands(
+          Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser),
+          ListAgents(),
+          Init(),
+        )
+        .test("--help")
 
     result.output shouldContain "init"
   }
 
   test("root --help output lists kdocs subcommand") {
-    val result = KnoshCommand().subcommands(KDocs()).test("--help")
+    val result =
+      KnoshCommand()
+        .subcommands(KDocs(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser))
+        .test("--help")
 
     result.output shouldContain "kdocs"
   }
 
   test("--version displays the version and exits") {
-    val result = KnoshCommand().subcommands(Prompt()).test("--version")
+    val result =
+      KnoshCommand()
+        .subcommands(Prompt(mcpSessionsOpener = testMcpSessionsOpener, mcpSessionsCloser = testMcpSessionsCloser))
+        .test("--version")
 
     result.statusCode shouldBe 0
     result.output shouldContain "knosh"
@@ -119,7 +150,9 @@ val KnoshCommandTest by testSuite {
           executor = { _, _, _, _, _, _, _, _ ->
             mainExecuted = true
             "ok"
-          }
+          },
+          mcpSessionsOpener = testMcpSessionsOpener,
+          mcpSessionsCloser = testMcpSessionsCloser,
         )
       )
       .test("prompt --agentId test-agent test-input")
@@ -214,6 +247,8 @@ val KnoshCommandTest by testSuite {
               executed = true
               "done"
             },
+            mcpSessionsOpener = testMcpSessionsOpener,
+            mcpSessionsCloser = testMcpSessionsCloser,
           )
         },
       )
