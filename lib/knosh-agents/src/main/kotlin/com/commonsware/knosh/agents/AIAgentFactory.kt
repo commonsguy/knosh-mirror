@@ -581,6 +581,36 @@ public class AIAgentFactory(
     return openMcpSessions(resolutions, envLookup = context.envLookup, knownToolNames = toolSet.knownToolNames)
   }
 
+  /**
+   * Probes one configured MCP server: resolves it against [agentId]'s `mcp:` overrides, then — unless it is effectively
+   * disabled and [force] is `false` — opens a session, discovers its tools, and closes the session.
+   *
+   * @param name the server handle to probe
+   * @param agentId the agent to resolve `mcp:` overrides for; `null` to use the configured default agent
+   * @param force probe an effectively-disabled server instead of refusing
+   * @param timeoutOverrideSeconds when non-null, replaces the server's own startup timeout budget
+   * @return the [McpProbeResult] for [name]
+   * @throws AgentConfigException if an explicit [agentId] fails to load, or if the resolved agent's `mcp:` overrides
+   *   name an unknown server handle
+   */
+  public suspend fun probeMcpServer(
+    name: String,
+    agentId: String? = null,
+    force: Boolean = false,
+    timeoutOverrideSeconds: Int? = null,
+  ): McpProbeResult {
+    val (resolvedAgentId, resolutions) = resolveMcpServers(agentId)
+
+    return probeOneMcpServer(
+      name,
+      resolutions,
+      resolvedAgentId,
+      force,
+      timeoutOverrideSeconds,
+      envLookup = context.envLookup,
+    )
+  }
+
   override fun close() {
     toolSet.close()
     ollamaBaseHttpClient.close()

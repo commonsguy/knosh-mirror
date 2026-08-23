@@ -19,6 +19,10 @@ internal class McpToolNamespaceDecorator<A, B>(private val wrapped: Tool<A, B>, 
     resultType = wrapped.resultType,
     descriptor = wrapped.descriptor.copy(name = "${serverHandle}_${wrapped.descriptor.name}"),
   ) {
+  /** [wrapped]'s own unprefixed name — the raw name the MCP server itself calls this tool. */
+  internal val rawName: String
+    get() = wrapped.descriptor.name
+
   /**
    * Delegates execution to [wrapped].
    *

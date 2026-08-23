@@ -2,7 +2,6 @@ package com.commonsware.knosh.app.subcommands
 
 import com.commonsware.knosh.api.KnoshApi
 import com.commonsware.knosh.api.McpListing
-import com.commonsware.knosh.api.McpServerSummary
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.options.option
@@ -67,24 +66,4 @@ private fun formatListing(listing: McpListing): String = buildString {
       appendStatus(server, listing.agentId)
       appendLine()
     }
-}
-
-private fun StringBuilder.appendServerDetails(server: McpServerSummary) {
-  if (server.url != null) {
-    appendLine("- url: ${server.url}")
-    appendLine("- headers: ${server.headerCount} header(s)")
-    return
-  }
-
-  appendLine("- command: ${server.command.joinToString(" ")}")
-  appendLine("- environment: ${server.environmentCount} variable(s)")
-}
-
-private fun StringBuilder.appendStatus(server: McpServerSummary, agentId: String?) {
-  if (agentId == null) return
-
-  appendLine("- status")
-  appendLine("    - global: ${if (server.enabled) "enabled" else "disabled"}")
-  val overrideSuffix = if (server.overridden) " (override)" else " (inherited)"
-  appendLine("    - agent '$agentId': ${if (server.effectiveEnabled) "enabled" else "disabled"}$overrideSuffix")
 }

@@ -17,7 +17,7 @@ knosh list-mcp --agent <id>
 
 `list-mcp` prints every MCP server configured under the [`mcp`](../reference/options.md#mcp) key in `knosh.json`, including disabled ones. It is useful for verifying that a local server's `command` or `commandLine` resolved the way you expect, or that a remote server's `url` and header count are what you intended.
 
-This command only inspects configuration — it does not start, connect to, or otherwise contact any of the listed servers.
+This command only inspects configuration — it does not start, connect to, or otherwise contact any of the listed servers. To actually connect to one server and confirm it works, see [`mcp-info`](mcp-info.md).
 
 ### `--agent`
 

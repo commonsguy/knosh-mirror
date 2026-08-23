@@ -79,16 +79,48 @@ private suspend fun openOneSession(
   envLookup: (String) -> String?,
 ): McpSession? =
   try {
-    withTimeout(effectiveStartupTimeoutMs(entry).milliseconds) {
-      when (entry) {
-        is LocalMcpServerEntry -> openLocalSession(entry, launcher, connector, discoverer)
-        is RemoteMcpServerEntry -> openRemoteSession(entry, envLookup, remoteConnector, discoverer)
-      }
-    }
+    openSingleMcpSession(entry, launcher, connector, remoteConnector, discoverer, envLookup)
   } catch (expected: Exception) {
     handleStartupFailure(entry, expected)
     null
   }
+
+/**
+ * Opens one [McpSession] for [entry] — spawning a local server's process, or connecting a remote server over Streamable
+ * HTTP with its resolved headers — and completing its MCP handshake under a startup timeout.
+ *
+ * Unlike [openMcpSessions], this throws on any failure: it swallows nothing and warns about nothing. Callers decide
+ * what a failure means — the run path's [openOneSession] reports it per [McpServerEntry.required], while a probe can
+ * report it directly.
+ *
+ * @param entry the server to open a session for
+ * @param launcher spawns the process for a local server
+ * @param connector builds and connects the MCP client over a spawned local process's stdio
+ * @param remoteConnector connects the MCP client to a remote server over Streamable HTTP
+ * @param discoverer fetches a connected server's tools
+ * @param envLookup reads an environment variable by name, used to resolve `{env:VAR}` remote header values
+ * @param timeoutOverrideSeconds when non-null, replaces [entry]'s own timeout budget
+ * @return the opened [McpSession]
+ * @throws Exception if spawning, connecting, the handshake, or discovery fails or exceeds the timeout budget
+ */
+internal suspend fun openSingleMcpSession(
+  entry: McpServerEntry,
+  launcher: McpProcessLauncher,
+  connector: McpClientConnector,
+  remoteConnector: McpRemoteConnector,
+  discoverer: McpToolDiscoverer,
+  envLookup: (String) -> String?,
+  timeoutOverrideSeconds: Int? = null,
+): McpSession {
+  val timeoutMs = timeoutOverrideSeconds?.let { it * MILLIS_PER_SECOND } ?: effectiveStartupTimeoutMs(entry)
+
+  return withTimeout(timeoutMs.milliseconds) {
+    when (entry) {
+      is LocalMcpServerEntry -> openLocalSession(entry, launcher, connector, discoverer)
+      is RemoteMcpServerEntry -> openRemoteSession(entry, envLookup, remoteConnector, discoverer)
+    }
+  }
+}
 
 /** Wraps every tool in [discovered] with [McpToolNamespaceDecorator] so it advertises `"<serverHandle>_<name>"`. */
 @Suppress("UNCHECKED_CAST")

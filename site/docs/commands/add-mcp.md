@@ -25,7 +25,7 @@ There is no `--type` flag; supplying the wrong combination of options for the in
 
 If the target config file does not already exist, `add-mcp` creates it. Adding a name that already exists is an error unless `--force` is given, in which case the existing entry is replaced wholesale.
 
-`add-mcp` only writes configuration. It does not spawn the local server or connect to the remote URL to confirm it works.
+`add-mcp` only writes configuration. It does not spawn the local server or connect to the remote URL to confirm it works — use [`mcp-info`](mcp-info.md) for that.
 
 ## Options
 

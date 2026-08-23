@@ -921,6 +921,47 @@ val AIAgentFactoryTest by testSuite {
     scope.cancel()
   }
 
+  test("listMcpServers resolves a remote entry with copied-through fields") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) {
+      writeUtf8(
+        """
+        {
+          "mcp": {
+            "remote-server": {
+              "type": "remote",
+              "url": "https://example.com/mcp",
+              "headers": {"Authorization": "{env:TOKEN}"},
+              "timeout": 15,
+              "required": true
+            }
+          }
+        }
+        """
+          .trimIndent()
+      )
+    }
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val entries = localFactory.listMcpServers()
+
+    entries shouldHaveSize 1
+    val entry = entries.first() as RemoteMcpServerEntry
+    entry.name shouldBe "remote-server"
+    entry.type shouldBe "remote"
+    entry.url shouldBe "https://example.com/mcp"
+    entry.headers shouldBe mapOf("Authorization" to "{env:TOKEN}")
+    entry.timeout shouldBe 15
+    entry.required shouldBe true
+
+    scope.cancel()
+  }
+
   test("listMcpServers uses effectiveCommand for a commandLine-defined server") {
     val scope = CoroutineScope(SupervisorJob())
     val mcpFs = FakeFileSystem()
@@ -1062,6 +1103,42 @@ val AIAgentFactoryTest by testSuite {
     val ex = shouldThrow<AgentConfigException> { localFactory.resolveMcpServers("missing-agent") }
 
     ex.message shouldContain "missing-agent"
+
+    scope.cancel()
+  }
+
+  // ── probeMcpServer ────────────────────────────────────────────────────────
+
+  test("probeMcpServer resolves overrides for the requested agent before matching the handle") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(context, """{"mcp": {"github": {"command": ["gh"], "enabled": true}}}""")
+    mcpFs.writeMcpAgent(context, "reviewer", "model: ollama/test\nmcp:\n  github: false")
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val result = localFactory.probeMcpServer("github", agentId = "reviewer")
+
+    val refused = result as McpProbeResult.Refused
+    refused.agentId shouldBe "reviewer"
+
+    scope.cancel()
+  }
+
+  test("probeMcpServer returns UnknownServer for a handle not present in the config") {
+    val scope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+
+    mcpFs.writeMcpConfig(context, """{"mcp": {"github": {"command": ["gh"], "enabled": true}}}""")
+    val localFactory = AIAgentFactory(scope, context = context)
+
+    val result = localFactory.probeMcpServer("nonexistent")
+
+    val unknown = result as McpProbeResult.UnknownServer
+    unknown.name shouldBe "nonexistent"
+    unknown.knownNames shouldBe listOf("github")
 
     scope.cancel()
   }

@@ -48,6 +48,37 @@ private fun maybeRedact(text: String, full: Boolean): String {
   return "${text.take(cutAt)}<redacted: ${text.length} chars>"
 }
 
+/** Projects a resolved MCP server into its api-level [McpServerSummary] view. */
+internal fun McpServerResolution.toMcpServerSummary(): McpServerSummary =
+  when (val entry = server) {
+    is LocalMcpServerEntry ->
+      McpServerSummary(
+        name = entry.name,
+        type = entry.type,
+        command = entry.command,
+        enabled = entry.enabled,
+        environmentCount = entry.environment.size,
+        url = null,
+        headerCount = 0,
+        timeout = entry.timeout,
+        effectiveEnabled = effectiveEnabled,
+        overridden = overridden,
+      )
+    is RemoteMcpServerEntry ->
+      McpServerSummary(
+        name = entry.name,
+        type = entry.type,
+        command = emptyList(),
+        enabled = entry.enabled,
+        environmentCount = 0,
+        url = entry.url,
+        headerCount = entry.headers.size,
+        timeout = entry.timeout,
+        effectiveEnabled = effectiveEnabled,
+        overridden = overridden,
+      )
+  }
+
 /**
  * Main entry point for running AI agent prompts via Koog.
  *
@@ -194,35 +225,22 @@ public class KnoshApi(
     return McpListing(servers = resolutions.map { it.toMcpServerSummary() }, agentId = resolvedAgentId)
   }
 
-  private fun McpServerResolution.toMcpServerSummary(): McpServerSummary =
-    when (val entry = server) {
-      is LocalMcpServerEntry ->
-        McpServerSummary(
-          name = entry.name,
-          type = entry.type,
-          command = entry.command,
-          enabled = entry.enabled,
-          environmentCount = entry.environment.size,
-          url = null,
-          headerCount = 0,
-          timeout = entry.timeout,
-          effectiveEnabled = effectiveEnabled,
-          overridden = overridden,
-        )
-      is RemoteMcpServerEntry ->
-        McpServerSummary(
-          name = entry.name,
-          type = entry.type,
-          command = emptyList(),
-          enabled = entry.enabled,
-          environmentCount = 0,
-          url = entry.url,
-          headerCount = entry.headers.size,
-          timeout = entry.timeout,
-          effectiveEnabled = effectiveEnabled,
-          overridden = overridden,
-        )
-    }
+  /**
+   * Probes one configured MCP server: resolves it against [agentId]'s `mcp:` overrides, then — unless it is effectively
+   * disabled and [force] is `false` — connects, discovers its tools, and disconnects.
+   *
+   * @param name the server handle to probe
+   * @param agentId the agent to resolve `mcp:` overrides for; `null` to use the configured default agent
+   * @param force probe an effectively-disabled server instead of refusing
+   * @param timeoutOverrideSeconds when non-null, replaces the server's own startup timeout budget
+   * @return the [McpProbe] for [name]
+   */
+  public suspend fun probeMcpServer(
+    name: String,
+    agentId: String? = null,
+    force: Boolean = false,
+    timeoutOverrideSeconds: Int? = null,
+  ): McpProbe = factory.probeMcpServer(name, agentId, force, timeoutOverrideSeconds).toMcpProbe()
 
   /**
    * Lists all tools registered in the application, with per-agent access summaries.

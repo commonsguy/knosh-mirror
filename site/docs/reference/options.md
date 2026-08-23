@@ -142,7 +142,7 @@ A project-local `webFetch` object merges with the global one field by field: a f
 **Type:** object  
 **Default:** `{}` (no servers configured)
 
-Declares MCP (Model Context Protocol) servers, modeled on OpenCode's [local](https://opencode.ai/docs/mcp-servers/#local) and [remote](https://opencode.ai/docs/mcp-servers/#remote) server schemas. Each key is an in-Knosh server identifier; each value is that server's configuration, distinguished by `type`. Use [`add-mcp`](../commands/add-mcp.md) to add a server without hand-editing this file, and [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to.
+Declares MCP (Model Context Protocol) servers, modeled on OpenCode's [local](https://opencode.ai/docs/mcp-servers/#local) and [remote](https://opencode.ai/docs/mcp-servers/#remote) server schemas. Each key is an in-Knosh server identifier; each value is that server's configuration, distinguished by `type`. Use [`add-mcp`](../commands/add-mcp.md) to add a server without hand-editing this file, [`list-mcp`](../commands/list-mcp.md) to inspect the servers a config resolves to, and [`mcp-info`](../commands/mcp-info.md) to actually connect to one server and confirm it works.
 
 !!! note
     Enabled servers are connected for the duration of a `prompt`, `kdocs`, or file-defined command run, then torn down. A `"local"` server is spawned as a child process and connected over stdio; a `"remote"` server is connected over MCP Streamable HTTP — the only remote transport Knosh supports (the deprecated HTTP+SSE transport is not implemented, and there is no `transport:` field to select it). Each server's tools are discovered during that startup window and offered to the agent alongside Knosh's built-in tools.

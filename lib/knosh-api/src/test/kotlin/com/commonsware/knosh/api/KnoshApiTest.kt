@@ -803,6 +803,50 @@ val KnoshApiTest by testSuite {
     testApi.close()
   }
 
+  // ── probeMcpServer ───────────────────────────────────────────────────────
+
+  test("probeMcpServer returns McpProbe.UnknownServer for a handle not in the config") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) { writeUtf8("""{"mcp": {"github": {"command": ["gh"], "enabled": true}}}""") }
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val probe = testApi.probeMcpServer("nonexistent")
+
+    val unknown = probe as McpProbe.UnknownServer
+    unknown.name shouldBe "nonexistent"
+    unknown.knownNames shouldBe listOf("github")
+
+    testScope.cancel()
+    testApi.close()
+  }
+
+  test("probeMcpServer returns McpProbe.Refused for an effectively-disabled server without --force") {
+    val testScope = CoroutineScope(SupervisorJob())
+    val mcpFs = FakeFileSystem()
+    val context = RuntimeContext(fileSystem = mcpFs)
+    val configFile = defaultGlobalConfigFile(context)
+
+    mcpFs.createDirectories(configFile.parent!!)
+    mcpFs.write(configFile) { writeUtf8("""{"mcp": {"github": {"command": ["gh"], "enabled": false}}}""") }
+    val testFactory = AIAgentFactory(testScope, context = context)
+    val testApi = KnoshApi(testScope, factory = testFactory)
+
+    val probe = testApi.probeMcpServer("github")
+
+    val refused = probe as McpProbe.Refused
+    refused.server.name shouldBe "github"
+    refused.agentId.shouldBeNull()
+
+    testScope.cancel()
+    testApi.close()
+  }
+
   // ── listTools ─────────────────────────────────────────────────────────────
 
   test("listTools() returns a ToolListing with all registered tools") {

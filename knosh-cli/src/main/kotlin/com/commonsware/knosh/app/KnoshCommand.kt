@@ -11,6 +11,7 @@ import com.commonsware.knosh.app.subcommands.ListAgents
 import com.commonsware.knosh.app.subcommands.ListCommands
 import com.commonsware.knosh.app.subcommands.ListMcp
 import com.commonsware.knosh.app.subcommands.ListTools
+import com.commonsware.knosh.app.subcommands.McpInfo
 import com.commonsware.knosh.app.subcommands.Prompt
 import com.commonsware.knosh.app.subcommands.Update
 import com.commonsware.knosh.commands.CommandLoadException
@@ -65,7 +66,18 @@ internal suspend fun buildRootCommand(
   }
 
   val reservedNames: Set<String> =
-    listOf(AddMcp(), Init(), KDocs(), ListAgents(), ListCommands(), ListMcp(), ListTools(), Prompt(), Update())
+    listOf(
+        AddMcp(),
+        Init(),
+        KDocs(),
+        ListAgents(),
+        ListCommands(),
+        ListMcp(),
+        ListTools(),
+        McpInfo(),
+        Prompt(),
+        Update(),
+      )
       .map { it.commandName }
       .toSet()
 
@@ -99,6 +111,7 @@ internal suspend fun buildRootCommand(
       ListCommands(),
       ListMcp(),
       ListTools(),
+      McpInfo(),
       Prompt(defaultAgentId = defaultAgentId),
       Update(),
     )

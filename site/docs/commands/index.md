@@ -26,6 +26,7 @@ These commands either configure Knosh or provide information to you about your K
 | [`list-agents`](list-agents.md) | List all defined agents |
 | [`list-commands`](list-commands.md) | List all file-defined commands |
 | [`list-tools`](list-tools.md) | List all registered tools |
+| [`mcp-info`](mcp-info.md) | Probe one configured MCP server for reachability and its tools |
 | [`update`](update.md) | Refresh bundled commands to the latest versions |
 
 ## File-Defined Commands

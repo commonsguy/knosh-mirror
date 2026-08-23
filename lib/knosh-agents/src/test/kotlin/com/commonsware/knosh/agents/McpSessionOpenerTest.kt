@@ -301,6 +301,59 @@ val McpSessionOpenerTest by testSuite {
     stderr shouldContain "remote-broken"
   }
 
+  test("openSingleMcpSession opens a live session and throws nothing on success") {
+    val entry = mcpServerEntry(name = "github")
+
+    val session =
+      openSingleMcpSession(
+        entry,
+        launcher = { FakeProcess(alive = true) },
+        connector = { fakeMcpClient() },
+        remoteConnector = fakeRemoteConnector,
+        discoverer = fakeDiscoverer,
+        envLookup = { null },
+      )
+
+    session.isAlive shouldBe true
+  }
+
+  test("openSingleMcpSession propagates a failure by throwing, not by warning") {
+    val entry = mcpServerEntry(name = "broken")
+
+    val exception =
+      shouldThrow<IOException> {
+        openSingleMcpSession(
+          entry,
+          launcher = { throw IOException("no such command") },
+          connector = { fakeMcpClient() },
+          remoteConnector = fakeRemoteConnector,
+          discoverer = fakeDiscoverer,
+          envLookup = { null },
+        )
+      }
+
+    exception.message shouldContain "no such command"
+  }
+
+  test("openSingleMcpSession's timeoutOverrideSeconds replaces the entry-derived budget") {
+    val entry = mcpServerEntry(name = "slow", timeout = 60)
+
+    shouldThrow<Exception> {
+      openSingleMcpSession(
+        entry,
+        launcher = { FakeProcess(alive = true) },
+        connector = {
+          delay(1500)
+          fakeMcpClient()
+        },
+        remoteConnector = fakeRemoteConnector,
+        discoverer = fakeDiscoverer,
+        envLookup = { null },
+        timeoutOverrideSeconds = 1,
+      )
+    }
+  }
+
   test("a mixed local and remote server list opens both") {
     val localEntry = mcpServerEntry(name = "local-github")
     val remoteEntry = remoteMcpServerEntry(name = "remote-github")
