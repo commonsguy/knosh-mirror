@@ -65,10 +65,11 @@ internal class PermissionCheckDecorator<A, B>(
    * Checks filesystem path permissions and tool permission rules, then delegates execution to the wrapped tool. Logs
    * the tool name, args, and result at INFO after successful execution.
    *
-   * First, if [args] implements [HasFilesystemPaths], each path returned by [HasFilesystemPaths.getFilesystemPaths] is
-   * checked against [agentConfig]'s external-directory rules via [isPathAllowed]. Second, [checkToolPermissions]
-   * evaluates [agentConfig]'s per-tool permission rules for this tool. Either check may throw
-   * [ai.koog.agents.core.tools.ToolException.ValidationFailure] via [fail].
+   * If [args] implements [HasFilesystemPaths], each path returned by [HasFilesystemPaths.getFilesystemPaths] is first
+   * checked against [agentConfig]'s external-directory rules via [isPathAllowed], then [checkToolPermissions] evaluates
+   * [agentConfig]'s per-tool permission rules for this tool. [checkCommandPermissions] then applies the same two checks
+   * again against the command-level `commandExternalDirectories`/`commandPermissions`, when either is non-empty. Any of
+   * these four checks may throw [ai.koog.agents.core.tools.ToolException.ValidationFailure] via [fail].
    *
    * @param args the tool arguments supplied by the LLM
    * @return the result from the wrapped tool

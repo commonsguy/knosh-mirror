@@ -3,7 +3,7 @@ package com.commonsware.knosh.agents
 import com.commonsware.knosh.common.ToolPermission
 
 /**
- * Parsed configuration for an OpenCode agent loaded from a Markdown file.
+ * Parsed configuration for a Knosh agent loaded from a Markdown file.
  *
  * @property modelProvider the model provider identifier (e.g. `"ollama"`)
  * @property modelName the model name within the provider (e.g. `"nemotron-3-nano:latest"`)
@@ -48,12 +48,6 @@ public open class KnoshException(message: String, cause: Throwable? = null) : Ex
  */
 public class AgentConfigException(message: String, cause: Throwable? = null) : KnoshException(message, cause)
 
-/**
- * Thrown when the Knosh global configuration file cannot be read or parsed.
- *
- * @param message description of the problem
- * @param cause the underlying exception, if any
- */
 /**
  * Thrown when a Knosh configuration file cannot be read or parsed.
  *
