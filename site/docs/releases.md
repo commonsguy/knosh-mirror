@@ -4,7 +4,7 @@ icon: lucide/history
 
 # Release History
 
-## Unreleased
+## 0.4.0
 
 ### Added
 

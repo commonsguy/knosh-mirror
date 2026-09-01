@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-09-01
+
 ### Added
 
 - New `mcp` object in `knosh.json` declares **local** MCP (Model Context Protocol) servers, modeled on [OpenCode's local server schema](https://opencode.ai/docs/mcp-servers/#local): `type` (must be `"local"`), `command` (argv array) or `commandLine` (a single string, tokenized POSIX-style), `enabled` (default `true`), `environment`, and `timeout` (seconds). This is configuration and inspection only — servers are not yet launched or connected to any agent. See the [configuration reference](reference/options.md#mcp).
@@ -99,6 +101,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Global and project-local `knosh.json` config with optional per-provider API keys
 - Functional test suite running against a local Ollama instance
 
+[0.4.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.4.0
 [0.3.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.3.0
 [0.2.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.2.0
 [0.1.0]: https://codeberg.org/commonsguy/knosh/src/tag/0.1.0
