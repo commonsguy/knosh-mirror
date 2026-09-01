@@ -154,4 +154,48 @@ val PathPermissionsTest by testSuite {
     // The dot in "foo.bar" must match only a literal dot, not any character.
     isPathAllowed("$home/projects/fooXbar", rules, workingDir, userHome) shouldBe false
   }
+
+  // resolvePermissionPattern
+
+  test("bare star pattern is left verbatim") { resolvePermissionPattern("*", workingDir, userHome) shouldBe "*" }
+
+  test("leading-slash star pattern is left verbatim") {
+    resolvePermissionPattern("*/src/*", workingDir, userHome) shouldBe "*/src/*"
+  }
+
+  test("leading question mark pattern is left verbatim") {
+    resolvePermissionPattern("?foo/*", workingDir, userHome) shouldBe "?foo/*"
+  }
+
+  test("absolute pattern is normalized only") {
+    resolvePermissionPattern("/work/src/*", workingDir, userHome) shouldBe "/work/src/*"
+  }
+
+  test("absolute pattern with dot segments is normalized") {
+    resolvePermissionPattern("/work/src/../lib/*", workingDir, userHome) shouldBe "/work/lib/*"
+  }
+
+  test("tilde pattern is home-expanded and normalized") {
+    resolvePermissionPattern("~/notes/*", workingDir, userHome) shouldBe "$home/notes/*"
+  }
+
+  test("\$HOME pattern is home-expanded and normalized") {
+    resolvePermissionPattern("\$HOME/notes/*", workingDir, userHome) shouldBe "$home/notes/*"
+  }
+
+  test("relative pattern resolves against working directory") {
+    resolvePermissionPattern("src/*", workingDir, userHome) shouldBe "/work/src/*"
+  }
+
+  test("relative pattern with dot prefix resolves against working directory") {
+    resolvePermissionPattern("./src/*", workingDir, userHome) shouldBe "/work/src/*"
+  }
+
+  test("empty pattern resolves to the working directory") {
+    resolvePermissionPattern("", workingDir, userHome) shouldBe "/work"
+  }
+
+  test("pattern with no slash resolves against working directory") {
+    resolvePermissionPattern("notes.txt", workingDir, userHome) shouldBe "/work/notes.txt"
+  }
 }

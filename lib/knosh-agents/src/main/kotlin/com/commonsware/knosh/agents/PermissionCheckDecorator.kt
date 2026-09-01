@@ -83,7 +83,7 @@ internal class PermissionCheckDecorator<A, B>(
     }
 
     try {
-      checkToolPermissions(name, paths, agentConfig.permissions)
+      checkToolPermissions(name, paths, agentConfig.permissions, workingDir, userHome)
     } catch (e: PermissionCheckException) {
       fail(e.message ?: "permission denied")
     }
@@ -126,7 +126,7 @@ internal class PermissionCheckDecorator<A, B>(
 
     if (commandPermissions.isNotEmpty()) {
       try {
-        checkToolPermissions(name, paths, commandPermissions)
+        checkToolPermissions(name, paths, commandPermissions, workingDir, userHome)
       } catch (e: PermissionCheckException) {
         fail(e.message ?: "permission denied by command")
       }

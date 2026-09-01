@@ -59,6 +59,7 @@ nav = [
     { "list-tools" = "commands/list-tools.md" },
     { "mcp-info" = "commands/mcp-info.md" },
     { "prompt" = "commands/prompt.md" },
+    { "update" = "commands/update.md" },
   ]},
   { "Tools" = [
     { "Tools" = "tools/index.md" },

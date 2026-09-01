@@ -96,17 +96,25 @@ permission:
   web-fetch: "allow"
 ```
 
-**Pattern form** — controls access by path. Rules are evaluated in order; the **last matching rule** wins. A `"*"` base rule is required to cover any paths not matched by more specific rules:
+**Pattern form** — controls access by path. Rules are evaluated in order; the **last matching rule** wins. A `"*"` base rule is required to cover any paths not matched by more specific rules. Patterns are ordinarily written **relative to the working directory**, so one agent file works unchanged across every project it is used in:
 
 ```yaml
 permission:
   text-write:
     "*": "deny"
-    "/Users/alice/projects/my-app/*": "allow"
+    "src/*": "allow"
   text-edit:
     "*": "deny"
-    "/Users/alice/projects/my-app/src/**": "allow"
+    "src/*": "allow"
 ```
+
+A pattern is resolved before matching:
+
+- A pattern starting with `*` or `?` is used verbatim, unanchored — this is what keeps a bare `"*"` base rule matching *every* path, including paths outside the working directory.
+- A pattern starting with `/`, `~`, or `$HOME` is already anchored; `~` and `$HOME` are expanded against the user's home directory.
+- Any other pattern — like `"src/*"` above — is resolved against the working directory.
+
+`*` matches any number of path segments, so it already crosses `/`: `"src/*"` matches `src/main/Foo.kt` just as readily as `src/Foo.kt`. There is no separate deep-match syntax.
 
 For tools that take no filesystem paths (`get-working-directory`, `web-fetch`), only the simple form applies.
 

@@ -3,8 +3,13 @@ package com.commonsware.knosh.common
 import de.infix.testBalloon.framework.core.testSuite
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.string.shouldContain
+import okio.Path.Companion.toPath
 
 val ToolPermissionsTest by testSuite {
+  val home = System.getProperty("user.home")
+  val userHome = home.toPath()
+  val workingDir = "/proj".toPath()
+
   // ── tool not in permissions map ────────────────────────────────────────────
 
   test("tool not in permissions map is allowed — no paths") {
@@ -124,5 +129,41 @@ val ToolPermissionsTest by testSuite {
         checkToolPermissions("my-tool", listOf("/allowed/file.kt", "/denied/secret.kt"), permissions)
       }
       .message shouldContain "/denied/secret.kt"
+  }
+
+  // ── relative patterns (resolved against workingDir/userHome) ──────────────
+
+  test("relative pattern allows a matching absolute path") {
+    val permissions =
+      mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = false), ToolPermission("src/*", isAllowed = true)))
+    checkToolPermissions("my-tool", listOf("/proj/src/file.kt"), permissions, workingDir, userHome)
+  }
+
+  test("relative pattern does not match a path outside the working directory") {
+    val permissions =
+      mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = true), ToolPermission("src/*", isAllowed = false)))
+    checkToolPermissions("my-tool", listOf("/other/file.kt"), permissions, workingDir, userHome)
+  }
+
+  test("wildcard base rule still matches a path outside the working directory") {
+    val permissions = mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = true)))
+    checkToolPermissions("my-tool", listOf("/anywhere/file.kt"), permissions, workingDir, userHome)
+  }
+
+  test("tilde-rooted pattern allows a matching path") {
+    val permissions =
+      mapOf("my-tool" to listOf(ToolPermission("*", isAllowed = false), ToolPermission("~/notes/*", isAllowed = true)))
+    checkToolPermissions("my-tool", listOf("$home/notes/file.txt"), permissions, workingDir, userHome)
+  }
+
+  test("dot-dot in the received path cannot escape a resolved allow rule (Defect B regression)") {
+    val permissions =
+      mapOf(
+        "my-tool" to listOf(ToolPermission("*", isAllowed = false), ToolPermission("/proj/src/*", isAllowed = true))
+      )
+
+    shouldThrow<PermissionCheckException> {
+      checkToolPermissions("my-tool", listOf("/proj/src/../secrets.txt"), permissions, workingDir, userHome)
+    }
   }
 }

@@ -32,9 +32,11 @@ The output includes an entry for each tool, showing its name, whether it perform
 - **Agent access:**
   - code-reviewer: allowed
   - sandboxed-agent: restricted
-    - /home/user/projects: allow
+    - src/*: allow
     - *: deny
 ```
+
+Patterns are shown exactly as written in the agent's `permission` block — `list-tools` does not resolve a relative pattern against any working directory, since it has none of its own.
 
 Each agent's access is one of:
 

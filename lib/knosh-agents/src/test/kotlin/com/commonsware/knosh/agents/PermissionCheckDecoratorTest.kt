@@ -80,6 +80,18 @@ internal fun minimalConfig() =
     systemPrompt = "",
   )
 
+private fun configWithToolPermissions(permissions: Map<String, List<ToolPermission>>) =
+  AgentConfig(
+    modelProvider = "ollama",
+    modelName = "test",
+    contextLength = 131_072L,
+    temperature = null,
+    disable = false,
+    permissions = permissions,
+    externalDirectories = emptyMap(),
+    systemPrompt = "",
+  )
+
 private fun installTestSink(): TestSink {
   val sink = TestSink()
   LoggerFactory.install(LoggerConfig.Builder().minLevel(LogLevel.INFO).addSink(sink).build())
@@ -258,6 +270,19 @@ val PermissionCheckDecoratorTest by testSuite {
     val tool = PermissionCheckDecorator(stub, minimalConfig(), workingDir = "/work".toPath())
 
     val result = tool.execute(PathStubTool.Args("src/main/Foo.kt"))
+
+    result shouldBe "ok"
+  }
+
+  test("relative per-tool pattern is evaluated against the injected workingDir, not user.dir") {
+    val stub = PathStubTool()
+    val permissions =
+      mapOf(
+        "path-stub-tool" to listOf(ToolPermission("*", isAllowed = false), ToolPermission("src/*", isAllowed = true))
+      )
+    val tool = PermissionCheckDecorator(stub, configWithToolPermissions(permissions), workingDir = "/work".toPath())
+
+    val result = tool.execute(PathStubTool.Args("/work/src/main/Foo.kt"))
 
     result shouldBe "ok"
   }

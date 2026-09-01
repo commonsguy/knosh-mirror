@@ -65,6 +65,25 @@ private fun checkDirectoryRules(expandedPath: String, externalDirectories: Map<S
 }
 
 /**
+ * Resolves a permission [pattern] to the absolute, normalized form it is matched against received paths.
+ *
+ * A pattern beginning with `*` or `?` is unanchored and is returned verbatim, so a bare `"*"` stays a global catch-all
+ * matching every path. Every other pattern is resolved against [workingDir] via [resolveAndNormalize], which expands
+ * `~`/`$HOME` prefixes, resolves non-absolute patterns against [workingDir], and normalizes `.` and `..` segments.
+ *
+ * @param pattern the authored permission pattern
+ * @param workingDir the working directory that relative patterns resolve against
+ * @param userHome the home directory used to expand `~`/`$HOME` prefixes
+ * @return the resolved, normalized pattern
+ */
+public fun resolvePermissionPattern(pattern: String, workingDir: Path, userHome: Path): String =
+  if (pattern.startsWith("*") || pattern.startsWith("?")) {
+    pattern
+  } else {
+    resolveAndNormalize(pattern, workingDir, userHome).toString()
+  }
+
+/**
  * Converts a simple glob [pattern] into a [Regex] that matches an entire string.
  *
  * Supports `*` (zero or more characters, including path separators) and `?` (exactly one character). All other
