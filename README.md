@@ -1,3 +1,5 @@
+**8 December 2026: This project is discontinued.**
+
 # Knosh
 
 Knosh is an LLM agent for "one-shot" prompts and structured software development activities. While it has a robust
